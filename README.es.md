@@ -147,7 +147,7 @@ Más en [docs/es/architecture.md](docs/es/architecture.md).
 
 ## Instalación
 
-Proyecto en etapa temprana (0.x): espera asperezas. La app necesita **macOS 13 (Ventura) o
+La app necesita **macOS 13 (Ventura) o
 posterior**; es un build universal (Apple Silicon e Intel), aunque se prueba sobre todo en Apple
 Silicon. También se publica una app para **Linux** (AppImage y .deb, amd64 y arm64), experimental:
 ver [Linux](#linux).

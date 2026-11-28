@@ -1,8 +1,9 @@
 # Compatibilidad y versiones
 
-panal sigue [Semantic Versioning](https://semver.org/lang/es/). Mientras la versión sea 0.x, una
-versión menor todavía puede romper cosas, y el [CHANGELOG](../../CHANGELOG.md) lo dice cuando pasa.
-Desde la 1.0, las superficies de abajo solo cambian de forma compatible dentro de una versión mayor.
+panal sigue [Semantic Versioning](https://semver.org/lang/es/). Desde la 1.0, las superficies de
+abajo solo cambian de forma compatible dentro de una versión mayor: lo que las rompería espera a una
+nueva versión mayor, y el [CHANGELOG](../../CHANGELOG.md) lo dice. Antes de la 1.0, una versión
+menor todavía podía romper cosas.
 
 ## Qué es estable
 

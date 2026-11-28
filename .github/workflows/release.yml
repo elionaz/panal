@@ -233,8 +233,10 @@ jobs:
             /^\[[^]]+\]: / { next }
             on' CHANGELOG.md > "$RUNNER_TEMP/changelog.md" || true
           {
-            echo "> panal is at an early stage: expect rough edges and breaking changes between 0.x releases."
-            echo
+            case "$VERSION" in 0.*)
+              echo "> panal is at an early stage: expect rough edges and breaking changes between 0.x releases."
+              echo
+            esac
             if [ "$SIGNED" != true ]; then
               echo "> **Unsigned build.** This release is not signed with a Developer ID nor notarized, so macOS"
               echo "> Gatekeeper will refuse to open it. After moving \`panal.app\` to \`/Applications\`, run"
