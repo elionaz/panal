@@ -1,8 +1,9 @@
 # Compatibility and versioning
 
-panal follows [Semantic Versioning](https://semver.org/). While the version is 0.x a minor
-release may still break things, and the [CHANGELOG](../CHANGELOG.md) says so when it does. From 1.0
-on, the surfaces below only change in a backward-compatible way within a major version.
+panal follows [Semantic Versioning](https://semver.org/). Since 1.0, the surfaces below only
+change in a backward-compatible way within a major version: what would break them waits for a new
+major version, and the [CHANGELOG](../CHANGELOG.md) says so. Before 1.0, a minor release could
+still break things.
 
 ## What is stable
 

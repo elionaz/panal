@@ -2,10 +2,44 @@
 
 All notable changes to panal are documented in this file. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version is 0.x, minor
-releases may include breaking changes.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Since 1.0.0, what
+[docs/compatibility.md](docs/compatibility.md) lists only changes in a backward-compatible way
+within a major version; before it, minor releases could include breaking changes.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-11-28
+
+panal 1.0: run Claude Code, codex, Gemini CLI, opencode, Cursor and any other agent CLI side by
+side, grouped by project, each in its own git worktree, and take a task from a new worktree to a
+merged pull request in one window. panal has been built with panal itself since 0.2.
+
+### Stable from now on
+
+What [docs/compatibility.md](https://github.com/elionaz/panal/blob/main/docs/compatibility.md) lists keeps working through 1.x: the CLI
+commands and flags, the environment variables (`PANAL_HOME`, `PANAL_SESSION`, `PANAL_PORT`,
+`PANAL_BROWSER_URL`…), `profiles.yaml`, `settings.yaml`, `.panal.yaml` and the instruction topic
+files, the hook command installed in agents, the MCP tools and their arguments, and what lets an
+agenterm install keep working. Changes to them come with a new major version.
+
+### What 1.0 brings together
+
+- **Sessions that outlive the app**: a daemon owns real terminals; they come back after a daemon
+  restart and Claude Code and codex continue the same conversation.
+- **Attention**: hooks for Claude Code, codex, Gemini CLI, opencode and Cursor, terminal signals
+  for the rest; a notification when an agent needs you.
+- **One task, start to finish**: a worktree per session (`.panal.yaml` copies files, runs a trusted
+  setup and gives each session its own port), Changes with the diff and notes for the agent, pull
+  requests on GitHub and GitLab with their checks and comments, merge and cleanup.
+- **Agents working together**: messages between sessions, continuing a session with another agent,
+  panal's MCP tools, standing instructions by topic, past sessions to search and resume.
+- **A browser per session** for agents that test web apps, watched live in the Browser tab.
+- **macOS and Linux**: a signed and notarized universal macOS app with in-app updates, and an
+  experimental Linux app (AppImage and .deb).
+
+No changes since 0.16.1 other than documentation:
+[panal and your agent harness](https://github.com/elionaz/panal/blob/main/docs/harness.md) and
+[a database per worktree](https://github.com/elionaz/panal/blob/main/docs/worktrees.md#a-database-per-worktree).
 
 ## [0.16.1] - 2026-11-26
 
@@ -669,7 +703,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/elionaz/panal/compare/v0.16.1...v1.0.0
 [0.16.1]: https://github.com/elionaz/panal/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/elionaz/panal/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/elionaz/panal/compare/v0.15.0...v0.15.1

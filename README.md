@@ -143,7 +143,7 @@ More in [docs/architecture.md](docs/architecture.md).
 
 ## Install
 
-Early-stage project (0.x): expect rough edges. The app needs **macOS 13 (Ventura) or later**; it's a
+The app needs **macOS 13 (Ventura) or later**; it's a
 universal build (Apple Silicon and Intel) but is mostly tested on Apple Silicon. A **Linux** app
 (AppImage and .deb, amd64 and arm64) is published too, as experimental: see [Linux](#linux).
 
