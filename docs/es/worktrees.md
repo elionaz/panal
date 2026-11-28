@@ -140,6 +140,40 @@ con `vite --port $PANAL_PORT` (en tu script `dev`), o lee `process.env.VITE_PORT
 `vite.config` y agrégalo: `env: [PORT, VITE_PORT]`. Sin `ports.base` solo se pone
 `PANAL_PORT`, así que nada cambia para los servidores que esperan su puerto de siempre.
 
+## Una base de datos por worktree
+
+Un puerto separa dos dev servers, pero los dos siguen hablando con la misma base de datos local: la
+migración o los datos de prueba de un agente caen debajo del otro. panal no administra bases de
+datos; `setup` puede darle una propia a cada worktree. Corre en el worktree nuevo (la carpeta de cada
+uno tiene su propio nombre, su id), cuando los archivos de `copy` ya están. Para PostgreSQL, un
+script pequeño en el repositorio:
+
+```sh
+#!/bin/sh
+# scripts/worktree-db.sh: una base de datos propia para este worktree
+set -e
+db="myapp_$(basename "$PWD")"
+createdb "$db" 2>/dev/null || true            # si ya existe, se queda
+grep -v '^DATABASE_URL=' .env.local > .env.local.new 2>/dev/null || true
+echo "DATABASE_URL=postgres://localhost/$db" >> .env.local.new
+mv .env.local.new .env.local
+npm run db:migrate                            # tus migraciones (y seed)
+```
+
+```yaml
+worktree:
+  copy: [.env.local]
+  setup: npm install && sh scripts/worktree-db.sh
+```
+
+- Ponle a la base el nombre de la carpeta del worktree, no `PANAL_PORT`: un puerto se le vuelve a
+  dar a otra sesión cuando la primera termina, una carpeta no.
+- **SQLite** no necesita nada de esto si su ruta es relativa al repositorio: cada worktree tiene
+  su propio archivo. Con **Docker Compose**, `COMPOSE_PROJECT_NAME=myapp_$(basename "$PWD")` le da
+  a cada worktree sus propios contenedores y volúmenes.
+- **Borrar el worktree no borra la base de datos.** Bórrala tú (`dropdb myapp_<id>`; `psql -l`
+  las lista).
+
 ## Ciclo de vida
 
 - **Matar una sesión nunca borra su worktree.** El registro (`worktrees.json`) sobrevive a los
