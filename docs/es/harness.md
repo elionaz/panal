@@ -53,10 +53,10 @@ ports:
   env: [PORT]                # se fija a ese puerto, además de PANAL_PORT
 ```
 
-`setup` corre solo cuando confiaste en él, en la terminal de la sesión y con el `PANAL_PORT` de la
-sesión en su entorno, así que también puede preparar recursos por worktree (una base de datos local
-con el puerto en el nombre, por ejemplo). Ver [worktrees.md](worktrees.md#preparar-los-worktrees-nuevos).
-Cada sesión tiene además su propio Chrome (`PANAL_BROWSER_URL`), así que un agente que prueba una
+`setup` corre solo cuando confiaste en él, en la terminal de la sesión y dentro del worktree nuevo,
+así que también puede preparar recursos por worktree: ver
+[Una base de datos por worktree](worktrees.md#una-base-de-datos-por-worktree) y
+[Preparar los worktrees nuevos](worktrees.md#preparar-los-worktrees-nuevos). Cada sesión tiene además su propio Chrome (`PANAL_BROWSER_URL`), así que un agente que prueba una
 app web nunca toca el tuyo.
 
 ## Feedback para el agente

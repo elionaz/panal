@@ -52,9 +52,10 @@ ports:
   env: [PORT]                # set to that port, besides PANAL_PORT
 ```
 
-`setup` runs only once you trusted it, in the session's terminal, with the session's `PANAL_PORT`
-in its environment, so it can also prepare per-worktree resources (a local database named after the
-port, for example). See [worktrees.md](worktrees.md#setting-up-new-worktrees). Each session also gets its own
+`setup` runs only once you trusted it, in the session's terminal, inside the new worktree, so it
+can also prepare per-worktree resources: see
+[A database per worktree](worktrees.md#a-database-per-worktree) and
+[Setting up new worktrees](worktrees.md#setting-up-new-worktrees). Each session also gets its own
 Chrome (`PANAL_BROWSER_URL`), so an agent testing a web app never touches yours.
 
 ## Feedback for the agent

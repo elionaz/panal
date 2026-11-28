@@ -138,6 +138,39 @@ Next.js, Express, Rails, Flask and most servers read `PORT`. **Vite doesn't**: s
 `vite.config` and list it: `env: [PORT, VITE_PORT]`. Without `ports.base`, only `PANAL_PORT` is
 set, so nothing changes for servers that expect their usual port.
 
+## A database per worktree
+
+A port keeps two dev servers apart, but both still talk to the same local database: one agent's
+migration or test data lands under the other. panal doesn't manage databases; `setup` can give
+each worktree its own. It runs in the new worktree (each one's folder has its own name, its id),
+after the files in `copy` are there. For PostgreSQL, a small script in the repository:
+
+```sh
+#!/bin/sh
+# scripts/worktree-db.sh: a database of its own for this worktree
+set -e
+db="myapp_$(basename "$PWD")"
+createdb "$db" 2>/dev/null || true            # already there: keep it
+grep -v '^DATABASE_URL=' .env.local > .env.local.new 2>/dev/null || true
+echo "DATABASE_URL=postgres://localhost/$db" >> .env.local.new
+mv .env.local.new .env.local
+npm run db:migrate                            # your migrations (and seed)
+```
+
+```yaml
+worktree:
+  copy: [.env.local]
+  setup: npm install && sh scripts/worktree-db.sh
+```
+
+- Name the database after the worktree's folder, not after `PANAL_PORT`: a port is given again
+  to a later session once the first one ends, a folder isn't.
+- **SQLite** needs nothing of this when its path is relative to the repository: each worktree has
+  its own file. With **Docker Compose**, `COMPOSE_PROJECT_NAME=myapp_$(basename "$PWD")` gives
+  each worktree its own containers and volumes.
+- **Removing the worktree doesn't drop the database.** Drop it yourself (`dropdb myapp_<id>`;
+  `psql -l` lists them).
+
 ## Lifecycle
 
 - **Killing a session never deletes its worktree.** The registry (`worktrees.json`) survives daemon
