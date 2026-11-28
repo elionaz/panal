@@ -129,6 +129,10 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   tu agente. Detalles en [Cómo se detecta la atención](#cómo-se-detecta-la-atención).
 - **Los worktrees son git normal.** Una sesión en worktree es `git worktree add` en su propia rama
   `agent/…`; nada sale de tu máquina salvo que hagas push o abras un pull request.
+- **El harness de tus agentes sigue siendo suyo.** panal corre Claude Code, codex y los demás con
+  sus propias instrucciones, herramientas y hooks, y agrega por sesión lo que una CLI de agente sola
+  no tiene: un worktree, un puerto y un navegador propios, mensajes entre agentes y tu revisión. Ver
+  [docs/es/harness.md](docs/es/harness.md).
 
 Más en [docs/es/architecture.md](docs/es/architecture.md).
 
@@ -420,6 +424,8 @@ y diff: [docs/es/worktrees.md](docs/es/worktrees.md).
 - [docs/es/worktrees.md](docs/es/worktrees.md): worktrees por sesión, diff, merge y borrado.
 - [docs/es/messages.md](docs/es/messages.md): mensajes entre las sesiones de un proyecto.
 - [docs/es/mcp.md](docs/es/mcp.md): las herramientas MCP de panal para los agentes.
+- [docs/es/harness.md](docs/es/harness.md): cómo encaja panal alrededor del harness de tus agentes
+  (instrucciones, herramientas, entorno, revisión).
 - [docs/es/architecture.md](docs/es/architecture.md): daemon, app y CLI, protocolo, eventos y
   persistencia.
 - [docs/es/development.md](docs/es/development.md): desarrollo, tests, publicación de releases,

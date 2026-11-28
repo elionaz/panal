@@ -125,6 +125,10 @@ It's all plain git and your own `gh` / `glab` login. Details in
   edits your agent's own config. Details in [How attention is detected](#how-attention-is-detected).
 - **Worktrees are plain git.** A worktree session is `git worktree add` on its own `agent/…` branch;
   nothing leaves your machine unless you push or open a pull request.
+- **Your agents' harness stays theirs.** panal runs Claude Code, codex and the rest with their own
+  instructions, tools and hooks, and adds per session what one agent CLI lacks: a worktree, a
+  port and a browser of its own, messages between agents and your review. See
+  [docs/harness.md](docs/harness.md).
 
 More in [docs/architecture.md](docs/architecture.md).
 
@@ -413,6 +417,8 @@ diffs: [docs/worktrees.md](docs/worktrees.md).
 - [docs/worktrees.md](docs/worktrees.md): per-session worktrees, diff, merge and removal.
 - [docs/messages.md](docs/messages.md): messages between the sessions of a project.
 - [docs/mcp.md](docs/mcp.md): panal's MCP tools for agents.
+- [docs/harness.md](docs/harness.md): how panal fits around your agents' harness (instructions,
+  tools, environment, review).
 - [docs/architecture.md](docs/architecture.md): daemon, app and CLI, protocol, events and
   persistence.
 - [docs/development.md](docs/development.md): development, tests, releasing, the icon and known
