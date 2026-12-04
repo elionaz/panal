@@ -205,7 +205,7 @@ func TestClaudeSettingsPreToolUse(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal(ClaudeSettings("/x/panal", ""), &cfg); err != nil {
+	if err := json.Unmarshal(ClaudeSettings("/x/panal", "", nil), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	g := cfg.Hooks["PreToolUse"]
@@ -245,7 +245,7 @@ func TestClaudeSettingsListenToSessionStart(t *testing.T) {
 	var cfg struct {
 		Hooks map[string]json.RawMessage `json:"hooks"`
 	}
-	if err := json.Unmarshal(ClaudeSettings("/x/panal", "/s.sock"), &cfg); err != nil {
+	if err := json.Unmarshal(ClaudeSettings("/x/panal", "/s.sock", nil), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := cfg.Hooks["SessionStart"]; !ok {

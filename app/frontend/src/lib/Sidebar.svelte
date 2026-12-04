@@ -32,6 +32,7 @@
   import { arrange, topLevel } from './handoff'
   import { proposedMode } from './spawnmode'
   import { prettyModel } from './models'
+  import { agentLabel, pct, planUsage, until, usageLevel, usd, type Usage, type UsageWindow } from './usage'
   import { branchParts } from './branch'
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
@@ -286,6 +287,25 @@
   }
 
   const suspendedCount = $derived(sessions.filter((s) => s.state === 'suspended').length)
+  // The plan limits of each agent's account, from its sessions' newest report.
+  const plans = $derived(planUsage(sessions, now))
+
+  function windowLine(key: 'usage.fiveHourTitle' | 'usage.weeklyTitle', w: UsageWindow): string {
+    const left = until(w.resetsAt, now)
+    return t(key, { pct: pct(w.usedPct) }) + (left ? ' ' + t('usage.resetsIn', { left }) : '')
+  }
+  function planTitle(agent: string, fiveHour?: UsageWindow, weekly?: UsageWindow): string {
+    const lines = [t('usage.planTitle', { agent: agentLabel(agent) })]
+    if (fiveHour) lines.push(windowLine('usage.fiveHourTitle', fiveHour))
+    if (weekly) lines.push(windowLine('usage.weeklyTitle', weekly))
+    return lines.join('\n')
+  }
+  function sessionUsageTitle(u: Usage): string {
+    const lines: string[] = []
+    if (u.contextPct !== undefined) lines.push(t('usage.ctxTitle', { pct: pct(u.contextPct) }))
+    if (u.costUsd !== undefined) lines.push(t('usage.costTitle', { cost: usd(u.costUsd) }))
+    return lines.join('\n')
+  }
 
   function tooltip(s: Session): string {
     let base = `${stateLabel(s)} · ${[s.cmd, displayArgs(s.args)].filter(Boolean).join(' ')} · ${s.cwd} · ${s.id}`
@@ -783,7 +803,7 @@
                       >
                     {/if}
                   </div>
-                  {#if head || timer.text || s.model || s.port || s.browserUrl}
+                  {#if head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined}
                     <div class="sub">
                       {#if s.mode === 'worktree' && s.branch}
                         <span class="chip" title={branchTitle(s)}>{@render branchText(s.git?.head || s.branch)}</span>
@@ -792,6 +812,11 @@
                       {/if}
                       {#if s.model}<span class="model" title={t('sidebar.model', { model: s.model })}>{head ? '· ' : ''}{prettyModel(s.model)}</span>{/if}
                       <span class="grow"></span>
+                      {#if s.usage?.contextPct !== undefined}
+                        <span class="ctx" class:warn={usageLevel(s.usage.contextPct) !== 'ok'} title={sessionUsageTitle(s.usage)}
+                          >{t('usage.ctx', { pct: pct(s.usage.contextPct) })}</span
+                        >
+                      {/if}
                       {#if s.port}
                         <button
                           class="port"
@@ -883,6 +908,17 @@
     {/each}
   </div>
 
+  {#if plans.length}
+    <div class="usage">
+      {#each plans as p (p.agent)}
+        <span class="plan" title={planTitle(p.agent, p.fiveHour, p.weekly)}>
+          <b>{agentLabel(p.agent)}</b>
+          {#if p.fiveHour}<span class="win {usageLevel(p.fiveHour.usedPct)}">{t('usage.fiveHour')} {pct(p.fiveHour.usedPct)}</span>{/if}
+          {#if p.weekly}<span class="win {usageLevel(p.weekly.usedPct)}">{t('usage.weekly')} {pct(p.weekly.usedPct)}</span>{/if}
+        </span>
+      {/each}
+    </div>
+  {/if}
   <div class="footer">
     <button class="add-project" onclick={onAddProject}>{t('sidebar.addProject')}</button>
     <button
@@ -1360,6 +1396,38 @@
     padding: 4px 8px 6px;
     color: var(--muted);
     font-size: 11.5px;
+  }
+  .usage {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 6px 10px 0;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .plan {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+    cursor: default;
+  }
+  .plan b {
+    font-weight: 600;
+  }
+  .win.warn,
+  .ctx.warn {
+    color: var(--amber);
+  }
+  .win.high {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .ctx {
+    flex: none;
+    font-size: 10.5px;
+    color: var(--muted);
+    cursor: default;
   }
   .footer {
     flex: none;

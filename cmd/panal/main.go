@@ -71,6 +71,8 @@ Usage:
                                       report state/attention (from agent hooks)
   panal notify --from-hook claude|codex   read a hook payload (stdin / last arg)
   panal ack <sessionId>            mark a session's attention as seen
+  panal usage                      what the agents reported of their usage: plan limits
+                                      (Claude's 5-hour and weekly windows), context and cost
   panal msg peers                  the other sessions of this project (inside a session)
   panal msg send <to> <text…>      message a session of this project (id, name or all)
   panal msg read                   your new messages from other sessions
@@ -145,6 +147,8 @@ func run(args []string) error {
 		return cmdSpawn(ctx, c, rest)
 	case "ls":
 		return cmdLs(ctx, c)
+	case "usage":
+		return cmdUsage(ctx, c)
 	case "diff":
 		return cmdDiff(ctx, c, rest)
 	case "history":

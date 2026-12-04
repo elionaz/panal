@@ -61,6 +61,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
   and sessions to reorder them. Each project has a badge with its initials and a color; click it (or
   right-click the project) to rename the project, pick a color or put an emoji instead. Drop files (e.g. screenshots) on a terminal to type their paths;
   Claude Code attaches dropped images.
+- **Usage and plan limits**: Claude Code's 5-hour and weekly plan usage at the bottom of the
+  sidebar (amber from 75 %, red from 90 %), and each session's context and cost; your own Claude
+  status line keeps working. See [docs/configuration.md](docs/configuration.md#usage-and-plan-limits).
 - **Split panes**: show several sessions side by side or stacked (⌘D / ⌘⇧D), with draggable
   dividers; the layout is kept per project.
 - **Terminal comforts**: search the scrollback (⌘F), ⌘-click to open URLs, nine built-in themes named after

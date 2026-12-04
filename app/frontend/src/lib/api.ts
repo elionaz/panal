@@ -95,6 +95,7 @@ export interface DaemonEvent extends Live {
     | 'message.changed'
     | 'profile.changed'
     | 'session.model'
+    | 'session.usage'
     | 'session.browser'
     | 'history.changed'
     | 'message.sent'
@@ -133,6 +134,8 @@ export interface DaemonEvent extends Live {
   msgHeld?: boolean
   /** session.model: the agent's model id. */
   model?: string
+  /** session.usage: what the agent reported of its usage. */
+  usage?: Session['usage']
   /** session.state to exited: panal ended it (no failure). */
   stopped?: boolean
   /** session.browser: the session's own Chrome opened (its DevTools URL) or closed (absent). */

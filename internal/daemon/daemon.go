@@ -98,10 +98,11 @@ type Server struct {
 	// names are the sessions' display names (rename.go).
 	namesMu  sync.Mutex
 	names    map[string]string
-	models   map[string]string   // the agents' models (model.go), same lock
-	ports    map[string]sessPort // each session's port (ports.go), same lock
-	stopped  map[string]bool     // sessions panal ended (lineage.go), same lock
-	contFrom map[string][]string // session → the ones it continues, same lock
+	models   map[string]string         // the agents' models (model.go), same lock
+	usage    map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
+	ports    map[string]sessPort       // each session's port (ports.go), same lock
+	stopped  map[string]bool           // sessions panal ended (lineage.go), same lock
+	contFrom map[string][]string       // session → the ones it continues, same lock
 
 	// Persistence: the session registry and when each scrollback was
 	// last saved (OutputTotal; guarded by persistMu).
@@ -194,6 +195,7 @@ func New(cfg Config) (*Server, error) {
 		resuming: make(map[string]bool),
 		names:    make(map[string]string),
 		models:   make(map[string]string),
+		usage:    make(map[string]protocol.Usage),
 		ports:    make(map[string]sessPort),
 		stopped:  make(map[string]bool),
 		contFrom: make(map[string][]string),
@@ -433,6 +435,7 @@ func (s *Server) sessionInfo(sess *session.Session) protocol.SessionInfo {
 	info.MsgHold = s.msgHold(sess.ID)
 	info.BrowserURL = s.browserURL(sess.ID)
 	info.Model = s.sessionModel(sess.ID)
+	info.Usage = s.sessionUsage(sess.ID)
 	info.Stopped, info.ContinuedFrom = s.lineage(sess.ID)
 	if p := s.sessionPort(sess.ID); len(p.Env) > 0 {
 		info.Port = p.Port // the project asked for ports: show it

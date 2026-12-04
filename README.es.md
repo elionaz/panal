@@ -63,6 +63,10 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   un color; haz clic en ella (o clic derecho en el proyecto) para renombrarlo, elegir el color o
   poner un emoji en su lugar. Suelta archivos (p. ej. capturas) en una terminal
   para escribir sus rutas; Claude Code adjunta las imágenes soltadas.
+- **Uso y límites del plan**: el uso de los bloques de 5 horas y semanal del plan de Claude Code al
+  pie de la barra lateral (en ámbar desde el 75 %, en rojo desde el 90 %), y el contexto y costo de
+  cada sesión; tu propia línea de estado de Claude sigue funcionando. Ver
+  [docs/es/configuration.md](docs/es/configuration.md#uso-y-límites-del-plan).
 - **Paneles divididos**: varias sesiones lado a lado o apiladas (⌘D / ⌘⇧D), con divisores que se
   arrastran; la disposición se guarda por proyecto.
 - **Comodidades de terminal**: búsqueda en el scrollback (⌘F), ⌘-clic para abrir URLs, nueve temas integrados con nombre

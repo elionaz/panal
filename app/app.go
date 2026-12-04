@@ -373,6 +373,7 @@ type SettingsPatch struct {
 	Browser  *settings.Browser  `json:"browser,omitempty"`
 	MCP      *settings.MCP      `json:"mcp,omitempty"`
 	History  *settings.History  `json:"history,omitempty"`
+	Usage    *settings.Usage    `json:"usage,omitempty"`
 }
 
 func (a *App) SaveSettings(s SettingsPatch) (settings.Settings, error) {

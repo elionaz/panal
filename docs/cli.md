@@ -170,6 +170,12 @@ project, agent, name, branch) and the matching lines under it. `-n` caps the row
 
 Marks the session's attention as seen (same as selecting it in the app).
 
+### `panal usage`
+
+What the agents reported of their usage: each account's plan limits (Claude's 5-hour and weekly
+windows, with when they start over) and each session's context and cost. See
+[configuration.md](configuration.md#usage-and-plan-limits).
+
 ## Messages
 
 Messages between the sessions of a project; see [messages.md](messages.md).
@@ -222,10 +228,12 @@ panal notify --state idle
 | `--activity A` | activity line; without `--state` it only updates that |
 | `--sock PATH` | daemon socket (defaults to the one given by the rule below) |
 | `--from-hook claude\|codex` | reads a hook payload: Claude Code's from stdin, codex's as the last argument |
+| `--statusline` | Claude Code's status line: reports the usage on stdin and runs your own status line command with it (see [configuration.md](configuration.md#usage-and-plan-limits)) |
 
 With `--from-hook` it prints nothing and **always** exits with 0 (2 s timeout, payload up to 1 MiB):
 it never blocks or breaks the agent. Outside a panal session (no `--session` and no
-`$PANAL_SESSION`) it does nothing.
+`$PANAL_SESSION`) it does nothing. `--statusline` prints only what your status line prints and
+always exits with 0.
 
 ## Environment variables
 

@@ -273,6 +273,16 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if p.Usage != nil {
+			sess, err := s.lookup(p.SessionID)
+			if err != nil {
+				return nil, err
+			}
+			s.setUsage(sess, *p.Usage)
+			if p.State == "" && p.Activity == "" && p.AgentSessionID == "" && p.Model == "" {
+				return s.sessionInfo(sess), nil
+			}
+		}
 		if p.Model != "" {
 			sess, err := s.lookup(p.SessionID)
 			if err != nil {
@@ -518,7 +528,8 @@ func (s *Server) resolveLaunch(profileID string) (launchProfile, error) {
 		// opencode 1.x has neither the plugin API nor --standalone.
 		inj.Note = "opencode hooks off: needs opencode 2 or later"
 	default:
-		inj, err = hooks.Setup(prof.SetupHooks, s.cfg.Paths.HooksDir(), s.cfg.Exe, s.sock, hooks.WithMCP(s.hookMCP(prof.SetupHooks)))
+		inj, err = hooks.Setup(prof.SetupHooks, s.cfg.Paths.HooksDir(), s.cfg.Exe, s.sock,
+			hooks.WithMCP(s.hookMCP(prof.SetupHooks)), hooks.WithStatusLine(s.usageOn()))
 	}
 	if err != nil {
 		return launchProfile{}, fmt.Errorf("profile %s: %w", prof.ID, err)
@@ -851,6 +862,7 @@ func (s *Server) kill(id string) (protocol.SessionInfo, error) {
 		info := s.sessionInfo(sess)
 		s.setName(id, "")
 		s.forgetModel(id)
+		s.forgetUsage(id)
 		s.forgetPort(id)
 		s.forgetMessages(sess)
 		go s.browserForget(id)
