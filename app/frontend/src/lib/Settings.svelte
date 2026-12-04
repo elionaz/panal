@@ -344,6 +344,21 @@
     }
   }
 
+  /** Claude Code's usage through panal's status line (usage.enabled). */
+  let usageOn = $state(true)
+  let usageError = $state<string | null>(null)
+  async function saveUsage(enabled: boolean) {
+    const prev = usageOn
+    usageOn = enabled
+    usageError = null
+    try {
+      usageOn = (await api.saveSettings({ usage: { enabled } })).usage?.enabled ?? enabled
+    } catch (e) {
+      usageOn = prev
+      usageError = errorMessage(e)
+    }
+  }
+
   /** panal's MCP server for agents (mcp.enabled). */
   let mcpOn = $state(true)
   let mcpError = $state<string | null>(null)
@@ -732,6 +747,7 @@
     autoDeliver = s.messages?.autoDeliver ?? true
     browserCfg = s.browser ?? { enabled: true, headless: true, path: '' }
     mcpOn = s.mcp?.enabled ?? true
+    usageOn = s.usage?.enabled ?? true
     historyCfg = s.history ?? { enabled: true, keep: 300 }
     setAppearance(s.ui?.appearance)
     setTermPrefs(s.terminal)
@@ -942,6 +958,14 @@
           </span>
         </label>
         {#if mcpError}<div class="error">{mcpError}</div>{/if}
+        <label class="check">
+          <input type="checkbox" checked={usageOn} onchange={(e) => void saveUsage(e.currentTarget.checked)} />
+          <span>
+            <b>{t('settings.usage.enabled')}</b>
+            <em>{@html th('settings.usage.enabledHelp')}</em>
+          </span>
+        </label>
+        {#if usageError}<div class="error">{usageError}</div>{/if}
 
         <h3 class="group">{t('settings.b.head')}</h3>
         {#if browserCfg}

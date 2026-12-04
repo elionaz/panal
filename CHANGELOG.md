@@ -8,6 +8,15 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Usage and plan limits for Claude Code.** The bottom of the sidebar shows how much of the plan's
+  5-hour and weekly windows is used (amber from 75 %, red from 90 %, with when each starts over on
+  hover), each session's row its context (`ctx 42%`, its cost on hover), and `panal usage` prints
+  both. Claude Code sessions get a status line from panal that reports this and then runs your own
+  status line, so what Claude Code shows doesn't change. `usage.enabled` (**Settings → General**)
+  turns it off.
+
 ## [1.0.0] - 2026-11-28
 
 panal 1.0: run Claude Code, codex, Gemini CLI, opencode, Cursor and any other agent CLI side by

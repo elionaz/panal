@@ -21,7 +21,8 @@ type MCPServer struct {
 type Option func(*options)
 
 type options struct {
-	mcp map[string]MCPServer
+	mcp        map[string]MCPServer
+	statusLine bool
 }
 
 // WithMCP gives the session these MCP servers (by name), for the agents
@@ -30,6 +31,12 @@ type options struct {
 // Claude Code and codex get theirs as arguments from the daemon.
 func WithMCP(servers map[string]MCPServer) Option {
 	return func(o *options) { o.mcp = servers }
+}
+
+// WithStatusLine gives Claude Code sessions panal's status line, which
+// reports their usage (see StatusLine).
+func WithStatusLine(on bool) Option {
+	return func(o *options) { o.statusLine = on }
 }
 
 func setupOptions(opts []Option) options {

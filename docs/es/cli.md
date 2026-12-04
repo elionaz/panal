@@ -173,6 +173,12 @@ nombre, rama) y debajo las líneas que coinciden. `-n` limita las filas (20 por 
 
 Marca la atención de la sesión como vista (lo mismo que seleccionarla en la app).
 
+### `panal usage`
+
+Lo que los agentes informaron de su uso: los límites del plan de cada cuenta (los bloques de 5 horas
+y semanal de Claude, con cuándo se reinicia cada uno) y el contexto y costo de cada sesión. Ver
+[configuration.md](configuration.md#uso-y-límites-del-plan).
+
 ## Mensajes
 
 Mensajes entre las sesiones de un proyecto; ver [messages.md](messages.md).
@@ -225,10 +231,12 @@ panal notify --state idle
 | `--activity A` | línea de actividad; sin `--state` solo actualiza eso |
 | `--sock RUTA` | socket del daemon (por defecto el de la regla de abajo) |
 | `--from-hook claude\|codex` | lee el payload de un hook: Claude Code por stdin, codex como último argumento |
+| `--statusline` | la línea de estado de Claude Code: informa el uso que recibe por stdin y corre tu propio comando de línea de estado con él (ver [configuration.md](configuration.md#uso-y-límites-del-plan)) |
 
 Con `--from-hook` no imprime nada y **siempre** sale con 0 (timeout de 2 s, payload de hasta
 1 MiB): nunca bloquea ni rompe al agente. Fuera de una sesión de panal (sin `--session` ni
-`$PANAL_SESSION`) no hace nada.
+`$PANAL_SESSION`) no hace nada. `--statusline` imprime solo lo que imprime tu línea de estado y
+siempre sale con 0.
 
 ## Variables de entorno
 

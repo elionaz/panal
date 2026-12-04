@@ -73,7 +73,11 @@ func Setup(agent, dir, exe, sock string, opts ...Option) (Injection, error) {
 		// `claude --settings <file>` loads additional settings for this
 		// invocation only; hook lists merge with the user's own hooks.
 		file := filepath.Join(dir, "claude-settings.json")
-		if err := writeIfChanged(file, ClaudeSettings(exe, sock)); err != nil {
+		var sl *StatusLine
+		if o.statusLine {
+			sl = userStatusLine(ClaudeConfigDir())
+		}
+		if err := writeIfChanged(file, ClaudeSettings(exe, sock, sl)); err != nil {
 			return Injection{}, err
 		}
 		return Injection{Args: []string{"--settings", file}}, nil
@@ -110,8 +114,10 @@ func notifyArgv(exe, sock string) []string {
 
 // ClaudeSettings returns the --settings JSON wiring every relevant Claude
 // Code hook event to `<exe> notify [--sock S] --from-hook claude`, which
-// reads the event from stdin, prints nothing and always exits 0.
-func ClaudeSettings(exe, sock string) []byte {
+// reads the event from stdin, prints nothing and always exits 0. With sl,
+// the status line is `<exe> notify [--sock S] --statusline`, which reports
+// the usage Claude Code hands it and runs the user's own status line.
+func ClaudeSettings(exe, sock string, sl *StatusLine) []byte {
 	cmd := hookCommand(exe, sock, AgentClaude)
 	type handler struct {
 		Type    string `json:"type"`
@@ -129,7 +135,18 @@ func ClaudeSettings(exe, sock string) []byte {
 		}
 		hooks[ev] = []group{{Hooks: []handler{{Type: "command", Command: cmd, Timeout: to}}}}
 	}
-	b, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
+	cfg := map[string]any{"hooks": hooks}
+	if sl != nil {
+		line := map[string]any{"type": "command", "command": statusLineCommand(exe, sock)}
+		if sl.Padding != nil {
+			line["padding"] = *sl.Padding
+		}
+		if sl.RefreshInterval != nil {
+			line["refreshInterval"] = *sl.RefreshInterval
+		}
+		cfg["statusLine"] = line
+	}
+	b, _ := json.MarshalIndent(cfg, "", "  ")
 	return append(b, '\n')
 }
 

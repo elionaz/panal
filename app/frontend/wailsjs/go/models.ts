@@ -530,6 +530,7 @@ export namespace main {
 	    browser?: settings.Browser;
 	    mcp?: settings.MCP;
 	    history?: settings.History;
+	    usage?: settings.Usage;
 	
 	    static createFrom(source: any = {}) {
 	        return new SettingsPatch(source);
@@ -547,6 +548,7 @@ export namespace main {
 	        this.browser = this.convertValues(source["browser"], settings.Browser);
 	        this.mcp = this.convertValues(source["mcp"], settings.MCP);
 	        this.history = this.convertValues(source["history"], settings.History);
+	        this.usage = this.convertValues(source["usage"], settings.Usage);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1332,6 +1334,80 @@ export namespace protocol {
 	        this.value = source["value"];
 	    }
 	}
+	export class UsageWindow {
+	    usedPct: number;
+	    // Go type: time
+	    resetsAt: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new UsageWindow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.usedPct = source["usedPct"];
+	        this.resetsAt = this.convertValues(source["resetsAt"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Usage {
+	    agent: string;
+	    fiveHour?: UsageWindow;
+	    weekly?: UsageWindow;
+	    costUsd?: number;
+	    contextPct?: number;
+	    // Go type: time
+	    at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Usage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.agent = source["agent"];
+	        this.fiveHour = this.convertValues(source["fiveHour"], UsageWindow);
+	        this.weekly = this.convertValues(source["weekly"], UsageWindow);
+	        this.costUsd = source["costUsd"];
+	        this.contextPct = source["contextPct"];
+	        this.at = this.convertValues(source["at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class SessionInfo {
 	    suggestCopy?: string[];
 	    port?: number;
@@ -1360,6 +1436,7 @@ export namespace protocol {
 	    msgPending?: number;
 	    msgHold?: string;
 	    model?: string;
+	    usage?: Usage;
 	    browserUrl?: string;
 	    stopped?: boolean;
 	    continuedFrom?: string[];
@@ -1425,6 +1502,7 @@ export namespace protocol {
 	        this.msgPending = source["msgPending"];
 	        this.msgHold = source["msgHold"];
 	        this.model = source["model"];
+	        this.usage = this.convertValues(source["usage"], Usage);
 	        this.browserUrl = source["browserUrl"];
 	        this.stopped = source["stopped"];
 	        this.continuedFrom = source["continuedFrom"];
@@ -1502,6 +1580,8 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	
+	
 	
 	export class WorktreeCopyResult {
 	    copied: string[];
@@ -1795,6 +1875,18 @@ export namespace settings {
 	        this.restore = source["restore"];
 	    }
 	}
+	export class Usage {
+	    enabled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Usage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	    }
+	}
 	export class Terminal {
 	    fontFamily: string;
 	    fontSize: number;
@@ -1840,6 +1932,7 @@ export namespace settings {
 	    browser: Browser;
 	    mcp: MCP;
 	    history: History;
+	    usage: Usage;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -1857,6 +1950,7 @@ export namespace settings {
 	        this.browser = this.convertValues(source["browser"], Browser);
 	        this.mcp = this.convertValues(source["mcp"], MCP);
 	        this.history = this.convertValues(source["history"], History);
+	        this.usage = this.convertValues(source["usage"], Usage);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1877,6 +1971,7 @@ export namespace settings {
 		    return a;
 		}
 	}
+	
 	
 
 }

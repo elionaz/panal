@@ -24,7 +24,8 @@ const Name = "notify"
 
 // Usage is the one-line synopsis.
 const Usage = `panal notify [--session ID] [--sock PATH] [--state S] [--kind K] [--message M] [--activity A]
-  panal notify [--sock PATH] --from-hook claude|codex|gemini|opencode|cursor [JSON]   (hook payload on stdin or as last arg)`
+  panal notify [--sock PATH] --from-hook claude|codex|gemini|opencode|cursor [JSON]   (hook payload on stdin or as last arg)
+  panal notify [--sock PATH] --statusline   (Claude Code's status line: reports its usage, runs yours)`
 
 const (
 	timeout     = 3 * time.Second
@@ -45,11 +46,16 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	activity := fs.String("activity", "", "what the agent is doing (activity line); alone it only updates that")
 	fromHook := fs.String("from-hook", "", "read an agent hook payload: claude, gemini, opencode, cursor (stdin) | codex (last argument)")
 	sock := fs.String("sock", "", "daemon socket (default: $PANAL_HOME's, else $PANAL_SOCK)")
+	statusLine := fs.Bool("statusline", false, "Claude Code's status line: report the usage on stdin, then run the user's status line")
 	if err := fs.Parse(args); err != nil {
 		if *fromHook != "" || hasHookFlag(args) {
 			return nil
 		}
 		return err
+	}
+	if *statusLine {
+		runStatusLine(*id, *sock, stdin, stdout, stderr)
+		return nil
 	}
 	if *fromHook != "" {
 		// Gemini CLI takes a hook's stderr as its output when stdout is
@@ -82,7 +88,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 
 func hasHookFlag(args []string) bool {
 	for _, a := range args {
-		if strings.HasPrefix(a, "--from-hook") || strings.HasPrefix(a, "-from-hook") {
+		if strings.HasPrefix(a, "--from-hook") || strings.HasPrefix(a, "-from-hook") ||
+			strings.HasPrefix(a, "--statusline") || strings.HasPrefix(a, "-statusline") {
 			return true
 		}
 	}

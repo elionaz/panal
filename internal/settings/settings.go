@@ -253,6 +253,14 @@ type MCP struct {
 	Enabled bool `json:"enabled"`
 }
 
+// Usage configures what panal learns of the agents' usage and plan limits.
+type Usage struct {
+	// Enabled (default): Claude Code sessions report their plan limits
+	// (5-hour and weekly), session cost and context through a status line
+	// panal adds, which then runs the user's own status line command.
+	Enabled bool `json:"enabled"`
+}
+
 // History configures the archive of ended agent sessions (see
 // internal/history).
 type History struct {
@@ -277,6 +285,7 @@ type Settings struct {
 	Browser  Browser  `json:"browser"`
 	MCP      MCP      `json:"mcp"`
 	History  History  `json:"history"`
+	Usage    Usage    `json:"usage"`
 }
 
 type fileHistory struct {
@@ -285,6 +294,10 @@ type fileHistory struct {
 }
 
 type fileMCP struct {
+	Enabled *bool `yaml:"enabled"`
+}
+
+type fileUsage struct {
 	Enabled *bool `yaml:"enabled"`
 }
 
@@ -354,6 +367,7 @@ type file struct {
 	Browser  fileBrowser  `yaml:"browser"`
 	MCP      fileMCP      `yaml:"mcp"`
 	History  fileHistory  `yaml:"history"`
+	Usage    fileUsage    `yaml:"usage"`
 }
 
 const header = "# panal settings (see README)\n"
@@ -403,6 +417,7 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"mcp", "enabled"}, b(s.MCP.Enabled), "!!bool")
 	setKey(root, []string{"history", "enabled"}, b(s.History.Enabled), "!!bool")
 	setKey(root, []string{"history", "keep"}, strconv.Itoa(normKeep(s.History.Keep)), "!!int")
+	setKey(root, []string{"usage", "enabled"}, b(s.Usage.Enabled), "!!bool")
 	term := normTerminal(s.Terminal)
 	setKey(root, []string{"terminal", "font_family"}, term.FontFamily, "!!str")
 	setKey(root, []string{"terminal", "font_size"}, strconv.Itoa(term.FontSize), "!!int")
@@ -476,6 +491,7 @@ func Defaults() Settings {
 		Browser:  Browser{Enabled: true, Headless: true},
 		MCP:      MCP{Enabled: true},
 		History:  History{Enabled: true, Keep: DefaultHistoryKeep},
+		Usage:    Usage{Enabled: true},
 	}
 }
 
@@ -526,6 +542,7 @@ func Parse(data []byte) (Settings, error) {
 	set(&s.Browser.Enabled, f.Browser.Enabled)
 	set(&s.MCP.Enabled, f.MCP.Enabled)
 	set(&s.History.Enabled, f.History.Enabled)
+	set(&s.Usage.Enabled, f.Usage.Enabled)
 	if f.History.Keep != nil {
 		s.History.Keep = normKeep(*f.History.Keep)
 	}

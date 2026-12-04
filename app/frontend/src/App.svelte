@@ -929,6 +929,9 @@
       case 'session.model':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, model: ev.model } : s))
         break
+      case 'session.usage':
+        sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, usage: ev.usage } : s))
+        break
       case 'session.browser':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, browserUrl: ev.browserUrl } : s))
         break

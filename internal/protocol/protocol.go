@@ -650,6 +650,32 @@ type NotifyParams struct {
 	// Model is the agent's model (claude-opus-5-5…), from its hooks. Alone
 	// (no State, Activity or AgentSessionID) only that is recorded.
 	Model string `json:"model,omitempty"`
+	// Usage is what the agent reported of its usage (Claude Code's status
+	// line). Alone only that is recorded.
+	Usage *Usage `json:"usage,omitempty"`
+}
+
+// Usage is what an agent reported of its usage, at At. Each part is
+// optional: agents (and plans) report what they can.
+type Usage struct {
+	// Agent is the hook integration that reported it (claude): plan
+	// limits belong to the agent's account, not to one session.
+	Agent string `json:"agent"`
+	// FiveHour and Weekly are the plan's usage windows (Claude Pro, Max…).
+	FiveHour *UsageWindow `json:"fiveHour,omitempty"`
+	Weekly   *UsageWindow `json:"weekly,omitempty"`
+	// CostUSD is the session's estimated cost at list price.
+	CostUSD *float64 `json:"costUsd,omitempty"`
+	// ContextPct is how full the session's context window is (0-100).
+	ContextPct *float64  `json:"contextPct,omitempty"`
+	At         time.Time `json:"at"`
+}
+
+// UsageWindow is a usage limit window: how much of it is used (0-100)
+// and when it starts over (zero when unknown).
+type UsageWindow struct {
+	UsedPct  float64   `json:"usedPct"`
+	ResetsAt time.Time `json:"resetsAt,omitzero"`
 }
 
 // TailParams asks for the last Lines lines of a session's output.
@@ -760,6 +786,8 @@ type SessionInfo struct {
 	MsgHold string `json:"msgHold,omitempty"`
 	// Model: the agent's model id, when known (hooks or command line).
 	Model string `json:"model,omitempty"`
+	// Usage: the last usage the agent reported (see Usage); nil when none.
+	Usage *Usage `json:"usage,omitempty"`
 	// BrowserURL: the DevTools URL of the session's own Chrome while it
 	// runs (panal browser); "" when closed.
 	BrowserURL string `json:"browserUrl,omitempty"`
@@ -838,6 +866,8 @@ const (
 	EventProfiles = "profile.changed"
 	// EventSessionModel: the session's agent reported another model (Model).
 	EventSessionModel = "session.model"
+	// EventSessionUsage: the session's agent reported its usage (Usage).
+	EventSessionUsage = "session.usage"
 	// EventSessionBrowser: the session's own Chrome opened or closed
 	// (BrowserURL).
 	EventSessionBrowser = "session.browser"
@@ -889,6 +919,8 @@ type Event struct {
 	MsgHeld     bool   `json:"msgHeld,omitempty"`
 	// Model (session.model): the agent's model id.
 	Model string `json:"model,omitempty"`
+	// Usage (session.usage): what the agent reported of its usage.
+	Usage *Usage `json:"usage,omitempty"`
 	// BrowserURL (session.browser): the session's Chrome opened ("" closed).
 	BrowserURL string `json:"browserUrl,omitempty"`
 	// Stopped (session.state to exited): panal ended it.

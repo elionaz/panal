@@ -1,0 +1,105 @@
+// What the agents report of their usage (SessionInfo.usage, session.usage
+// events): the plan's limit windows belong to the agent's account, so the
+// sidebar shows the newest report per agent; the context and cost belong to
+// each session.
+
+export interface UsageWindow {
+  usedPct: number
+  /** ISO time; absent or the zero time when unknown. */
+  resetsAt?: string
+}
+
+export interface Usage {
+  agent: string
+  fiveHour?: UsageWindow
+  weekly?: UsageWindow
+  costUsd?: number
+  contextPct?: number
+  at: string
+}
+
+/** The plan limits of one agent's account, from its newest report. */
+export interface PlanUsage {
+  agent: string
+  fiveHour?: UsageWindow
+  weekly?: UsageWindow
+  at: string
+}
+
+/** A time that says something (Go's zero time does not). */
+function when(iso: string | undefined): number | null {
+  if (!iso) return null
+  const ms = Date.parse(iso)
+  return Number.isNaN(ms) || ms <= 0 ? null : ms
+}
+
+/** w, unless its window already started over (what it says is old). */
+export function liveWindow(w: UsageWindow | undefined, now: number): UsageWindow | undefined {
+  if (!w) return undefined
+  const reset = when(w.resetsAt)
+  return reset !== null && reset <= now ? undefined : w
+}
+
+/** The newest plan limits per agent among sessions' reports, by agent name. */
+export function planUsage(sessions: readonly { usage?: Usage | null }[], now: number): PlanUsage[] {
+  const by = new Map<string, PlanUsage>()
+  for (const s of sessions) {
+    const u = s.usage
+    if (!u) continue
+    const fiveHour = liveWindow(u.fiveHour, now)
+    const weekly = liveWindow(u.weekly, now)
+    if (!fiveHour && !weekly) continue
+    const prev = by.get(u.agent)
+    if (prev && (when(prev.at) ?? 0) >= (when(u.at) ?? 0)) continue
+    by.set(u.agent, { agent: u.agent, fiveHour, weekly, at: u.at })
+  }
+  return [...by.values()].sort((a, b) => a.agent.localeCompare(b.agent))
+}
+
+export type UsageLevel = 'ok' | 'warn' | 'high'
+
+/** How close a window is to its limit: warn from 75%, high from 90%. */
+export function usageLevel(pct: number | undefined): UsageLevel {
+  if (pct === undefined) return 'ok'
+  if (pct >= 90) return 'high'
+  if (pct >= 75) return 'warn'
+  return 'ok'
+}
+
+/** A percentage as shown: whole, 0-100. */
+export function pct(p: number): string {
+  return `${Math.round(Math.min(Math.max(p, 0), 100))}%`
+}
+
+/** How long until iso, short ("2 h 10 min", "3 d 4 h", "5 min"); "" when unknown or past. */
+export function until(iso: string | undefined, now: number): string {
+  const t = when(iso)
+  if (t === null || t <= now) return ''
+  const min = Math.ceil((t - now) / 60000)
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) {
+    const m = min % 60
+    return m ? `${h} h ${m} min` : `${h} h`
+  }
+  const d = Math.floor(h / 24)
+  const rh = h % 24
+  return rh ? `${d} d ${rh} h` : `${d} d`
+}
+
+/** A cost in dollars as shown ("$0.42", "$12.30"). */
+export function usd(c: number): string {
+  return `$${c.toFixed(2)}`
+}
+
+/** The agent's name as shown in the usage strip. */
+export function agentLabel(agent: string): string {
+  switch (agent) {
+    case 'claude':
+      return 'Claude'
+    case 'codex':
+      return 'Codex'
+    default:
+      return agent
+  }
+}

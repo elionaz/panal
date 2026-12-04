@@ -172,6 +172,7 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `browser.path` | `""` | un ejecutable compatible con Chrome; vacío: Google Chrome, Chromium, Microsoft Edge o Brave, el que esté instalado |
 | `history.enabled` | `true` | guardar las sesiones de agente que terminan, para buscarlas; ver [Sesiones pasadas](#sesiones-pasadas) |
 | `history.keep` | `300` | cuántas sesiones terminadas se guardan (1–5000); las más viejas se van primero |
+| `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo); ver [Uso y límites del plan](#uso-y-límites-del-plan) |
 
 ```yaml
 version: 1
@@ -226,7 +227,7 @@ archivo no se puede interpretar se usan los valores por defecto (y se anota en e
 se reemplaza.
 
 *Ajustes → Git* edita `git.editor`, `git.worktree_dir` y `git.default_mode`. *Ajustes → General*
-edita `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled` y `history.enabled` (se guardan al momento). *Ajustes → Apariencia* edita
+edita `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled` y `history.enabled` (se guardan al momento). *Ajustes → Apariencia* edita
 `ui.appearance` y `terminal.*`, con vista previa; los cambios se aplican al momento a las terminales
 abiertas y se guardan enseguida.
 
@@ -357,3 +358,31 @@ en la pestaña Navegador); `browser.headless: false` le da además su propia ven
 
 Un agente que usa una extensión de navegador (como Claude in Chrome) igual llega a tu Chrome a
 través de ella: panal no puede impedirlo, solo le da un navegador mejor y le dice que lo use.
+
+## Uso y límites del plan
+
+Claude Code le pasa a su comando de línea de estado el costo de la sesión, cuánto de su contexto
+está lleno y, en los planes Pro y Max, cuánto se usó de los bloques **de 5 horas** y **semanal** del
+plan y cuándo se reinicia cada uno. panal lo lee, así que lo ves sin correr `/usage`:
+
+- el pie de la barra lateral muestra el uso del plan de cada cuenta, por ejemplo
+  `Claude 5h 63% sem 21%`: en ámbar desde el 75 %, en rojo desde el 90 %; pasando el mouse se ve
+  cuándo se reinicia cada bloque. Sale del informe más nuevo de las sesiones de ese agente, y un
+  bloque que ya se reinició deja de mostrarse;
+- la fila de cada sesión muestra `ctx 42%` (cuánto del contexto está lleno); pasando el mouse, su
+  costo hasta ahora (estimado por Claude Code a precio de lista);
+- `panal usage` imprime lo mismo: los límites de cada cuenta y el contexto y costo de cada sesión.
+
+Cómo funciona: una sesión que arranca panal recibe una línea de estado (`<panal> notify --statusline`,
+en el mismo `--settings` que los hooks) que le informa el uso al daemon y después **corre tu propio
+comando de línea de estado** con la misma entrada, así que lo que ves en Claude Code no cambia. El
+tuyo se toma del proyecto de la sesión (`.claude/settings.local.json`, `.claude/settings.json`) o de
+`~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR`); se conservan el `padding` y el `refreshInterval`
+de la de `~/.claude/settings.json`. No se envía nada a ningún otro lado ni se llama a ningún modelo. Claude Code
+corre la línea de estado después de cada respuesta, así que los números se actualizan mientras la
+sesión trabaja; solo se guardan en memoria.
+
+Lo que no se mide: otros agentes (codex, Gemini CLI, Cursor y los demás no le pasan esto a un
+comando; codex es el siguiente), y el uso fuera de las sesiones de panal solo aparece cuando una
+sesión vuelve a informar. Se apaga con `usage.enabled: false` (o en *Ajustes → General*); aplica a
+las sesiones que empiecen después.

@@ -1,0 +1,54 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elionaz/panal/internal/protocol"
+)
+
+func TestWriteUsage(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	f := func(v float64) *float64 { return &v }
+	ss := []protocol.SessionInfo{
+		{ID: "a1", Name: "Refactor", ProfileID: "claude", Usage: &protocol.Usage{Agent: "claude", ContextPct: f(42), CostUSD: f(1.5),
+			FiveHour: &protocol.UsageWindow{UsedPct: 63.4, ResetsAt: now.Add(2*time.Hour + 9*time.Minute + 30*time.Second)},
+			Weekly:   &protocol.UsageWindow{UsedPct: 21}, At: now.Add(-time.Minute)}},
+		// Older report of the same account: not the plan row.
+		{ID: "b2", ProfileID: "claude", Usage: &protocol.Usage{Agent: "claude", ContextPct: f(5),
+			FiveHour: &protocol.UsageWindow{UsedPct: 10, ResetsAt: now.Add(time.Hour)}, At: now.Add(-time.Hour)}},
+		{ID: "c3", ProfileID: "shell"},
+	}
+	var out bytes.Buffer
+	if err := writeUsage(&out, ss, now); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	for _, want := range []string{"claude  63% (resets in 2h10m)  21%", "1m ago", "a1       Refactor", "42%      $1.50", "b2       claude    claude  5%       -"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "c3") {
+		t.Errorf("a session without usage is listed:\n%s", got)
+	}
+
+	// A window that already started over isn't a plan limit any more.
+	out.Reset()
+	ss[0].Usage.FiveHour.ResetsAt = now.Add(-time.Second)
+	ss[0].Usage.Weekly = nil
+	ss = ss[:1]
+	if err := writeUsage(&out, ss, now); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "5-HOUR") {
+		t.Errorf("stale window shown:\n%s", out.String())
+	}
+
+	out.Reset()
+	if err := writeUsage(&out, nil, now); err != nil || !strings.Contains(out.String(), "No usage reported yet") {
+		t.Fatalf("empty: %q %v", out.String(), err)
+	}
+}

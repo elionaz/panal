@@ -328,3 +328,22 @@ func TestHistoryDefaults(t *testing.T) {
 		t.Fatalf("off, huge = %+v", st.History)
 	}
 }
+
+func TestUsageDefaults(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "settings.yaml")
+	if st, _ := Load(p); !st.Usage.Enabled {
+		t.Fatalf("usage off by default")
+	}
+	os.WriteFile(p, []byte("usage:\n  enabled: false\n"), 0o600)
+	st, _ := Load(p)
+	if st.Usage.Enabled {
+		t.Fatalf("usage.enabled: false not read")
+	}
+	st.Usage.Enabled = true
+	if err := Save(p, st); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := Load(p); !st.Usage.Enabled {
+		t.Fatalf("usage.enabled not saved")
+	}
+}

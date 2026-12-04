@@ -168,6 +168,7 @@ Every key is optional; missing ones take the default value.
 | `browser.path` | `""` | a Chrome-compatible executable; empty: Google Chrome, Chromium, Microsoft Edge or Brave, whichever is installed |
 | `history.enabled` | `true` | keep ended agent sessions, searchable; see [Past sessions](#past-sessions) |
 | `history.keep` | `300` | how many ended sessions are kept (1–5000); the oldest go first |
+| `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs); see [Usage and plan limits](#usage-and-plan-limits) |
 
 ```yaml
 version: 1
@@ -221,7 +222,7 @@ fields a client doesn't send keep their value. If the file can't be parsed, the 
 (and this is logged); saving replaces it.
 
 **Settings → Git** edits `git.editor`, `git.worktree_dir` and `git.default_mode`. **Settings →
-General** edits `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled` and `history.enabled` (saved right away). **Settings →
+General** edits `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled` and `history.enabled` (saved right away). **Settings →
 Appearance** edits `ui.appearance` and `terminal.*`, with a live preview; changes apply to the open
 terminals at once and are saved right away.
 
@@ -345,3 +346,30 @@ found. Turn it off with `browser.enabled: false`; by default it runs without a w
 
 An agent that uses a browser extension (such as Claude in Chrome) still reaches your Chrome through
 it: panal cannot stop that, it only gives the agent a better browser and tells it to use it.
+
+## Usage and plan limits
+
+Claude Code hands its status line command the session's cost, how full its context is and, on the
+Pro and Max plans, how much of the plan's **5-hour** and **weekly** windows is used and when each
+starts over. panal reads that, so you see it without running `/usage`:
+
+- the bottom of the sidebar shows each account's plan usage, for example
+  `Claude 5h 63% wk 21%`: amber from 75 %, red from 90 %; hover for when each window starts over.
+  It comes from the newest report of that agent's sessions, and a window that already started over
+  is no longer shown;
+- each session's row shows `ctx 42%` (how full its context is); hover for its cost so far
+  (estimated by Claude Code at list price);
+- `panal usage` prints the same: each account's limits and each session's context and cost.
+
+How it works: a session panal starts gets a status line (`<panal> notify --statusline`, in the
+same `--settings` as the hooks) that reports the usage to the daemon and then **runs your own
+status line command** with the same input, so what you see in Claude Code doesn't change. Yours is
+taken from the session's project (`.claude/settings.local.json`, `.claude/settings.json`) or from
+`~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR`); the `padding` and `refreshInterval` of the one in
+`~/.claude/settings.json` are carried over. Nothing is sent anywhere else and no model is called. Claude Code runs the status line
+after each reply, so the numbers update as the session works; they are kept in memory only.
+
+Not measured: other agents (codex, Gemini CLI, Cursor and the rest don't hand this to a command;
+codex is next), and usage outside panal's sessions only shows up once a session reports again.
+Turn it off with `usage.enabled: false` (or in **Settings → General**); it applies to sessions
+started afterwards.
