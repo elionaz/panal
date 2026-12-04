@@ -274,9 +274,9 @@ export const es: Dict = {
   'settings.mcp.enabled': 'Dar a los agentes las herramientas de panal (MCP)',
   'settings.mcp.enabledHelp':
     'Las sesiones de Claude Code, codex, Gemini CLI, opencode y Cursor CLI reciben el servidor MCP <code>panal</code>: herramientas para ver las otras sesiones, escribirles, esperarlas y buscar sesiones pasadas, sin correr comandos. Solo lo recibe esa sesión; su configuración propia no se toca.',
-  'settings.usage.enabled': 'Mostrar el uso y los límites del plan de Claude Code',
+  'settings.usage.enabled': 'Mostrar el uso y los límites del plan de los agentes',
   'settings.usage.enabledHelp':
-    'Las sesiones de Claude Code informan su contexto, costo y límites del plan (bloque de 5 horas y semanal, en los planes Pro y Max) con una línea de estado que agrega panal, que después corre la tuya, así que lo que ves ahí no cambia. Aplica a las sesiones que empiecen después del cambio.',
+    'Las sesiones de Claude Code informan su contexto, costo y límites del plan (bloque de 5 horas y semanal, en los planes Pro y Max) con una línea de estado que agrega panal, que después corre la tuya, así que lo que ves ahí no cambia. Las sesiones de codex informan los límites de su plan cuando termina un turno (desde el archivo de sesión de codex). Aplica a las sesiones que empiecen después del cambio.',
   'settings.h.head': 'Sesiones pasadas',
   'settings.h.enabled': 'Guardar las sesiones de agente que terminan',
   'settings.h.enabledHelp': 'Sus prompts y el texto de su terminal se pueden buscar (el reloj de la barra lateral); lo que parece una clave o un token se tapa. Se guardan las últimas {n} (history.keep). Los shells no se guardan.',

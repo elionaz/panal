@@ -168,7 +168,7 @@ Every key is optional; missing ones take the default value.
 | `browser.path` | `""` | a Chrome-compatible executable; empty: Google Chrome, Chromium, Microsoft Edge or Brave, whichever is installed |
 | `history.enabled` | `true` | keep ended agent sessions, searchable; see [Past sessions](#past-sessions) |
 | `history.keep` | `300` | how many ended sessions are kept (1–5000); the oldest go first |
-| `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs); see [Usage and plan limits](#usage-and-plan-limits) |
+| `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs), and codex sessions their plan limits; see [Usage and plan limits](#usage-and-plan-limits) |
 
 ```yaml
 version: 1
@@ -369,7 +369,13 @@ taken from the session's project (`.claude/settings.local.json`, `.claude/settin
 `~/.claude/settings.json` are carried over. Nothing is sent anywhere else and no model is called. Claude Code runs the status line
 after each reply, so the numbers update as the session works; they are kept in memory only.
 
-Not measured: other agents (codex, Gemini CLI, Cursor and the rest don't hand this to a command;
-codex is next), and usage outside panal's sessions only shows up once a session reports again.
+**codex** reports its plan limits too (on ChatGPT plans): when a turn ends, its notify hook reads
+the newest `token_count` event in the conversation's file
+(`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` by default) and panal shows them as
+`Codex 5h … wk …` (the shorter window, 5 hours, and the longer, weekly). codex hands over no cost
+or context this way, so its sessions show no `ctx`.
+
+Not measured: other agents (Gemini CLI, Cursor and the rest don't write this anywhere panal can
+read), and usage outside panal's sessions only shows up once a session reports again.
 Turn it off with `usage.enabled: false` (or in **Settings → General**); it applies to sessions
 started afterwards.

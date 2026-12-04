@@ -12,12 +12,14 @@ import (
 
 // What the agents report of their usage: Claude Code's status line hands
 // panal's (`notify --statusline`) the session's cost and context and the
-// plan's 5-hour and weekly windows. Kept in s.usage (under namesMu, a leaf
-// lock) while the session is in the list; not persisted: the next status
-// line brings it back after a restart.
+// plan's 5-hour and weekly windows; codex's turn-end hook reads its plan
+// windows from the conversation's rollout file. Ignored with usage.enabled
+// off. Kept in s.usage (under namesMu, a leaf lock) while the session is in
+// the list; not persisted: the next report brings it back after a restart.
 
-// usageOn reports whether Claude Code sessions get panal's status line
-// (settings usage.enabled).
+// usageOn reports whether panal gathers the agents' usage (settings
+// usage.enabled): Claude Code sessions get its status line, and reports
+// are kept.
 func (s *Server) usageOn() bool {
 	st, _ := settings.Load(s.cfg.Paths.Settings())
 	return st.Usage.Enabled
@@ -37,7 +39,7 @@ func (s *Server) sessionUsage(id string) *protocol.Usage {
 // changed, the UIs are told (session.usage).
 func (s *Server) setUsage(sess *session.Session, u protocol.Usage) {
 	u, ok := normUsage(u, time.Now().UTC())
-	if !ok {
+	if !ok || !s.usageOn() {
 		return
 	}
 	s.namesMu.Lock()

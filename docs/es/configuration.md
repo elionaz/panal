@@ -172,7 +172,7 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `browser.path` | `""` | un ejecutable compatible con Chrome; vacío: Google Chrome, Chromium, Microsoft Edge o Brave, el que esté instalado |
 | `history.enabled` | `true` | guardar las sesiones de agente que terminan, para buscarlas; ver [Sesiones pasadas](#sesiones-pasadas) |
 | `history.keep` | `300` | cuántas sesiones terminadas se guardan (1–5000); las más viejas se van primero |
-| `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo); ver [Uso y límites del plan](#uso-y-límites-del-plan) |
+| `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo), y las de codex los límites de su plan; ver [Uso y límites del plan](#uso-y-límites-del-plan) |
 
 ```yaml
 version: 1
@@ -382,7 +382,13 @@ de la de `~/.claude/settings.json`. No se envía nada a ningún otro lado ni se 
 corre la línea de estado después de cada respuesta, así que los números se actualizan mientras la
 sesión trabaja; solo se guardan en memoria.
 
-Lo que no se mide: otros agentes (codex, Gemini CLI, Cursor y los demás no le pasan esto a un
-comando; codex es el siguiente), y el uso fuera de las sesiones de panal solo aparece cuando una
-sesión vuelve a informar. Se apaga con `usage.enabled: false` (o en *Ajustes → General*); aplica a
+**codex** también informa los límites de su plan (en los planes de ChatGPT): cuando termina un
+turno, su hook de notify lee el evento `token_count` más reciente del archivo de la conversación
+(`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` por defecto) y panal los muestra como
+`Codex 5h … sem …` (el bloque más corto, de 5 horas, y el más largo, semanal). codex no entrega
+costo ni contexto por esta vía, así que sus sesiones no muestran `ctx`.
+
+Lo que no se mide: otros agentes (Gemini CLI, Cursor y los demás no escriben esto en ningún lugar
+que panal pueda leer), y el uso fuera de las sesiones de panal solo aparece cuando una sesión vuelve
+a informar. Se apaga con `usage.enabled: false` (o en *Ajustes → General*); aplica a
 las sesiones que empiecen después.

@@ -1,0 +1,139 @@
+package notifycmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/elionaz/panal/internal/hooks"
+	"github.com/elionaz/panal/internal/protocol"
+)
+
+// codex keeps each conversation in a rollout file,
+// $CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl, and
+// writes a token_count event to it after each model response, with the
+// plan's rate limits when the account has them:
+//
+//	{"timestamp":"…","type":"event_msg","payload":{"type":"token_count",
+//	 "info":{…},"rate_limits":{"primary":{"used_percent":12.5,
+//	 "window_minutes":300,"resets_at":1796493600},"secondary":{…}}}}
+//
+// When codex reports a turn's end (notify), panal reads the newest of those
+// from the end of the file.
+
+// codexTail is how much of the end of a rollout file is read.
+const codexTail = 512 << 10
+
+// codexHome is $CODEX_HOME, else ~/.codex ("" without a home).
+func codexHome() string {
+	if d := os.Getenv("CODEX_HOME"); d != "" {
+		return d
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".codex")
+}
+
+// codexRollout finds the rollout file of thread (a hooks.SessionRef id:
+// letters, digits and dashes): today's and yesterday's folders first, then
+// any day's.
+func codexRollout(home, thread string, now time.Time) string {
+	if home == "" || thread == "" || strings.ContainsAny(thread, `/\*?[`) {
+		return ""
+	}
+	name := "rollout-*-" + thread + ".jsonl"
+	for _, day := range []time.Time{now, now.AddDate(0, 0, -1)} {
+		if m, _ := filepath.Glob(filepath.Join(home, "sessions", day.Format("2006/01/02"), name)); len(m) > 0 {
+			return m[len(m)-1]
+		}
+	}
+	m, _ := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", name))
+	if len(m) == 0 {
+		return ""
+	}
+	return m[len(m)-1]
+}
+
+type codexWindow struct {
+	UsedPercent   *float64 `json:"used_percent"`
+	WindowMinutes *int64   `json:"window_minutes"`
+	ResetsAt      *int64   `json:"resets_at"`
+}
+
+type codexLine struct {
+	Type    string `json:"type"`
+	Payload struct {
+		Type       string `json:"type"`
+		RateLimits *struct {
+			Primary   *codexWindow `json:"primary"`
+			Secondary *codexWindow `json:"secondary"`
+		} `json:"rate_limits"`
+	} `json:"payload"`
+}
+
+func (w *codexWindow) window() *protocol.UsageWindow {
+	if w == nil || w.UsedPercent == nil {
+		return nil
+	}
+	out := &protocol.UsageWindow{UsedPct: *w.UsedPercent}
+	if w.ResetsAt != nil && *w.ResetsAt > 0 {
+		out.ResetsAt = time.Unix(*w.ResetsAt, 0).UTC()
+	}
+	return out
+}
+
+// minutes is the window's length, 0 when unknown.
+func (w *codexWindow) minutes() int64 {
+	if w == nil || w.WindowMinutes == nil {
+		return 0
+	}
+	return *w.WindowMinutes
+}
+
+// codexUsage is the newest plan usage in a rollout file's last codexTail
+// bytes (ok false when there is none: no file, an API key without plan
+// limits…). The shorter window is the 5-hour one, the longer the weekly
+// one (codex: primary 300 minutes, secondary 10080).
+func codexUsage(path string) (protocol.Usage, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return protocol.Usage{}, false
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > codexTail {
+		if _, err := f.Seek(-codexTail, io.SeekEnd); err != nil {
+			return protocol.Usage{}, false
+		}
+	}
+	b, err := io.ReadAll(io.LimitReader(f, codexTail))
+	if err != nil {
+		return protocol.Usage{}, false
+	}
+	lines := bytes.Split(b, []byte("\n"))
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := lines[i]
+		if !bytes.Contains(l, []byte(`"token_count"`)) || !bytes.Contains(l, []byte(`"rate_limits"`)) {
+			continue
+		}
+		var c codexLine
+		if json.Unmarshal(l, &c) != nil || c.Type != "event_msg" || c.Payload.Type != "token_count" || c.Payload.RateLimits == nil {
+			continue
+		}
+		short, long := c.Payload.RateLimits.Primary, c.Payload.RateLimits.Secondary
+		if short.minutes() > 0 && long.minutes() > 0 && short.minutes() > long.minutes() {
+			short, long = long, short
+		}
+		u := protocol.Usage{Agent: hooks.AgentCodex, FiveHour: short.window(), Weekly: long.window()}
+		if u.FiveHour == nil && u.Weekly == nil {
+			continue
+		}
+		return u, true
+	}
+	return protocol.Usage{}, false
+}
