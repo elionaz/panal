@@ -7,6 +7,8 @@ export interface UsageWindow {
   usedPct: number
   /** ISO time; absent or the zero time when unknown. */
   resetsAt?: string
+  /** How long the window is; absent when it is the usual one (5 hours, a week). */
+  minutes?: number
 }
 
 export interface Usage {
@@ -85,6 +87,18 @@ export function until(iso: string | undefined, now: number): string {
   const d = Math.floor(h / 24)
   const rh = h % 24
   return rh ? `${d} d ${rh} h` : `${d} d`
+}
+
+export const FIVE_HOURS = 5 * 60
+export const WEEK = 7 * 24 * 60
+
+/** How long w is, when that isn't usual minutes ("30d", "2h", "90m"); null otherwise. */
+export function unusualSpan(w: UsageWindow, usual: number): string | null {
+  const m = w.minutes
+  if (!m || m <= 0 || m === usual) return null
+  if (m % (24 * 60) === 0) return `${m / (24 * 60)}d`
+  if (m % 60 === 0) return `${m / 60}h`
+  return `${m}m`
 }
 
 /** A cost in dollars as shown ("$0.42", "$12.30"). */

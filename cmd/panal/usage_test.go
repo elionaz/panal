@@ -47,6 +47,17 @@ func TestWriteUsage(t *testing.T) {
 		t.Errorf("stale window shown:\n%s", out.String())
 	}
 
+	// codex free: one 30-day window, said so.
+	out.Reset()
+	codex := []protocol.SessionInfo{{ID: "d4", ProfileID: "codex", Usage: &protocol.Usage{Agent: "codex",
+		Weekly: &protocol.UsageWindow{UsedPct: 4, Minutes: 30 * 24 * 60, ResetsAt: now.Add(29 * 24 * time.Hour)}, At: now}}}
+	if err := writeUsage(&out, codex, now); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "codex  -       4% of 30d (resets in 29d0h)") {
+		t.Errorf("30-day window:\n%s", out.String())
+	}
+
 	out.Reset()
 	if err := writeUsage(&out, nil, now); err != nil || !strings.Contains(out.String(), "No usage reported yet") {
 		t.Fatalf("empty: %q %v", out.String(), err)

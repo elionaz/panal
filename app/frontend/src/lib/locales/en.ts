@@ -247,6 +247,7 @@ export const en = {
   'usage.planTitle': '{agent} plan usage (from its sessions)',
   'usage.fiveHourTitle': '5-hour window: {pct} used',
   'usage.weeklyTitle': 'Weekly: {pct} used',
+  'usage.spanTitle': '{span} window: {pct} used',
   'usage.resetsIn': '(starts over in {left})',
   'sidebar.port': 'Its own port: PORT={port} (also PANAL_PORT). Click to copy localhost:{port}.',
   'sidebar.folderBranch': 'Branch of the project folder: {branch} (shared with the other sessions in the folder)',
@@ -295,9 +296,9 @@ export const en = {
   'settings.mcp.enabled': 'Give agents panal tools (MCP)',
   'settings.mcp.enabledHelp':
     'Claude Code, codex, Gemini CLI, opencode and Cursor CLI sessions get the <code>panal</code> MCP server: tools to see the other sessions, message them, wait for them and search past sessions, without running commands. Only that session gets it; their own configuration is left alone.',
-  'settings.usage.enabled': 'Show Claude Code’s usage and plan limits',
+  'settings.usage.enabled': 'Show the agents’ usage and plan limits',
   'settings.usage.enabledHelp':
-    'Claude Code sessions report their context, cost and plan limits (5-hour and weekly, on Pro and Max plans) through a status line panal adds, which then runs your own status line, so what you see there doesn’t change. Applies to sessions started after the change.',
+    'Claude Code sessions report their context, cost and plan limits (5-hour and weekly, on Pro and Max plans) through a status line panal adds, which then runs your own status line, so what you see there doesn’t change. codex sessions report their plan limits when a turn ends (from codex’s own session file). Applies to sessions started after the change.',
   'settings.h.head': 'Past sessions',
   'settings.h.enabled': 'Keep ended agent sessions',
   'settings.h.enabledHelp': 'Their prompts and terminal text stay searchable (the clock in the sidebar); secrets that look like keys or tokens are masked. The last {n} are kept (history.keep). Shells are not kept.',

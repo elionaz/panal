@@ -16,6 +16,8 @@ within a major version; before it, minor releases could include breaking changes
   both. Claude Code sessions get a status line from panal that reports this and then runs your own
   status line, so what Claude Code shows doesn't change. `usage.enabled` (**Settings → General**)
   turns it off.
+- **codex's plan limits** too: when a codex turn ends, panal reads the 5-hour and weekly windows
+  from the conversation's rollout file and shows them as `Codex 5h … wk …`.
 
 ## [1.0.0] - 2026-11-28
 

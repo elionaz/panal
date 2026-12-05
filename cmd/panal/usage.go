@@ -46,7 +46,7 @@ func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
 		plans[u.Agent] = protocol.Usage{Agent: u.Agent, FiveHour: five, Weekly: week, At: u.At}
 	}
 	if len(withUsage) == 0 {
-		_, err := fmt.Fprintln(out, "No usage reported yet. Claude Code sessions report theirs after their first reply (usage.enabled).")
+		_, err := fmt.Fprintln(out, "No usage reported yet. Claude Code sessions report theirs after their first reply, codex ones after their first turn (usage.enabled).")
 		return err
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
@@ -54,7 +54,7 @@ func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
 		fmt.Fprintln(w, "AGENT\t5-HOUR\tWEEKLY\tREPORTED")
 		for _, a := range slices.Sorted(maps.Keys(plans)) {
 			p := plans[a]
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s ago\n", a, windowCol(p.FiveHour, now), windowCol(p.Weekly, now), ago(now.Sub(p.At)))
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s ago\n", a, windowCol(p.FiveHour, 5*60, now), windowCol(p.Weekly, 7*24*60, now), ago(now.Sub(p.At)))
 		}
 		fmt.Fprintln(w)
 	}
@@ -81,12 +81,16 @@ func liveWindow(w *protocol.UsageWindow, now time.Time) *protocol.UsageWindow {
 	return w
 }
 
-// windowCol is "63% (resets in 2h10m)", "-" without a window.
-func windowCol(w *protocol.UsageWindow, now time.Time) string {
+// windowCol is "63% (resets in 2h10m)", "-" without a window; a window
+// that isn't usual minutes long says how long it is: "4% of 30d (…)".
+func windowCol(w *protocol.UsageWindow, usual int64, now time.Time) string {
 	if w == nil {
 		return "-"
 	}
 	s := fmt.Sprintf("%.0f%%", math.Round(w.UsedPct))
+	if w.Minutes > 0 && w.Minutes != usual {
+		s += " of " + span(w.Minutes)
+	}
 	if !w.ResetsAt.IsZero() {
 		// Rounded up to the minute, like the app: "2h10m", not "2h09m".
 		left := (w.ResetsAt.Sub(now) + time.Minute - 1).Truncate(time.Minute)
@@ -107,4 +111,15 @@ func ago(d time.Duration) string {
 		return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
 	}
 	return fmt.Sprintf("%dd%dh", int(d.Hours())/24, int(d.Hours())%24)
+}
+
+// span is a window's length: 30d, 5h, 90m.
+func span(minutes int64) string {
+	switch {
+	case minutes%(24*60) == 0:
+		return fmt.Sprintf("%dd", minutes/(24*60))
+	case minutes%60 == 0:
+		return fmt.Sprintf("%dh", minutes/60)
+	}
+	return fmt.Sprintf("%dm", minutes)
 }

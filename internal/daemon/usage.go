@@ -12,12 +12,14 @@ import (
 
 // What the agents report of their usage: Claude Code's status line hands
 // panal's (`notify --statusline`) the session's cost and context and the
-// plan's 5-hour and weekly windows. Kept in s.usage (under namesMu, a leaf
-// lock) while the session is in the list; not persisted: the next status
-// line brings it back after a restart.
+// plan's 5-hour and weekly windows; codex's turn-end hook reads its plan
+// windows from the conversation's rollout file. Ignored with usage.enabled
+// off. Kept in s.usage (under namesMu, a leaf lock) while the session is in
+// the list; not persisted: the next report brings it back after a restart.
 
-// usageOn reports whether Claude Code sessions get panal's status line
-// (settings usage.enabled).
+// usageOn reports whether panal gathers the agents' usage (settings
+// usage.enabled): Claude Code sessions get its status line, and reports
+// are kept.
 func (s *Server) usageOn() bool {
 	st, _ := settings.Load(s.cfg.Paths.Settings())
 	return st.Usage.Enabled
@@ -37,7 +39,7 @@ func (s *Server) sessionUsage(id string) *protocol.Usage {
 // changed, the UIs are told (session.usage).
 func (s *Server) setUsage(sess *session.Session, u protocol.Usage) {
 	u, ok := normUsage(u, time.Now().UTC())
-	if !ok {
+	if !ok || !s.usageOn() {
 		return
 	}
 	s.namesMu.Lock()
@@ -87,7 +89,7 @@ func normWindow(w *protocol.UsageWindow) *protocol.UsageWindow {
 	if !ok {
 		return nil
 	}
-	return &protocol.UsageWindow{UsedPct: p, ResetsAt: w.ResetsAt.UTC()}
+	return &protocol.UsageWindow{UsedPct: p, ResetsAt: w.ResetsAt.UTC(), Minutes: max(w.Minutes, 0)}
 }
 
 func normPct(p *float64) (float64, bool) {
@@ -107,22 +109,27 @@ func sameUsage(a, b protocol.Usage) bool {
 		}
 		return math.Round(*p)
 	}
-	win := func(w *protocol.UsageWindow) (float64, time.Time) {
-		if w == nil {
-			return -1, time.Time{}
-		}
-		return math.Round(w.UsedPct), w.ResetsAt
+	type shown struct {
+		pct     float64
+		resets  int64
+		minutes int64
 	}
-	a5, ar5 := win(a.FiveHour)
-	b5, br5 := win(b.FiveHour)
-	aw, arw := win(a.Weekly)
-	bw, brw := win(b.Weekly)
+	win := func(w *protocol.UsageWindow) shown {
+		if w == nil {
+			return shown{pct: -1}
+		}
+		s := shown{pct: math.Round(w.UsedPct), minutes: w.Minutes}
+		if !w.ResetsAt.IsZero() {
+			s.resets = w.ResetsAt.Unix()
+		}
+		return s
+	}
 	cents := func(c *float64) float64 {
 		if c == nil {
 			return -1
 		}
 		return math.Round(*c * 100)
 	}
-	return a.Agent == b.Agent && a5 == b5 && ar5.Equal(br5) && aw == bw && arw.Equal(brw) &&
+	return a.Agent == b.Agent && win(a.FiveHour) == win(b.FiveHour) && win(a.Weekly) == win(b.Weekly) &&
 		cents(a.CostUSD) == cents(b.CostUSD) && pct(a.ContextPct) == pct(b.ContextPct)
 }

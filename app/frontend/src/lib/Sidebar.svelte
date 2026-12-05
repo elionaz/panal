@@ -32,7 +32,19 @@
   import { arrange, topLevel } from './handoff'
   import { proposedMode } from './spawnmode'
   import { prettyModel } from './models'
-  import { agentLabel, pct, planUsage, until, usageLevel, usd, type Usage, type UsageWindow } from './usage'
+  import {
+    agentLabel,
+    FIVE_HOURS,
+    pct,
+    planUsage,
+    unusualSpan,
+    until,
+    usageLevel,
+    usd,
+    WEEK,
+    type Usage,
+    type UsageWindow,
+  } from './usage'
   import { branchParts } from './branch'
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
@@ -290,14 +302,23 @@
   // The plan limits of each agent's account, from its sessions' newest report.
   const plans = $derived(planUsage(sessions, now))
 
-  function windowLine(key: 'usage.fiveHourTitle' | 'usage.weeklyTitle', w: UsageWindow): string {
+  // A plan window as the strip says it: "5h", "wk", or its length when
+  // unusual (codex free: "30d").
+  function windowLabel(w: UsageWindow, weekly: boolean): string {
+    return unusualSpan(w, weekly ? WEEK : FIVE_HOURS) ?? t(weekly ? 'usage.weekly' : 'usage.fiveHour')
+  }
+  function windowLine(w: UsageWindow, weekly: boolean): string {
     const left = until(w.resetsAt, now)
-    return t(key, { pct: pct(w.usedPct) }) + (left ? ' ' + t('usage.resetsIn', { left }) : '')
+    const span = unusualSpan(w, weekly ? WEEK : FIVE_HOURS)
+    const line = span
+      ? t('usage.spanTitle', { span, pct: pct(w.usedPct) })
+      : t(weekly ? 'usage.weeklyTitle' : 'usage.fiveHourTitle', { pct: pct(w.usedPct) })
+    return line + (left ? ' ' + t('usage.resetsIn', { left }) : '')
   }
   function planTitle(agent: string, fiveHour?: UsageWindow, weekly?: UsageWindow): string {
     const lines = [t('usage.planTitle', { agent: agentLabel(agent) })]
-    if (fiveHour) lines.push(windowLine('usage.fiveHourTitle', fiveHour))
-    if (weekly) lines.push(windowLine('usage.weeklyTitle', weekly))
+    if (fiveHour) lines.push(windowLine(fiveHour, false))
+    if (weekly) lines.push(windowLine(weekly, true))
     return lines.join('\n')
   }
   function sessionUsageTitle(u: Usage): string {
@@ -913,8 +934,8 @@
       {#each plans as p (p.agent)}
         <span class="plan" title={planTitle(p.agent, p.fiveHour, p.weekly)}>
           <b>{agentLabel(p.agent)}</b>
-          {#if p.fiveHour}<span class="win {usageLevel(p.fiveHour.usedPct)}">{t('usage.fiveHour')} {pct(p.fiveHour.usedPct)}</span>{/if}
-          {#if p.weekly}<span class="win {usageLevel(p.weekly.usedPct)}">{t('usage.weekly')} {pct(p.weekly.usedPct)}</span>{/if}
+          {#if p.fiveHour}<span class="win {usageLevel(p.fiveHour.usedPct)}">{windowLabel(p.fiveHour, false)} {pct(p.fiveHour.usedPct)}</span>{/if}
+          {#if p.weekly}<span class="win {usageLevel(p.weekly.usedPct)}">{windowLabel(p.weekly, true)} {pct(p.weekly.usedPct)}</span>{/if}
         </span>
       {/each}
     </div>

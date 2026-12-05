@@ -145,6 +145,13 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	if !ok && ref == "" && model == "" {
 		return inboxErr
 	}
+	// codex: its plan limits, from the conversation's rollout file.
+	var usage *protocol.Usage
+	if agent == hooks.AgentCodex && ok && ref != "" {
+		if u, found := codexUsage(codexRollout(codexHome(), ref, time.Now())); found {
+			usage = &u
+		}
+	}
 	p := protocol.NotifyParams{SessionID: id}
 	if ok {
 		p = protocol.NotifyParams{SessionID: id, State: string(ev.State), Kind: string(ev.Kind), Message: ev.Message,
@@ -154,6 +161,7 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 		p.Agent, p.AgentSessionID, p.TranscriptPath = agent, ref, transcript
 	}
 	p.Model = model
+	p.Usage = usage
 	if _, err = send(ctx, sock, p); err != nil {
 		return err
 	}

@@ -661,7 +661,9 @@ type Usage struct {
 	// Agent is the hook integration that reported it (claude): plan
 	// limits belong to the agent's account, not to one session.
 	Agent string `json:"agent"`
-	// FiveHour and Weekly are the plan's usage windows (Claude Pro, Max…).
+	// FiveHour and Weekly are the plan's usage windows (Claude Pro, Max…):
+	// the short one and the long one. An agent whose plan has others (codex
+	// free: 30 days) says how long each is (UsageWindow.Minutes).
 	FiveHour *UsageWindow `json:"fiveHour,omitempty"`
 	Weekly   *UsageWindow `json:"weekly,omitempty"`
 	// CostUSD is the session's estimated cost at list price.
@@ -672,10 +674,12 @@ type Usage struct {
 }
 
 // UsageWindow is a usage limit window: how much of it is used (0-100)
-// and when it starts over (zero when unknown).
+// and when it starts over (zero when unknown). Minutes is how long it is,
+// 0 when it is the field's usual one (5 hours, a week).
 type UsageWindow struct {
 	UsedPct  float64   `json:"usedPct"`
 	ResetsAt time.Time `json:"resetsAt,omitzero"`
+	Minutes  int64     `json:"minutes,omitempty"`
 }
 
 // TailParams asks for the last Lines lines of a session's output.
