@@ -1108,6 +1108,22 @@ export namespace protocol {
 	        this.shared = source["shared"];
 	    }
 	}
+	export class HermesStatus {
+	    configPath: string;
+	    connected: boolean;
+	    current: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new HermesStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.configPath = source["configPath"];
+	        this.connected = source["connected"];
+	        this.current = source["current"];
+	    }
+	}
 	export class HistoryDetail {
 	    entry: history.Entry;
 	    text: string;

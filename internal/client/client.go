@@ -270,6 +270,14 @@ func (c *Client) ProfileInstall(ctx context.Context, p protocol.ProfileInstallPa
 	return r, err
 }
 
+// Hermes is method (protocol.MethodHermes*) on Hermes' hooks, and how
+// they stand afterwards.
+func (c *Client) Hermes(ctx context.Context, method string) (protocol.HermesStatus, error) {
+	var r protocol.HermesStatus
+	err := c.Call(ctx, method, nil, &r)
+	return r, err
+}
+
 func (c *Client) profileCall(ctx context.Context, method string, params any) ([]profile.Profile, error) {
 	var r protocol.ProfileList
 	err := c.Call(ctx, method, params, &r)

@@ -303,7 +303,7 @@ func TestModelFromGeminiTranscript(t *testing.T) {
 
 func TestReceivers(t *testing.T) {
 	for _, a := range Agents {
-		if !ReceivesInstructions(a) || !Known(a) {
+		if ReceivesInstructions(a) == (a == AgentHermes) || !Known(a) {
 			t.Errorf("%s", a)
 		}
 	}

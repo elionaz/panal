@@ -176,6 +176,12 @@ What the agents reported of their usage: each account's plan limits (Claude's 5-
 windows, with when they start over) and each session's context and cost. See
 [configuration.md](configuration.md#usage-and-plan-limits).
 
+### `panal hermes connect|disconnect|status`
+
+Adds panal's hooks to Hermes Agent's `config.yaml` (`connect`; again to update them), removes them
+(`disconnect`) or says whether they are there (`status`). Same as **Settings → Agents → Hermes
+Agent**; see [configuration.md](configuration.md#hermes-agent).
+
 ## Messages
 
 Messages between the sessions of a project; see [messages.md](messages.md).

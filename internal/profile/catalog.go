@@ -108,11 +108,15 @@ var catalog = []CatalogEntry{
 		Homepage: "https://kiro.dev/cli",
 		Install:  "curl -fsSL https://cli.kiro.dev/install | bash"},
 	// Hermes Agent (Nous Research). `--cli` keeps the classic REPL even
-	// when the user set display.interface: tui. `-c` on resume reattaches
-	// the latest session in this directory. It only launches when `hermes`
+	// when the user set display.interface: tui. Its hooks live in Hermes'
+	// own config.yaml, added when the user connects it (hooks.ConnectHermes);
+	// until its first hook event a session runs on the heuristic and the
+	// attention pattern below (so does one of an unconnected Hermes). `-c` on
+	// resume (no known session id) reattaches the latest session in this
+	// directory. It only launches when `hermes`
 	// is installed and the profile stays enabled; args and resume_args
 	// are overridable from profiles.yaml.
-	{ID: "hermes", Name: "Hermes Agent", Binaries: []string{"hermes"}, Args: []string{"--cli"}, Status: status.ModeHeuristic,
+	{ID: "hermes", Name: "Hermes Agent", Binaries: []string{"hermes"}, Args: []string{"--cli"}, Status: status.ModeHooks, SetupHooks: "hermes",
 		// "      [o]nce  |  [s]ession  |  [a]lways  |  [d]eny"
 		AttentionPatterns: []string{`\[o\]nce\s+\|\s+\[s\]ession`},
 		ResumeArgs:        []string{"-c"},

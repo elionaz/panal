@@ -94,6 +94,10 @@ export function HandoffNote(arg1) {
   return window['go']['main']['App']['HandoffNote'](arg1);
 }
 
+export function HermesHooks(arg1) {
+  return window['go']['main']['App']['HermesHooks'](arg1);
+}
+
 export function HistoryDetail(arg1) {
   return window['go']['main']['App']['HistoryDetail'](arg1);
 }

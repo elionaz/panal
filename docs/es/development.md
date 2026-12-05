@@ -359,7 +359,7 @@ En macOS la CLI de Inkscape no queda en el `PATH`; está en
   requests que tocan `app/`, `packaging/`, los workflows o las dependencias.
 - **Un reinicio del daemon (o de la computadora) mata los procesos.** Las sesiones vuelven como
   `suspended`, con su scrollback, y se relanzan al reanudarlas: Claude Code y codex continúan su
-  conversación por id, opencode y Cursor CLI con `--continue` y Hermes con `-c` (la *última* sesión de cada
+  conversación por id, opencode y Cursor CLI con `--continue` y Hermes con `-c` (por id una vez conectado; la *última* sesión de cada
   proyecto, que puede no ser la misma si hay varias en una carpeta), otros agentes solo con
   `resume_args`. Una shell vuelve en su carpeta inicial, sin lo que estuviera corriendo en ella. codex solo informa su thread id
   tras el primer turno, así que una sesión de codex que nunca terminó un turno empieza de cero.
@@ -381,7 +381,8 @@ En macOS la CLI de Inkscape no queda en el `PATH`; está en
   instalado y el perfil sigue activado. La línea de aprobación `[o]nce | [s]ession` marca la
   sesión como esperando. `args: ["--tui"]` o `args: []` sustituye ese default; `resume_args: []`
   omite el reenganche con `-c`; `enabled: false` lo oculta. Cerrar la terminal desconecta del
-  gateway de Hermes (el turno sigue hasta `/exit` o Ctrl+D). panal no escribe en `~/.hermes`.
+  gateway de Hermes (el turno sigue hasta `/exit` o Ctrl+D). panal solo escribe
+  `~/.hermes/config.yaml` cuando conectas Hermes (ver [configuration.md](configuration.md#hermes-agent)).
 - **`profiles.yaml` pierde los comentarios** cuando la app lo guarda (se reescribe en formato
   canónico). `settings.yaml` sí los conserva.
 - El merge de un worktree **no hace stash**: la carpeta principal tiene que estar limpia y en la

@@ -746,6 +746,15 @@ export const en = {
   'settings.installAsk': 'Run in a new terminal of the current project:',
   'settings.installRun': 'Run',
   'settings.installOr': 'or {alt}',
+  'settings.hermesOff': 'Not connected to panal: states from what its terminal shows.',
+  'settings.hermesConnect': 'Connect to panal',
+  'settings.hermesAsk':
+    "Adds panal's hooks to {path} (a copy of the file is kept next to it). Outside panal they do nothing; Hermes asks you to approve each one the first time.",
+  'settings.hermesConnectRun': 'Connect',
+  'settings.hermesConnected': 'Connected to panal: exact states, approvals and context.',
+  'settings.hermesDisconnect': 'Disconnect',
+  'settings.hermesStale': "panal's hooks in Hermes are out of date.",
+  'settings.hermesUpdate': 'Update',
   'settings.installNoProject': 'Add a project first: the install runs in one of its terminals.',
   /** (html) */
   'settings.notInPath': '<code>{cmd}</code> not found in PATH.',

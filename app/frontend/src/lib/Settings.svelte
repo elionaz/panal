@@ -12,6 +12,7 @@
     type InstructionTopic,
     type Instructions,
     type BrowserStatus,
+    type HermesStatus,
     type Profile,
     type Project,
     type ProfileEntry,
@@ -358,6 +359,29 @@
       usageError = errorMessage(e)
     }
   }
+
+  /** Hermes Agent's hooks, in its own config.yaml (connected by the user). */
+  let hermes = $state<HermesStatus | null>(null)
+  let hermesAsk = $state(false)
+  let hermesBusy = $state(false)
+  let hermesError = $state<string | null>(null)
+  async function hermesHooks(action: 'status' | 'connect' | 'disconnect') {
+    hermesBusy = true
+    hermesError = null
+    try {
+      hermes = await api.hermesHooks(action)
+    } catch (e) {
+      hermesError = errorMessage(e)
+    } finally {
+      hermesBusy = false
+      hermesAsk = false
+    }
+  }
+  $effect(() => {
+    if (tab === 'agents' && hermes === null && !hermesBusy && profiles.some((p) => p.setupHooks === 'hermes' && p.installed)) {
+      void hermesHooks('status')
+    }
+  })
 
   /** panal's MCP server for agents (mcp.enabled). */
   let mcpOn = $state(true)
@@ -855,6 +879,7 @@
           <option value="gemini">gemini</option>
           <option value="opencode">opencode</option>
           <option value="cursor">cursor</option>
+          <option value="hermes">hermes</option>
         </select>
       </label>
       <label>
@@ -1337,6 +1362,26 @@
                   {#if p.homepage}
                     <button class="link" onclick={() => BrowserOpenURL(p.homepage!)}>{t('settings.web')}</button>
                   {/if}
+                </div>
+              {:else if p.setupHooks === 'hermes' && hermes}
+                <div class="row-note">
+                  {#if hermesAsk}
+                    <span class="install-ask">
+                      {t('settings.hermesAsk', { path: hermes.configPath })}
+                      <button class="btn primary" disabled={hermesBusy} onclick={() => hermesHooks('connect')}>{t('settings.hermesConnectRun')}</button>
+                      <button class="btn" disabled={hermesBusy} onclick={() => (hermesAsk = false)}>{t('settings.cancel')}</button>
+                    </span>
+                  {:else if hermes.current}
+                    {t('settings.hermesConnected')}
+                    <button class="btn" disabled={hermesBusy} onclick={() => hermesHooks('disconnect')}>{t('settings.hermesDisconnect')}</button>
+                  {:else if hermes.connected}
+                    {t('settings.hermesStale')}
+                    <button class="btn" disabled={hermesBusy} onclick={() => hermesHooks('connect')}>{t('settings.hermesUpdate')}</button>
+                  {:else}
+                    {t('settings.hermesOff')}
+                    <button class="btn" disabled={hermesBusy} onclick={() => (hermesAsk = true)}>{t('settings.hermesConnect')}</button>
+                  {/if}
+                  {#if hermesError}<span class="err">{hermesError}</span>{/if}
                 </div>
               {/if}
               {#if editing && editing.mode !== 'new' && (editing.mode === 'edit' ? editing.form.id === p.id : editing.form.extends === p.id)}

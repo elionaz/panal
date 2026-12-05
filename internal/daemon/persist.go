@@ -533,6 +533,7 @@ func (s *Server) discard(id string) (protocol.SessionInfo, error) {
 //   - gemini / cursor-agent with a known session (chat) id:
 //     <hooks> --resume <id> <profile args>;
 //   - opencode with a known session id: <hooks> --session <id> <profile args>;
+//   - hermes with a known session id: <profile args> --resume <id>;
 //   - otherwise: <hooks> <profile args> <resume_args> (args mode), or just
 //     <hooks> <profile args> without resume_args (fresh).
 //
@@ -548,6 +549,8 @@ func restartArgs(prof profile.Profile, inj []string, r *sessionstore.Resume) ([]
 		return concat(inj, []string{"--resume", r.SessionID}, prof.Args), protocol.ResumeAgent
 	case known && prof.SetupHooks == hooks.AgentOpencode:
 		return concat(inj, []string{"--session", r.SessionID}, prof.Args), protocol.ResumeAgent
+	case known && prof.SetupHooks == hooks.AgentHermes:
+		return concat(inj, prof.Args, []string{"--resume", r.SessionID}), protocol.ResumeAgent
 	case len(prof.ResumeArgs) > 0:
 		return concat(inj, prof.Args, prof.ResumeArgs), protocol.ResumeArgs
 	}

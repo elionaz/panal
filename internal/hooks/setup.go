@@ -29,10 +29,11 @@ const (
 	AgentGemini   = "gemini"
 	AgentOpencode = "opencode"
 	AgentCursor   = "cursor"
+	AgentHermes   = "hermes"
 )
 
 // Agents lists the setup_hooks values with an integration.
-var Agents = []string{AgentClaude, AgentCodex, AgentGemini, AgentOpencode, AgentCursor}
+var Agents = []string{AgentClaude, AgentCodex, AgentGemini, AgentOpencode, AgentCursor, AgentHermes}
 
 // Known reports whether agent is a valid setup_hooks value ("" and "none"
 // included: no integration).
@@ -99,6 +100,10 @@ func Setup(agent, dir, exe, sock string, opts ...Option) (Injection, error) {
 		return setupOpencode(dir, exe, sock, o.mcp)
 	case AgentCursor:
 		return setupCursor(dir, exe, sock, o.mcp)
+	case AgentHermes:
+		// Hooks live in Hermes' own config.yaml, added once by the user
+		// (ConnectHermes): only checked here.
+		return setupHermes(exe)
 	}
 	return Injection{}, fmt.Errorf("unknown setup_hooks %q (want %s or none)", agent, strings.Join(Agents, ", "))
 }

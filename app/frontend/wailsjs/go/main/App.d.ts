@@ -56,6 +56,8 @@ export function Handoff(arg1:string,arg2:string,arg3:string,arg4:string,arg5:str
 
 export function HandoffNote(arg1:string):Promise<protocol.HandoffNote>;
 
+export function HermesHooks(arg1:string):Promise<protocol.HermesStatus>;
+
 export function HistoryDetail(arg1:string):Promise<protocol.HistoryDetail>;
 
 export function Input(arg1:string,arg2:string):Promise<void>;

@@ -14,13 +14,13 @@ import (
 // SessionStart hook output, Cursor in its sessionStart hook output (new
 // chats; a resumed chat already has them), all through notify --from-hook;
 // codex as developer_instructions for the invocation; opencode as an
-// instructions file in its per-session config. Other agents don't get
-// them.
+// instructions file in its per-session config. Other agents (Hermes
+// included) don't get them.
 
 // ReceivesInstructions reports whether an agent with setup_hooks agent
 // gets the instructions.
 func ReceivesInstructions(agent string) bool {
-	return Known(agent) && agent != "" && agent != "none"
+	return Known(agent) && agent != "" && agent != "none" && agent != AgentHermes
 }
 
 // DeliversMessages reports whether agent's hooks hand a session its
