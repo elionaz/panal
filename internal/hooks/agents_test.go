@@ -158,6 +158,19 @@ func TestParseOpencode(t *testing.T) {
 	if m := Model(AgentOpencode, []byte(`{"event":"session.step.started",`+s+`,"model":"gpt-5"}`)); m != "gpt-5" {
 		t.Fatalf("model %q", m)
 	}
+	// What the steps cost: no state, a cost.
+	usage := []byte(`{"event":"usage",` + s + `,"costUsd":1.25}`)
+	if _, ok, err := Parse(AgentOpencode, usage); ok || err != nil {
+		t.Fatalf("usage parsed as a state: %v %v", ok, err)
+	}
+	if c, ok := OpencodeCost(usage); !ok || c != 1.25 {
+		t.Fatalf("cost %v %v", c, ok)
+	}
+	for _, other := range []string{`{"event":"session.step.started",` + s + `}`, `{"event":"usage",` + s + `}`, `not json`} {
+		if _, ok := OpencodeCost([]byte(other)); ok {
+			t.Errorf("cost from %s", other)
+		}
+	}
 }
 
 func TestSetupOpencode(t *testing.T) {
@@ -183,7 +196,7 @@ func TestSetupOpencode(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{`["/usr/local/bin/panal","notify","--sock","/s.sock","--from-hook","opencode"]`,
-		`id: "panal"`, `"session.execution.failed"`, `"permission.asked"`, `ctx.event.subscribe(`} {
+		`id: "panal"`, `"session.execution.failed"`, `"permission.asked"`, `"session.step.ended"`, `ctx.event.subscribe(`} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("plugin lacks %s", want)
 		}

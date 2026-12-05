@@ -87,7 +87,7 @@ var opencodeEvents = []string{
 	"session.created",
 	"session.execution.started", "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted",
 	"session.tool.input.started", "session.tool.called",
-	"session.step.started", "session.model.selected",
+	"session.step.started", "session.step.ended", "session.step.failed", "session.model.selected",
 	"permission.asked", "permission.replied",
 	"form.created", "form.replied", "form.cancelled",
 }
@@ -95,7 +95,8 @@ var opencodeEvents = []string{
 // OpencodePlugin is the plugin's index.js. Subagent sessions (created
 // with a parentID) only forward what waits for the user (permissions,
 // forms), reported for the session they belong to; their turns are not
-// the conversation's.
+// the conversation's. What each step costs (session.step.ended/failed,
+// subagents' included) adds up to the session's cost, sent as "usage".
 func OpencodePlugin(exe, sock string) []byte {
 	argv, _ := json.Marshal(append(notifyArgv(exe, sock), "--from-hook", AgentOpencode))
 	types, _ := json.Marshal(opencodeEvents)
@@ -108,6 +109,8 @@ const TYPES = ` + string(types) + `
 const parents = new Map() // subagent session -> parent session
 const tools = new Map() // tool call id -> tool name
 const models = new Map() // session -> last model reported
+const costs = new Map() // session -> what its steps cost so far (USD)
+const counted = new Set() // assistant messages whose cost was added
 let queue = Promise.resolve()
 
 function root(id) {
@@ -146,6 +149,16 @@ function handle(e) {
   }
   const sid = type && type.startsWith("form.") && d.form ? d.form.sessionID : d.sessionID
   if (!sid) return
+  if (type === "session.step.ended" || type === "session.step.failed") {
+    const c = Number(d.cost)
+    const key = sid + "/" + (d.assistantMessageID || "")
+    if (!Number.isFinite(c) || c <= 0 || !d.assistantMessageID || counted.has(key)) return
+    counted.add(key)
+    const r = root(sid)
+    costs.set(r, (costs.get(r) || 0) + c)
+    send({ event: "usage", sessionID: r, costUsd: costs.get(r) })
+    return
+  }
   const sub = parents.has(sid)
   const waits = type.startsWith("permission.") || type.startsWith("form.")
   if (sub && !waits) return
@@ -213,6 +226,17 @@ type opencodePayload struct {
 	Resources []string        `json:"resources"`
 	Message   string          `json:"message"`
 	Title     string          `json:"title"`
+	CostUSD   *float64        `json:"costUsd"`
+}
+
+// OpencodeCost is what the session's steps cost so far, from the plugin's
+// "usage" event (ok false for any other event).
+func OpencodeCost(data []byte) (float64, bool) {
+	var p opencodePayload
+	if json.Unmarshal(data, &p) != nil || p.Event != "usage" || p.CostUSD == nil {
+		return 0, false
+	}
+	return *p.CostUSD, true
 }
 
 // parseOpencode maps the plugin's events to states. An execution is a
