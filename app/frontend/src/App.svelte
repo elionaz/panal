@@ -826,6 +826,15 @@
     void refreshSessions()
   }
 
+  // "Close all sessions" of a project, confirmed in the sidebar: the
+  // sessions end (exited), their rows stay until removed.
+  async function closeAll(ids: string[]) {
+    const results = await Promise.allSettled(ids.map((id) => api.kill(id)))
+    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${ids[i]}: ${errorMessage(r.reason)}`] : []))
+    if (failed.length) showError(failed.join('\n'))
+    void refreshSessions()
+  }
+
   async function addProject() {
     const p = await guard(api.addProject())
     if (!p) return
@@ -1146,6 +1155,7 @@
     onDiscard={discard}
     onResumeAll={resumeAll}
     onDiscardAll={discardAll}
+    onCloseAll={closeAll}
     onAddProject={addProject}
     onRemoveProject={removeProject}
     onReorderProjects={reorderProjects}

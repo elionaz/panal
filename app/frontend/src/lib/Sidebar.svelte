@@ -37,6 +37,7 @@
     FIVE_HOURS,
     pct,
     planUsage,
+    totalCost,
     unusualSpan,
     until,
     usageLevel,
@@ -75,6 +76,8 @@
     onDiscard: (id: string) => void
     onResumeAll: () => void
     onDiscardAll: () => void
+    /** Closes (kills) these sessions of a project; confirmed here first. */
+    onCloseAll: (ids: string[]) => void
     onAddProject: () => void
     onRemoveProject: (id: string) => void
     /** Drag & drop: the new project order. */
@@ -119,6 +122,7 @@
     onDiscard,
     onResumeAll,
     onDiscardAll,
+    onCloseAll,
     onAddProject,
     overviewOpen = false,
     onRemoveProject,
@@ -301,6 +305,8 @@
   const suspendedCount = $derived(sessions.filter((s) => s.state === 'suspended').length)
   // The plan limits of each agent's account, from its sessions' newest report.
   const plans = $derived(planUsage(sessions, now))
+  // What the live sessions cost so far (list price), null when none says.
+  const spent = $derived(totalCost(sessions))
 
   // A plan window as the strip says it: "5h", "wk", or its length when
   // unusual (codex free: "30d").
@@ -431,6 +437,27 @@
   let mergedBusy = $state(false)
   let mergedNote = $state<{ projectId: string; text: string; error?: boolean } | null>(null)
   let mergedNoteTimer = 0
+
+  // "Close all sessions…" of a project: two steps, on the sessions listed
+  // when it was opened (one started meanwhile isn't closed).
+  let closeAsk = $state<{ projectId: string; step: 1 | 2; ids: string[] } | null>(null)
+  const liveOf = (list: Session[]) => list.filter((s) => s.state !== 'exited')
+  function askCloseAll(projectId: string, list: Session[]) {
+    closeAsk = { projectId, step: 1, ids: liveOf(list).map((s) => s.id) }
+  }
+  function busy(s: Session): boolean {
+    return needsAttention(s) || s.state === 'waiting_input' || s.state === 'running'
+  }
+  function confirmCloseAll() {
+    if (!closeAsk) return
+    const ids = closeAsk.ids
+    closeAsk = null
+    onCloseAll(ids)
+  }
+  // Focus Cancel, not the closing button, so Enter doesn't close anything.
+  function focusCancel(node: HTMLElement) {
+    node.focus()
+  }
 
   async function removeMerged(projectId: string) {
     mergedBusy = true
@@ -592,6 +619,12 @@
               e.stopPropagation()
               onOpenGrid(p.id)
             }}><GridIcon size={12} /></button>
+            {#if liveOf(list).length}
+              <button class="icon" title={t('sidebar.closeAllTitle')} aria-label={t('sidebar.closeAllTitle')} onclick={(e) => {
+                e.stopPropagation()
+                askCloseAll(p.id, list)
+              }}>⏻</button>
+            {/if}
             <button class="icon" title={t('sidebar.removeProject')} onclick={(e) => {
               e.stopPropagation()
               onRemoveProject(p.id)
@@ -693,6 +726,37 @@
             </div>
           {/if}
         </div>
+
+        {#if closeAsk?.projectId === p.id}
+          {@const ask = closeAsk}
+          {@const closing = ask.ids.map((id) => list.find((s) => s.id === id)).filter((s) => !!s)}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="merged-ask close-ask" onkeydown={(e) => e.key === 'Escape' && (closeAsk = null)}>
+            {#if ask.step === 1}
+              <p>{t('sidebar.closeAllAsk', { n: closing.length })}</p>
+              <ul>
+                {#each closing as s (s.id)}
+                  <li class:busy={busy(s)}>
+                    {s.name || s.profileId}<span class="close-state">{' · '}{stateLabel(s)}</span>{#if s.git?.uncommitted}<span
+                        class="close-dirty">{' · '}{t('sidebar.closeAllUncommitted', { n: s.git.uncommitted })}</span
+                      >{/if}
+                  </li>
+                {/each}
+              </ul>
+              <p class="close-note">{t('sidebar.closeAllHistory')}</p>
+              <div class="merged-ask-actions">
+                <button class="danger" onclick={() => (closeAsk = { ...ask, step: 2 })}>{t('sidebar.closeAllContinue')}</button>
+                <button use:focusCancel onclick={() => (closeAsk = null)}>{t('sidebar.cancel')}</button>
+              </div>
+            {:else}
+              <p><b>{t('sidebar.closeAllSure', { n: closing.length })}</b></p>
+              <div class="merged-ask-actions">
+                <button class="danger strong" onclick={confirmCloseAll}>{t('sidebar.closeAllConfirm', { n: closing.length })}</button>
+                <button use:focusCancel onclick={() => (closeAsk = null)}>{t('sidebar.cancel')}</button>
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         {#if !collapsed[p.id]}
           {@const rows = arrange(list, expanded)}
@@ -824,7 +888,7 @@
                       >
                     {/if}
                   </div>
-                  {#if head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined}
+                  {#if head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
                     <div class="sub">
                       {#if s.mode === 'worktree' && s.branch}
                         <span class="chip" title={branchTitle(s)}>{@render branchText(s.git?.head || s.branch)}</span>
@@ -833,9 +897,12 @@
                       {/if}
                       {#if s.model}<span class="model" title={t('sidebar.model', { model: s.model })}>{head ? '· ' : ''}{prettyModel(s.model)}</span>{/if}
                       <span class="grow"></span>
-                      {#if s.usage?.contextPct !== undefined}
-                        <span class="ctx" class:warn={usageLevel(s.usage.contextPct) !== 'ok'} title={sessionUsageTitle(s.usage)}
-                          >{t('usage.ctx', { pct: pct(s.usage.contextPct) })}</span
+                      {#if s.usage && (s.usage.contextPct !== undefined || s.usage.costUsd !== undefined)}
+                        {@const u = s.usage}
+                        <span class="ctx" class:warn={u.contextPct !== undefined && usageLevel(u.contextPct) !== 'ok'} title={sessionUsageTitle(u)}
+                          >{[u.contextPct !== undefined ? t('usage.ctx', { pct: pct(u.contextPct) }) : '', u.costUsd !== undefined ? usd(u.costUsd) : '']
+                            .filter(Boolean)
+                            .join(' · ')}</span
                         >
                       {/if}
                       {#if s.port}
@@ -929,15 +996,21 @@
     {/each}
   </div>
 
-  {#if plans.length}
+  {#if plans.length || spent !== null}
     <div class="usage">
       {#each plans as p (p.agent)}
-        <span class="plan" title={planTitle(p.agent, p.fiveHour, p.weekly)}>
-          <b>{agentLabel(p.agent)}</b>
-          {#if p.fiveHour}<span class="win {usageLevel(p.fiveHour.usedPct)}">{windowLabel(p.fiveHour, false)} {pct(p.fiveHour.usedPct)}</span>{/if}
-          {#if p.weekly}<span class="win {usageLevel(p.weekly.usedPct)}">{windowLabel(p.weekly, true)} {pct(p.weekly.usedPct)}</span>{/if}
-        </span>
+        <div class="plan" title={planTitle(p.agent, p.fiveHour, p.weekly)}>
+          <b style:grid-row={`span ${p.fiveHour && p.weekly ? 2 : 1}`}>{agentLabel(p.agent)}</b>
+          {#each [p.fiveHour ? { w: p.fiveHour, weekly: false } : null, p.weekly ? { w: p.weekly, weekly: true } : null].filter((x) => !!x) as x (x.weekly)}
+            <span class="win-label">{windowLabel(x.w, x.weekly)}</span>
+            <span class="win-bar {usageLevel(x.w.usedPct)}"><span style:width={pct(x.w.usedPct)}></span></span>
+            <span class="win {usageLevel(x.w.usedPct)}">{pct(x.w.usedPct)}</span>
+          {/each}
+        </div>
       {/each}
+      {#if spent !== null}
+        <div class="spent" title={t('usage.totalCostTitle')}>{t('usage.totalCost', { cost: usd(spent) })}</div>
+      {/if}
     </div>
   {/if}
   <div class="footer">
@@ -1423,17 +1496,79 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 10px;
-    padding: 6px 10px 0;
+    padding: 6px 10px 6px;
     font-size: 10.5px;
     color: var(--muted);
   }
   .plan {
-    display: inline-flex;
-    gap: 6px;
-    align-items: baseline;
+    display: grid;
+    grid-template-columns: 44px 24px 1fr 32px;
+    column-gap: 6px;
+    row-gap: 2px;
+    align-items: center;
+    width: 100%;
     cursor: default;
   }
   .plan b {
+    align-self: start;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .win-label {
+    grid-column: 2;
+  }
+  .win-bar {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--blue) 15%, transparent);
+  }
+  .win-bar > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 2px;
+    background: var(--blue);
+    transition: width 0.3s ease;
+  }
+  .win-bar.warn {
+    background: color-mix(in srgb, var(--amber) 15%, transparent);
+  }
+  .win-bar.warn > span {
+    background: var(--amber);
+  }
+  .win-bar.high {
+    background: color-mix(in srgb, var(--red) 15%, transparent);
+  }
+  .win-bar.high > span {
+    background: var(--red);
+  }
+  .win {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .spent {
+    width: 100%;
+    cursor: default;
+  }
+  .merged-ask.close-ask ul {
+    font-size: 11px;
+    font-family: inherit;
+    color: inherit;
+  }
+  .close-state,
+  .close-dirty {
+    color: var(--muted);
+  }
+  .close-ask li.busy,
+  .close-ask .close-dirty {
+    color: var(--amber);
+  }
+  .close-note {
+    color: var(--muted);
+  }
+  .merged-ask-actions .danger.strong {
     font-weight: 600;
   }
   .win.warn,

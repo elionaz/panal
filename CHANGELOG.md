@@ -8,6 +8,20 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Close all sessions of a project**: ⏻ on the project's row (on hover) lists the sessions it will
+  end, marking the ones working or waiting for you and those with uncommitted changes, then asks
+  again (**Yes, close N sessions**; Enter and Esc cancel). Worktrees stay, and the conversations
+  can be picked up again from History.
+
+### Changed
+
+- **Plan usage as bars**: the bottom of the sidebar shows a small bar per window of each agent's
+  plan (amber from 75 %, red from 90 %), and below them what the open sessions cost so far
+  (estimated, at list price). Each session's row shows its cost next to its context
+  (`ctx 42% · $12.30`) instead of only on hover.
+
 ## [1.1.0] - 2026-12-05
 
 How much of your agents' plans is left, without leaving panal.

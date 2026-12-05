@@ -365,12 +365,13 @@ Claude Code le pasa a su comando de línea de estado el costo de la sesión, cu�
 está lleno y, en los planes Pro y Max, cuánto se usó de los bloques **de 5 horas** y **semanal** del
 plan y cuándo se reinicia cada uno. panal lo lee, así que lo ves sin correr `/usage`:
 
-- el pie de la barra lateral muestra el uso del plan de cada cuenta, por ejemplo
-  `Claude 5h 63% sem 21%`: en ámbar desde el 75 %, en rojo desde el 90 %; pasando el mouse se ve
-  cuándo se reinicia cada bloque. Sale del informe más nuevo de las sesiones de ese agente, y un
-  bloque que ya se reinició deja de mostrarse;
-- la fila de cada sesión muestra `ctx 42%` (cuánto del contexto está lleno); pasando el mouse, su
-  costo hasta ahora (estimado por Claude Code a precio de lista);
+- el pie de la barra lateral muestra una barra pequeña por cada bloque del plan de cada cuenta, por
+  ejemplo Claude `5h` 63 % y `sem` 21 %: en ámbar desde el 75 %, en rojo desde el 90 %; pasando el
+  mouse se ve cuándo se reinicia cada bloque. Sale del informe más nuevo de las sesiones de ese
+  agente, y un bloque que ya se reinició deja de mostrarse. Debajo de las barras,
+  `Sesiones: $58.24 (estimado)` suma lo que llevan las sesiones abiertas;
+- la fila de cada sesión muestra `ctx 42% · $12.30`: cuánto del contexto está lleno y su costo hasta
+  ahora (estimado por Claude Code a precio de lista, no lo que cobra tu plan);
 - `panal usage` imprime lo mismo: los límites de cada cuenta y el contexto y costo de cada sesión.
 
 Cómo funciona: una sesión que arranca panal recibe una línea de estado (`<panal> notify --statusline`,

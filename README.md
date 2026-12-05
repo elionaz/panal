@@ -59,10 +59,12 @@ It's all plain git and your own `gh` / `glab` login. Details in
   (xterm.js) running an agent or a shell, with its model (*Opus 5.5*) and its branch. Double-click
   a session to give it a name; drag projects
   and sessions to reorder them. Each project has a badge with its initials and a color; click it (or
-  right-click the project) to rename the project, pick a color or put an emoji instead. Drop files (e.g. screenshots) on a terminal to type their paths;
+  right-click the project) to rename the project, pick a color or put an emoji instead. **⏻ Close all
+  sessions…** on a project's row ends all its sessions after two confirmations. Drop files (e.g. screenshots) on a terminal to type their paths;
   Claude Code attaches dropped images.
-- **Usage and plan limits**: Claude Code's and codex's 5-hour and weekly plan usage at the bottom of the
-  sidebar (amber from 75 %, red from 90 %), and each session's context and cost; your own Claude
+- **Usage and plan limits**: a bar per window of Claude Code's and codex's plans (5-hour, weekly) at
+  the bottom of the sidebar (amber from 75 %, red from 90 %) with what the open sessions cost, and
+  each session's context and cost; your own Claude
   status line keeps working. See [docs/configuration.md](docs/configuration.md#usage-and-plan-limits).
 - **Split panes**: show several sessions side by side or stacked (⌘D / ⌘⇧D), with draggable
   dividers; the layout is kept per project.

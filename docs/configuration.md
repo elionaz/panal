@@ -353,12 +353,13 @@ Claude Code hands its status line command the session's cost, how full its conte
 Pro and Max plans, how much of the plan's **5-hour** and **weekly** windows is used and when each
 starts over. panal reads that, so you see it without running `/usage`:
 
-- the bottom of the sidebar shows each account's plan usage, for example
-  `Claude 5h 63% wk 21%`: amber from 75 %, red from 90 %; hover for when each window starts over.
-  It comes from the newest report of that agent's sessions, and a window that already started over
-  is no longer shown;
-- each session's row shows `ctx 42%` (how full its context is); hover for its cost so far
-  (estimated by Claude Code at list price);
+- the bottom of the sidebar shows a small bar per window of each account's plan, for example
+  Claude `5h` 63 % and `wk` 21 %: amber from 75 %, red from 90 %; hover for when each window starts
+  over. It comes from the newest report of that agent's sessions, and a window that already started
+  over is no longer shown. Below the bars, `Sessions: $58.24 (estimated)` adds up what the open
+  sessions cost so far;
+- each session's row shows `ctx 42% · $12.30`: how full its context is and its cost so far
+  (estimated by Claude Code at list price, not what your plan charges);
 - `panal usage` prints the same: each account's limits and each session's context and cost.
 
 How it works: a session panal starts gets a status line (`<panal> notify --statusline`, in the
