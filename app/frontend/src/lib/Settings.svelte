@@ -2,6 +2,7 @@
   import { keyLabel } from './platform'
   import { onMount } from 'svelte'
   import { installCommand } from './install'
+  import { needsHermesCheck } from './hermes'
   import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
   import {
     api,
@@ -362,6 +363,8 @@
 
   /** Hermes Agent's hooks, in its own config.yaml (connected by the user). */
   let hermes = $state<HermesStatus | null>(null)
+  /** status was asked once already (a failure is not retried by itself). */
+  let hermesChecked = $state(false)
   let hermesAsk = $state(false)
   let hermesBusy = $state(false)
   let hermesError = $state<string | null>(null)
@@ -378,7 +381,8 @@
     }
   }
   $effect(() => {
-    if (tab === 'agents' && hermes === null && !hermesBusy && profiles.some((p) => p.setupHooks === 'hermes' && p.installed)) {
+    if (needsHermesCheck(tab, hermesChecked, profiles)) {
+      hermesChecked = true
       void hermesHooks('status')
     }
   })
@@ -1363,9 +1367,12 @@
                     <button class="link" onclick={() => BrowserOpenURL(p.homepage!)}>{t('settings.web')}</button>
                   {/if}
                 </div>
-              {:else if p.setupHooks === 'hermes' && hermes}
+              {:else if p.setupHooks === 'hermes' && (hermes || hermesError)}
                 <div class="row-note">
-                  {#if hermesAsk}
+                  {#if !hermes}
+                    <span class="err">{hermesError}</span>
+                    <button class="btn" disabled={hermesBusy} onclick={() => hermesHooks('status')}>{t('settings.hermesRetry')}</button>
+                  {:else if hermesAsk}
                     <span class="install-ask">
                       {t('settings.hermesAsk', { path: hermes.configPath })}
                       <button class="btn primary" disabled={hermesBusy} onclick={() => hermesHooks('connect')}>{t('settings.hermesConnectRun')}</button>
@@ -1381,7 +1388,7 @@
                     {t('settings.hermesOff')}
                     <button class="btn" disabled={hermesBusy} onclick={() => (hermesAsk = true)}>{t('settings.hermesConnect')}</button>
                   {/if}
-                  {#if hermesError}<span class="err">{hermesError}</span>{/if}
+                  {#if hermes && hermesError}<span class="err">{hermesError}</span>{/if}
                 </div>
               {/if}
               {#if editing && editing.mode !== 'new' && (editing.mode === 'edit' ? editing.form.id === p.id : editing.form.extends === p.id)}
@@ -2244,7 +2251,8 @@
     color: var(--muted);
     font-size: 11.5px;
   }
-  .row-note.err {
+  .row-note.err,
+  .row-note .err {
     color: var(--red);
   }
   .card {

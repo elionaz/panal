@@ -755,6 +755,7 @@ export const en = {
   'settings.hermesDisconnect': 'Disconnect',
   'settings.hermesStale': "panal's hooks in Hermes are out of date.",
   'settings.hermesUpdate': 'Update',
+  'settings.hermesRetry': 'Retry',
   'settings.installNoProject': 'Add a project first: the install runs in one of its terminals.',
   /** (html) */
   'settings.notInPath': '<code>{cmd}</code> not found in PATH.',

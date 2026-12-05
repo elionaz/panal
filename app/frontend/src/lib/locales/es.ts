@@ -723,6 +723,7 @@ export const es: Dict = {
   'settings.hermesDisconnect': 'Desconectar',
   'settings.hermesStale': 'Los hooks de panal en Hermes están desactualizados.',
   'settings.hermesUpdate': 'Actualizar',
+  'settings.hermesRetry': 'Reintentar',
   'settings.installNoProject': 'Agrega un proyecto primero: la instalación corre en una de sus terminales.',
   'settings.notInPath': 'No se encuentra <code>{cmd}</code> en el PATH.',
   'settings.web': 'web',

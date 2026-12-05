@@ -333,7 +333,6 @@ func (a *App) ReorderProfiles(ids []string) ([]profile.Profile, error) {
 	return a.profiles(func(ctx context.Context) ([]profile.Profile, error) { return a.client.ReorderProfiles(ctx, ids) })
 }
 
-// RescanProfiles re-detects installed agents.
 // HermesHooks connects ("connect") or disconnects ("disconnect") Hermes
 // Agent's hooks to panal, or only reports them ("status").
 func (a *App) HermesHooks(action string) (protocol.HermesStatus, error) {
@@ -350,6 +349,7 @@ func (a *App) HermesHooks(action string) (protocol.HermesStatus, error) {
 	return out, err
 }
 
+// RescanProfiles re-detects installed agents.
 func (a *App) RescanProfiles() ([]profile.Profile, error) {
 	return a.profiles(a.client.RescanProfiles)
 }
