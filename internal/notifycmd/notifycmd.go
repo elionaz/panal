@@ -142,15 +142,21 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 		}
 	}
 	model := hooks.Model(agent, payload)
-	if !ok && ref == "" && model == "" {
-		return inboxErr
-	}
-	// codex: its plan limits, from the conversation's rollout file.
+	// codex: its plan limits, from the conversation's rollout file;
+	// opencode: what the session's steps cost, from its plugin.
 	var usage *protocol.Usage
-	if agent == hooks.AgentCodex && ok && ref != "" {
+	switch {
+	case agent == hooks.AgentCodex && ok && ref != "":
 		if u, found := codexUsage(codexRollout(codexHome(), ref, time.Now())); found {
 			usage = &u
 		}
+	case agent == hooks.AgentOpencode:
+		if c, found := hooks.OpencodeCost(payload); found {
+			usage = &protocol.Usage{Agent: hooks.AgentOpencode, CostUSD: &c}
+		}
+	}
+	if !ok && ref == "" && model == "" && usage == nil {
+		return inboxErr
 	}
 	p := protocol.NotifyParams{SessionID: id}
 	if ok {

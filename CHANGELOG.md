@@ -8,6 +8,12 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **opencode sessions report their cost**: panal's opencode plugin adds up what each step costs
+  (subagents included) and the session's row shows it, counted in the sidebar's total. opencode has
+  no plan limits to show.
+
 ## [1.2.0] - 2026-12-05
 
 Your agents' plans at a glance, and one click (two, to be sure) to close a project's sessions.

@@ -145,6 +145,40 @@ func TestCodexHookReportsUsage(t *testing.T) {
 	}
 }
 
+// opencode's plugin reports what the session's steps cost.
+func TestOpencodeHookReportsCost(t *testing.T) {
+	c, p, _ := startDaemon(t)
+	ctx := ctxT(t)
+	proj, err := c.ProjectAdd(ctx, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := eventStream(t, c, "")
+	payload := `{"event":"usage","sessionID":"ses_01dc6e014ffeNfBVUYDRvNkIJv","costUsd":0.4213}`
+	var out bytes.Buffer
+	if err := notifycmd.Run([]string{"--session", s.ID, "--sock", p.Socket(), "--from-hook", "opencode"}, strings.NewReader(payload), &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	e := waitEvent(t, events, "session.usage", func(e protocol.Event) bool { return e.Type == protocol.EventSessionUsage })
+	if e.SessionID != s.ID || e.Usage.Agent != "opencode" || e.Usage.CostUSD == nil || *e.Usage.CostUSD != 0.4213 ||
+		e.Usage.FiveHour != nil || e.Usage.ContextPct != nil {
+		t.Fatalf("event %+v", e.Usage)
+	}
+	info, err := c.Sessions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range info {
+		if i.ID == s.ID && (i.State != "running" || i.AttentionKind != "") {
+			t.Fatalf("a cost report changed the state: %+v", i)
+		}
+	}
+}
+
 // With usage.enabled off, reports are ignored.
 func TestUsageOff(t *testing.T) {
 	c, p, _ := startDaemon(t)

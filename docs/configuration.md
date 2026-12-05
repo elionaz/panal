@@ -377,6 +377,11 @@ the newest `token_count` event in the conversation's file
 shows their length: the free plan has a single 30-day one, `Codex 30d …`. codex hands over no cost
 or context this way, so its sessions show no `ctx`.
 
+**opencode** reports what its sessions cost: panal's plugin adds up the cost of each step
+(`session.step.ended`, its subagents' included), as opencode prices it for the provider and model,
+and the session's row shows it (`$0.42`). opencode has no plan limits to show; the count starts over
+when the session is resumed after a daemon restart.
+
 Not measured: other agents (Gemini CLI, Cursor and the rest don't write this anywhere panal can
 read), and usage outside panal's sessions only shows up once a session reports again.
 Turn it off with `usage.enabled: false` (or in **Settings → General**); it applies to sessions

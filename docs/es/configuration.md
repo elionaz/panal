@@ -390,6 +390,11 @@ turno, su hook de notify lee el evento `token_count` más reciente del archivo d
 bloques muestra cuánto duran: el plan gratis tiene uno solo de 30 días, `Codex 30d …`. codex no entrega
 costo ni contexto por esta vía, así que sus sesiones no muestran `ctx`.
 
+**opencode** informa lo que cuestan sus sesiones: el plugin de panal suma el costo de cada paso
+(`session.step.ended`, también el de sus subagentes), según el precio que opencode tiene para el
+proveedor y el modelo, y la fila de la sesión lo muestra (`$0.42`). opencode no tiene límites de plan
+que mostrar; la cuenta vuelve a empezar cuando la sesión se reanuda tras reiniciar el daemon.
+
 Lo que no se mide: otros agentes (Gemini CLI, Cursor y los demás no escriben esto en ningún lugar
 que panal pueda leer), y el uso fuera de las sesiones de panal solo aparece cuando una sesión vuelve
 a informar. Se apaga con `usage.enabled: false` (o en *Ajustes → General*); aplica a

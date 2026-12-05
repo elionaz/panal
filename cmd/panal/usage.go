@@ -46,7 +46,7 @@ func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
 		plans[u.Agent] = protocol.Usage{Agent: u.Agent, FiveHour: five, Weekly: week, At: u.At}
 	}
 	if len(withUsage) == 0 {
-		_, err := fmt.Fprintln(out, "No usage reported yet. Claude Code sessions report theirs after their first reply, codex ones after their first turn (usage.enabled).")
+		_, err := fmt.Fprintln(out, "No usage reported yet. Claude Code sessions report theirs after their first reply, codex and opencode ones after their first turn (usage.enabled).")
 		return err
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
