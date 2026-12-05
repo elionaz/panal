@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-05
+
 ### Added
 
 - Hermes Agent integration: **Settings → Agents → Hermes Agent → Connect to panal** (or
@@ -755,7 +757,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/elionaz/panal/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/elionaz/panal/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/elionaz/panal/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/elionaz/panal/compare/v1.0.0...v1.1.0
