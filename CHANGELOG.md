@@ -8,6 +8,10 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+Your agents' plans at a glance, and one click (two, to be sure) to close a project's sessions.
+
 ### Added
 
 - **Close all sessions of a project**: ⏻ on the project's row (on hover) lists the sessions it will
@@ -734,7 +738,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/elionaz/panal/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/elionaz/panal/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/elionaz/panal/compare/v0.16.1...v1.0.0
 [0.16.1]: https://github.com/elionaz/panal/compare/v0.16.0...v0.16.1
