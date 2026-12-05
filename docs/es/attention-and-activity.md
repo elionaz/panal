@@ -45,7 +45,8 @@ Hay dos fuentes:
 
 Las integraciones solo se aplican a las sesiones que lanza panal. Nunca se tocan
 `~/.claude/settings.json`, `~/.codex/config.toml`, `~/.gemini/`, la configuración de opencode,
-`~/.cursor/` ni el proyecto: todo va por flags en la línea de comandos, variables de entorno y
+`~/.cursor/` ni el proyecto (el `config.yaml` de Hermes Agent solo cuando lo conectas, más abajo):
+todo va por flags en la línea de comandos, variables de entorno y
 archivos generados en `~/.panal/hooks/` (o `$PANAL_HOME/hooks/`). Los hooks llaman a `<ejecutable del daemon> notify --sock <socket>
 --from-hook …` con rutas absolutas: la CLI, o el propio ejecutable del `.app` si el daemon lo
 arrancó la app.
@@ -158,6 +159,29 @@ compartido en segundo plano, arrancado con su propio entorno). El plugin reenví
 
 - Ni el fin de turno ni las aprobaciones llegan a panal, así que el perfil mantiene `status:
   heuristic` y sus patrones de atención para los menús de aprobación de Cursor.
+
+### Hermes Agent (`setup_hooks: hermes`)
+
+Hermes lee hooks de shell solo desde su `config.yaml`, así que no hay nada que pasarle al lanzarlo:
+lo conectas una vez y panal agrega ahí sus entradas (ver
+[configuration.md](configuration.md#hermes-agent)). El comando no lleva `--sock`: llega al daemon de
+la sesión por el `PANAL_SESSION` / `PANAL_SOCK` que tiene toda sesión, y fuera de panal termina al
+instante. Hermes le pasa un JSON (`hook_event_name`, `tool_name`, `tool_input`, `session_id`,
+`extra`); no imprime nada de vuelta, así que nunca bloquea ni cambia nada.
+
+| hook | efecto |
+|---|---|
+| `pre_llm_call` | `running` + nuevo turno («Pensando…»); guarda el id de sesión (para `hermes --resume <id>`) y el modelo |
+| `pre_tool_call` | `running` y línea de actividad (`terminal` → Bash, `read_file`, `write_file`, `patch`, `search_files`…) |
+| `on_human_input_request` | `waiting_input`: `permission` para una aprobación o una contraseña de sudo, `question` para `clarify`, con su texto |
+| `on_human_input_resolved` | `running` |
+| `post_api_request` | sin cambio de estado: el modelo que respondió y el contexto (tokens de entrada sobre el largo de contexto del modelo) |
+| `on_session_end` | `idle` + `done` (`Interrupted` si fue interrumpido), o `error` si el turno falló. Hermes lo dispara después de cada turno, pese a su nombre |
+
+- `status: hooks`: hasta el primer evento de hook (y siempre, si no conectaste Hermes) aplican la
+  heurística y el patrón de atención de la línea de aprobación de Hermes.
+- Lanzar una sesión de Hermes sin conectar (o cuyos hooks corren otro ejecutable de panal) lo anota
+  en `daemon.log`; la sesión corre igual.
 
 ### Señales de terminal (cualquier agente)
 

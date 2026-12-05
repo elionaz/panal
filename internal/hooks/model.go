@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io"
 	"os"
@@ -32,6 +33,18 @@ func Model(agent string, payload []byte) string {
 			return ""
 		}
 		return p.Model
+	case AgentHermes:
+		// pre_llm_call and post_api_request carry the model (the latter
+		// also the one that answered).
+		hp, err := decodeHermes(payload)
+		if err != nil || (hp.Event != "pre_llm_call" && hp.Event != "post_api_request") {
+			return ""
+		}
+		m := cmp.Or(hp.Extra.ResponseModel, hp.Extra.Model)
+		if len(m) > 80 {
+			return ""
+		}
+		return m
 	case AgentGemini:
 		var p struct {
 			Event      string `json:"hook_event_name"`

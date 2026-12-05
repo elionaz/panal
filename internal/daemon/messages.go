@@ -402,14 +402,15 @@ var errNudgeInterrupted = errors.New("you typed while the line was going in: it 
 // errNotIdle: msg.deliver to a session that is not at its prompt.
 var errNotIdle = errors.New("the session is busy or waiting for an answer: deliver when it is idle")
 
-// hasMCP reports whether sessions of profileID get panal's MCP server.
+// hasMCP reports whether sessions of profileID get panal's MCP server
+// (Hermes' integration carries none).
 func (s *Server) hasMCP(profileID string) bool {
 	ps, err := s.profiles.List()
 	if err != nil {
 		return false
 	}
 	p, ok := profile.Find(ps, profileID)
-	return ok && slices.Contains(hooks.Agents, p.SetupHooks) && s.mcpOn()
+	return ok && slices.Contains(hooks.Agents, p.SetupHooks) && p.SetupHooks != hooks.AgentHermes && s.mcpOn()
 }
 
 // hookDelivers reports whether profileID's hooks hand messages over.

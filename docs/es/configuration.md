@@ -51,7 +51,7 @@ cada sugerencia; las alternativas se muestran como texto), nunca un valor de `pr
 | `qwen` | Qwen Code | `qwen` | `heuristic` | | |
 | `crush` | Crush | `crush` | `heuristic` | | |
 | `kiro` | Kiro CLI | `kiro-cli chat` | `heuristic` | | nombre del binario sin verificar |
-| `hermes` | Hermes Agent | `hermes --cli` | `heuristic` | | patrón de atención `\[o\]nce\s+\|\s+\[s\]ession`; al reanudar se añade `-c` (la última sesión de esa carpeta). Solo se lanza si `hermes` está instalado y el perfil sigue activado; `args` y `resume_args` se pueden cambiar |
+| `hermes` | Hermes Agent | `hermes --cli` | `hooks` | `hermes` | una vez conectado ([Hermes Agent](#hermes-agent)), sus hooks informan cada turno, aprobaciones, preguntas y el contexto; hasta entonces, la heurística y el patrón de atención `\[o\]nce\s+\|\s+\[s\]ession`. Reanuda por id de sesión (`--resume <id>`) o, sin él, con `-c` (la última sesión de esa carpeta). Solo se lanza si `hermes` está instalado y el perfil sigue activado; `args` y `resume_args` se pueden cambiar |
 | `shell` | Shell | `$SHELL` (o `/bin/sh`) | `heuristic` | | siempre disponible |
 
 - **estado** (`status`): `hooks` = el estado lo deciden eventos explícitos (hooks / `notify`) y la
@@ -78,10 +78,10 @@ tiene un `id` obligatorio y único, y se **superpone** al catálogo:
 | `args` | lista de argumentos |
 | `env` | mapa `CLAVE: valor` (los valores también expanden `$VARIABLES`) |
 | `status` | `hooks` o `heuristic` |
-| `setup_hooks` | `claude`, `codex`, `gemini`, `opencode`, `cursor` o `none` |
+| `setup_hooks` | `claude`, `codex`, `gemini`, `opencode`, `cursor`, `hermes` o `none` |
 | `idle_seconds` | segundos sin salida para pasar a inactivo (sobrescribe el valor del daemon, 3 s) |
 | `attention_patterns` | expresiones regulares (sintaxis de Go) sobre la salida reciente sin ANSI; una coincidencia marca la sesión como esperando tu respuesta |
-| `resume_args` | argumentos que se añaden (después de `args`) al reanudar una sesión de este perfil tras un reinicio del daemon cuando no hay id de sesión del agente que reanudar; p. ej. `["--continue"]`. El catálogo lo define para opencode y Cursor CLI (`--continue`) y Hermes (`-c`): la última sesión del proyecto. claude, codex, gemini, opencode y Cursor CLI reanudan por id (con su integración) y solo lo usan como alternativa. No aparece en el editor de la app (guardar desde la app lo conserva) |
+| `resume_args` | argumentos que se añaden (después de `args`) al reanudar una sesión de este perfil tras un reinicio del daemon cuando no hay id de sesión del agente que reanudar; p. ej. `["--continue"]`. El catálogo lo define para opencode y Cursor CLI (`--continue`) y Hermes (`-c`): la última sesión del proyecto. claude, codex, gemini, opencode, Cursor CLI y Hermes reanudan por id (con su integración) y solo lo usan como alternativa. No aparece en el editor de la app (guardar desde la app lo conserva) |
 
 ### Reglas de combinación
 
@@ -118,7 +118,7 @@ profiles:
     args: []
     env: {}
     status: heuristic         # hooks | heuristic
-    setup_hooks: none         # claude | codex | gemini | opencode | cursor | none
+    setup_hooks: none         # claude | codex | gemini | opencode | cursor | hermes | none
     idle_seconds: 3
     attention_patterns:
       - '\(y/n\)'
@@ -244,6 +244,42 @@ Se elige en *Ajustes → General* y localiza la interfaz de la app, su menú y l
 salida de la CLI y los mensajes de error del daemon y de las RPC están siempre en inglés; los
 rechazos que ve el usuario llevan un código de error estable, para que la app pueda mostrarlos en su
 idioma. Cualquier otro valor se trata como `auto`.
+
+
+### Hermes Agent
+
+Hermes solo lee hooks de su propio `config.yaml` (`$HERMES_HOME/config.yaml`, por defecto
+`~/.hermes/config.yaml`), así que, a diferencia de los otros agentes, su integración no se arma en
+cada lanzamiento: lo conectas una vez, en **Ajustes → Agentes → Hermes Agent → Conectar con panal** o
+con `panal hermes connect`. Eso agrega una entrada a seis eventos de hooks de Hermes
+(`pre_llm_call`, `pre_tool_call`, `post_api_request`, `on_human_input_request`,
+`on_human_input_resolved`, `on_session_end`), cada una con `<panal> notify --from-hook hermes`:
+
+```yaml
+hooks:
+  pre_tool_call:
+    - command: "/Applications/panal.app/Contents/MacOS/panal notify --from-hook hermes"
+      timeout: 5
+```
+
+- Tus propios hooks y el resto del archivo (comentarios incluidos) se conservan; el primer cambio a
+  un archivo existente deja una copia al lado, `config.yaml.panal-backup`.
+- Fuera de panal los hooks no hacen nada: sin una sesión de panal (`PANAL_SESSION`) el comando
+  termina al instante, sin imprimir nada.
+- Hermes te pide aprobar cada hook la primera vez que lo ve (en `hermes --cli`) y lo recuerda en
+  `shell-hooks-allowlist.json`. panal nunca los aprueba por ti.
+- Si panal cambia de lugar (otra ruta para la app), los hooks apuntan a la anterior: la fila del
+  agente en Ajustes dice que están desactualizados (**Actualizar**), y `panal hermes status` también.
+- **Desconectar** (o `panal hermes disconnect`) quita las entradas de panal y las listas de eventos
+  que quedan vacías.
+- Solo el archivo del perfil por defecto: un perfil de Hermes (`hermes -p <nombre>`) lee su propio
+  `config.yaml`, que panal no toca.
+
+Conectada, una sesión de Hermes muestra cuándo trabaja, qué herramienta corre, cuándo espera una
+aprobación, una pregunta `clarify` o una contraseña de sudo, cuándo termina el turno (listo,
+interrumpido o con error), su modelo y su contexto. Su id de sesión permite reanudarla tras un
+reinicio con `--resume <id>`. Hermes no recibe las instrucciones para los agentes ni el servidor MCP
+de panal.
 
 ## Instrucciones para los agentes
 
@@ -394,6 +430,10 @@ costo ni contexto por esta vía, así que sus sesiones no muestran `ctx`.
 (`session.step.ended`, también el de sus subagentes), según el precio que opencode tiene para el
 proveedor y el modelo, y la fila de la sesión lo muestra (`$0.42`). opencode no tiene límites de plan
 que mostrar; la cuenta vuelve a empezar cuando la sesión se reanuda tras reiniciar el daemon.
+
+**Hermes Agent** (conectado) informa qué tan lleno está su contexto después de cada llamada al
+modelo (`post_api_request`: los tokens de entrada de la llamada sobre el largo de contexto del
+modelo), y la sesión lo muestra como `ctx`. Hermes no les pasa el costo a sus hooks.
 
 Lo que no se mide: otros agentes (Gemini CLI, Cursor y los demás no escriben esto en ningún lugar
 que panal pueda leer), y el uso fuera de las sesiones de panal solo aparece cuando una sesión vuelve

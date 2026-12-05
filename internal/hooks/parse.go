@@ -34,6 +34,8 @@ func Parse(agent string, payload []byte) (ev status.Event, ok bool, err error) {
 		return parseOpencode(payload)
 	case AgentCursor:
 		return parseCursor(payload)
+	case AgentHermes:
+		return parseHermes(payload)
 	}
 	return status.Event{}, false, fmt.Errorf("unknown hook agent %q", agent)
 }
@@ -174,6 +176,10 @@ var toolAliases = map[string]map[string]string{
 		"apply_patch": "Edit", "multiedit": "Edit", "glob": "Glob", "grep": "Grep", "list": "Glob",
 		"webfetch": "WebFetch", "websearch": "WebSearch", "task": "Task", "todowrite": "TodoWrite",
 	},
+	AgentHermes: {
+		"terminal": "Bash", "read_file": "Read", "write_file": "Write", "patch": "Edit",
+		"search_files": "Grep", "web_search": "WebSearch", "delegate_task": "Task", "todo": "TodoWrite",
+	},
 	AgentCursor: {
 		"Shell": "Bash", "Read": "Read", "Write": "Write", "Edit": "Edit", "Delete": "Edit",
 		"Grep": "Grep", "Glob": "Glob", "Task": "Task",
@@ -263,6 +269,14 @@ func SessionRef(agent string, payload []byte) (id, transcript string) {
 	case AgentOpencode:
 		var p struct {
 			SessionID string `json:"sessionID"`
+		}
+		if json.Unmarshal(payload, &p) == nil && validRef(p.SessionID) {
+			return p.SessionID, ""
+		}
+	case AgentHermes:
+		// session_id is what `hermes --resume <id>` takes.
+		var p struct {
+			SessionID string `json:"session_id"`
 		}
 		if json.Unmarshal(payload, &p) == nil && validRef(p.SessionID) {
 			return p.SessionID, ""

@@ -97,6 +97,8 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.profileInstall(p)
+	case protocol.MethodHermesStatus, protocol.MethodHermesConnect, protocol.MethodHermesDisconnect:
+		return s.hermes(req.Method)
 	case protocol.MethodProfileCatalog:
 		out := protocol.ProfileCatalog{Entries: []protocol.CatalogInfo{}}
 		defaults := profile.Resolve(nil, s.detector.Lookup)

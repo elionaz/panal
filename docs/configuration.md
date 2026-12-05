@@ -50,7 +50,7 @@ text), never a value from `profiles.yaml`.
 | `qwen` | Qwen Code | `qwen` | `heuristic` | | |
 | `crush` | Crush | `crush` | `heuristic` | | |
 | `kiro` | Kiro CLI | `kiro-cli chat` | `heuristic` | | binary name not verified |
-| `hermes` | Hermes Agent | `hermes --cli` | `heuristic` | | attention pattern `\[o\]nce\s+\|\s+\[s\]ession`; resume appends `-c` (latest session in that directory). Only launches when `hermes` is installed and the profile is enabled; `args` / `resume_args` are overridable |
+| `hermes` | Hermes Agent | `hermes --cli` | `hooks` | `hermes` | once you connect it ([Hermes Agent](#hermes-agent)), its hooks report every turn, approvals, questions and context; until then the heuristic and the attention pattern `\[o\]nce\s+\|\s+\[s\]ession`. Resume by session id (`--resume <id>`), else `-c` (latest session in that directory). Only launches when `hermes` is installed and the profile is enabled; `args` / `resume_args` are overridable |
 | `shell` | Shell | `$SHELL` (or `/bin/sh`) | `heuristic` | | always available |
 
 - **status** (`status`): `hooks` = state is decided by explicit events (hooks / `notify`) and the
@@ -76,10 +76,10 @@ from before 0.4.0 are just the list, and are still read). Each entry has a requi
 | `args` | list of arguments |
 | `env` | `KEY: value` map (values also expand `$VARIABLES`) |
 | `status` | `hooks` or `heuristic` |
-| `setup_hooks` | `claude`, `codex`, `gemini`, `opencode`, `cursor` or `none` |
+| `setup_hooks` | `claude`, `codex`, `gemini`, `opencode`, `cursor`, `hermes` or `none` |
 | `idle_seconds` | seconds without output before going idle (overrides the daemon's value, 3 s) |
 | `attention_patterns` | regular expressions (Go syntax) over recent output with ANSI stripped; a match marks the session as waiting for your reply |
-| `resume_args` | arguments appended (after `args`) when a session of this profile is resumed after a daemon restart and there is no agent session id to resume; e.g. `["--continue"]`. The catalog sets it for opencode and Cursor CLI (`--continue`) and Hermes (`-c`): the project's last session. claude, codex, gemini, opencode and Cursor CLI resume by id (with their integration) and only use it as a fallback. Not shown in the app's editor (saving from the app keeps it) |
+| `resume_args` | arguments appended (after `args`) when a session of this profile is resumed after a daemon restart and there is no agent session id to resume; e.g. `["--continue"]`. The catalog sets it for opencode and Cursor CLI (`--continue`) and Hermes (`-c`): the project's last session. claude, codex, gemini, opencode, Cursor CLI and Hermes resume by id (with their integration) and only use it as a fallback. Not shown in the app's editor (saving from the app keeps it) |
 
 ### Merge rules
 
@@ -115,7 +115,7 @@ profiles:
     args: []
     env: {}
     status: heuristic         # hooks | heuristic
-    setup_hooks: none         # claude | codex | gemini | opencode | cursor | none
+    setup_hooks: none         # claude | codex | gemini | opencode | cursor | hermes | none
     idle_seconds: 3
     attention_patterns:
       - '\(y/n\)'
@@ -238,6 +238,41 @@ terminals at once and are saved right away.
 You can pick it in **Settings → General**; it localizes the app UI, its menu and notifications. CLI
 output and daemon/RPC error messages are always in English; user-facing refusals carry stable error
 codes so the app can show them in its language. Any other value is treated as `auto`.
+
+
+### Hermes Agent
+
+Hermes only reads hooks from its own `config.yaml` (`$HERMES_HOME/config.yaml`, by default
+`~/.hermes/config.yaml`), so unlike the other agents its integration is not set up per launch: you
+connect it once, in **Settings → Agents → Hermes Agent → Connect to panal** or with
+`panal hermes connect`. That adds an entry to six of Hermes's hook events (`pre_llm_call`,
+`pre_tool_call`, `post_api_request`, `on_human_input_request`, `on_human_input_resolved`,
+`on_session_end`), each running `<panal> notify --from-hook hermes`:
+
+```yaml
+hooks:
+  pre_tool_call:
+    - command: "/Applications/panal.app/Contents/MacOS/panal notify --from-hook hermes"
+      timeout: 5
+```
+
+- Your own hooks and the rest of the file (comments included) are kept; the first change to an
+  existing file leaves a copy next to it, `config.yaml.panal-backup`.
+- Outside panal the hooks do nothing: without a panal session (`PANAL_SESSION`) the command exits
+  at once, printing nothing.
+- Hermes asks you to approve each hook the first time it sees it (in `hermes --cli`) and remembers
+  it in `shell-hooks-allowlist.json`. panal never approves them for you.
+- If panal moves (another path for the app), the hooks point to the old one: the agent's row in
+  Settings says they are out of date (**Update**), `panal hermes status` too.
+- **Disconnect** (or `panal hermes disconnect`) removes panal's entries and the event lists they
+  leave empty.
+- Only the default profile's file: a Hermes profile (`hermes -p <name>`) reads its own
+  `config.yaml`, which panal leaves alone.
+
+Connected, a Hermes session shows when it works, what tool it runs, when it waits for an approval,
+a `clarify` question or a sudo password, when the turn ends (done, interrupted or failed), its model
+and its context. Its session id lets a restart resume it with `--resume <id>`. Hermes doesn't get
+the standing instructions nor panal's MCP server.
 
 ## Standing instructions for the agents
 
@@ -381,6 +416,10 @@ or context this way, so its sessions show no `ctx`.
 (`session.step.ended`, its subagents' included), as opencode prices it for the provider and model,
 and the session's row shows it (`$0.42`). opencode has no plan limits to show; the count starts over
 when the session is resumed after a daemon restart.
+
+**Hermes Agent** (connected) reports how full its context is after each request to the model
+(`post_api_request`: the request's input tokens over the model's context length), shown as the
+session's `ctx`. Hermes hands its hooks no cost.
 
 Not measured: other agents (Gemini CLI, Cursor and the rest don't write this anywhere panal can
 read), and usage outside panal's sessions only shows up once a session reports again.

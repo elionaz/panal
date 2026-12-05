@@ -333,6 +333,22 @@ func (a *App) ReorderProfiles(ids []string) ([]profile.Profile, error) {
 	return a.profiles(func(ctx context.Context) ([]profile.Profile, error) { return a.client.ReorderProfiles(ctx, ids) })
 }
 
+// HermesHooks connects ("connect") or disconnects ("disconnect") Hermes
+// Agent's hooks to panal, or only reports them ("status").
+func (a *App) HermesHooks(action string) (protocol.HermesStatus, error) {
+	method := map[string]string{"status": protocol.MethodHermesStatus, "connect": protocol.MethodHermesConnect,
+		"disconnect": protocol.MethodHermesDisconnect}[action]
+	if method == "" {
+		return protocol.HermesStatus{}, fmt.Errorf("unknown action %q", action)
+	}
+	var out protocol.HermesStatus
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.Hermes(ctx, method)
+		return err
+	})
+	return out, err
+}
+
 // RescanProfiles re-detects installed agents.
 func (a *App) RescanProfiles() ([]profile.Profile, error) {
 	return a.profiles(a.client.RescanProfiles)

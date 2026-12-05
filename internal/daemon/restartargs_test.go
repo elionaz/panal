@@ -20,6 +20,7 @@ func TestRestartArgs(t *testing.T) {
 	ocHooks := profile.Profile{ID: "opencode", ResumeArgs: []string{"--continue"}, SetupHooks: "opencode"}
 	gemini := profile.Profile{ID: "gemini", Args: []string{"-m", "flash"}, SetupHooks: "gemini"}
 	cursor := profile.Profile{ID: "cursor-agent", ResumeArgs: []string{"--continue"}, SetupHooks: "cursor"}
+	hermes := profile.Profile{ID: "hermes", Args: []string{"--cli"}, ResumeArgs: []string{"-c"}, SetupHooks: "hermes"}
 	custom := profile.Profile{ID: "mine", Args: []string{"--fast"}, ResumeArgs: []string{"--resume", "last"}}
 	shell := profile.Profile{ID: "shell"}
 	ref := func(agent, id string) *sessionstore.Resume { return &sessionstore.Resume{Agent: agent, SessionID: id} }
@@ -42,6 +43,9 @@ func TestRestartArgs(t *testing.T) {
 			[]string{"resume", "-c", "notify=[...]", "-m", "o3", "t-9"}, protocol.ResumeAgent},
 		{"codex without id", codex, codexInj, nil, []string{"-c", "notify=[...]", "-m", "o3"}, protocol.ResumeFresh},
 		{"opencode resume_args", opencode, nil, nil, []string{"--continue"}, protocol.ResumeArgs},
+		{"hermes with id", hermes, nil, ref("hermes", "20261205_101500_ab12cd"),
+			[]string{"--cli", "--resume", "20261205_101500_ab12cd"}, protocol.ResumeAgent},
+		{"hermes without id", hermes, nil, nil, []string{"--cli", "-c"}, protocol.ResumeArgs},
 		{"opencode with session id", ocHooks, []string{"--standalone"}, ref("opencode", "ses_01ab"),
 			[]string{"--standalone", "--session", "ses_01ab"}, protocol.ResumeAgent},
 		{"opencode hooks without id", ocHooks, []string{"--standalone"}, nil,

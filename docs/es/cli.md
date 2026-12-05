@@ -179,6 +179,12 @@ Lo que los agentes informaron de su uso: los límites del plan de cada cuenta (l
 y semanal de Claude, con cuándo se reinicia cada uno) y el contexto y costo de cada sesión. Ver
 [configuration.md](configuration.md#uso-y-límites-del-plan).
 
+### `panal hermes connect|disconnect|status`
+
+Agrega los hooks de panal al `config.yaml` de Hermes Agent (`connect`; de nuevo para
+actualizarlos), los quita (`disconnect`) o dice si están (`status`). Lo mismo que **Ajustes →
+Agentes → Hermes Agent**; ver [configuration.md](configuration.md#hermes-agent).
+
 ## Mensajes
 
 Mensajes entre las sesiones de un proyecto; ver [messages.md](messages.md).

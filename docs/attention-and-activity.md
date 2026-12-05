@@ -45,7 +45,7 @@ There are two sources:
 
 Integrations only apply to the sessions panal launches. `~/.claude/settings.json`,
 `~/.codex/config.toml`, `~/.gemini/`, opencode's configuration, `~/.cursor/` and the project are
-never touched: everything goes through command-line flags, environment variables and files
+never touched (Hermes Agent's `config.yaml` only when you connect it, below): everything goes through command-line flags, environment variables and files
 generated in `~/.panal/hooks/` (or `$PANAL_HOME/hooks/`). Hooks call `<daemon executable> notify --sock <socket> --from-hook …` with
 absolute paths: the CLI, or the `.app`'s own executable if the app started the daemon.
 
@@ -157,6 +157,29 @@ service started with its own environment). The plugin forwards the events below 
 
 - No turn end and no approval event reach panal, so the profile keeps `status: heuristic` and its
   attention patterns for Cursor's approval menus.
+
+### Hermes Agent (`setup_hooks: hermes`)
+
+Hermes reads shell hooks only from its `config.yaml`, so there is nothing to pass at launch: you
+connect it once and panal adds its entries there (see
+[configuration.md](configuration.md#hermes-agent)). The command has no `--sock`: it reaches the
+session's daemon through the `PANAL_SESSION` / `PANAL_SOCK` every session has, and exits at once
+outside panal. Hermes pipes a JSON payload to it (`hook_event_name`, `tool_name`, `tool_input`,
+`session_id`, `extra`); it prints nothing back, so it never blocks or changes anything.
+
+| hook | effect |
+|---|---|
+| `pre_llm_call` | `running` + new turn ("Thinking…"); records the session id (for `hermes --resume <id>`) and the model |
+| `pre_tool_call` | `running` and an activity line (`terminal` → Bash, `read_file`, `write_file`, `patch`, `search_files`…) |
+| `on_human_input_request` | `waiting_input`: `permission` for an approval or a sudo password, `question` for `clarify`, with its prompt |
+| `on_human_input_resolved` | `running` |
+| `post_api_request` | no state change: the model that answered and the context (input tokens over the model's context length) |
+| `on_session_end` | `idle` + `done` (`Interrupted` when it was), or `error` when the turn failed. Hermes fires it after every turn, despite its name |
+
+- `status: hooks`: until the first hook event (and always, if you didn't connect Hermes) the
+  heuristic and the attention pattern for Hermes's approval line apply.
+- Launching a Hermes session that isn't connected (or whose hooks run another panal executable)
+  logs it in `daemon.log`; the session still runs.
 
 ### Terminal signals (any agent)
 

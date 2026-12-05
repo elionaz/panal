@@ -143,7 +143,8 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	}
 	model := hooks.Model(agent, payload)
 	// codex: its plan limits, from the conversation's rollout file;
-	// opencode: what the session's steps cost, from its plugin.
+	// opencode: what the session's steps cost, from its plugin; hermes:
+	// its context.
 	var usage *protocol.Usage
 	switch {
 	case agent == hooks.AgentCodex && ok && ref != "":
@@ -153,6 +154,11 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	case agent == hooks.AgentOpencode:
 		if c, found := hooks.OpencodeCost(payload); found {
 			usage = &protocol.Usage{Agent: hooks.AgentOpencode, CostUSD: &c}
+		}
+	case agent == hooks.AgentHermes:
+		// Hermes: how full the context is, after each API call.
+		if pct, found := hooks.HermesContext(payload); found {
+			usage = &protocol.Usage{Agent: hooks.AgentHermes, ContextPct: &pct}
 		}
 	}
 	if !ok && ref == "" && model == "" && usage == nil {

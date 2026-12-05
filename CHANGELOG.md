@@ -8,6 +8,15 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- Hermes Agent integration: **Settings → Agents → Hermes Agent → Connect to panal** (or
+  `panal hermes connect`) adds panal's hooks to `~/.hermes/config.yaml`, keeping your own entries
+  and a backup of the file. Hermes sessions then show when they work and on what tool, when they wait
+  for an approval, a question or a sudo password, when the turn ends, their model and their context
+  (`ctx`), and resume by session id after a restart. Outside panal the hooks do nothing; Hermes asks
+  you to approve each one once. **Disconnect** removes them.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added

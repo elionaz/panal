@@ -131,7 +131,7 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
 - **La atención la avisa el agente cuando puede.** Claude Code avisa con hooks y codex con su ajuste
   de notify; cualquier otra CLI con señales de terminal (campana, notificaciones OSC) o con patrones
   que configures. panal pasa sus hooks como flags de arranque y nunca edita la configuración de
-  tu agente. Detalles en [Cómo se detecta la atención](#cómo-se-detecta-la-atención).
+  tu agente, salvo la de Hermes Agent cuando se lo pides (Hermes solo lee hooks desde ahí). Detalles en [Cómo se detecta la atención](#cómo-se-detecta-la-atención).
 - **Los worktrees son git normal.** Una sesión en worktree es `git worktree add` en su propia rama
   `agent/…`; nada sale de tu máquina salvo que hagas push o abras un pull request.
 - **El harness de tus agentes sigue siendo suyo.** panal corre Claude Code, codex y los demás con
@@ -285,7 +285,8 @@ worktrees que creó panal, y el trabajo sin commitear que tengan se pierde con �
 quedan en tus repositorios; `git worktree prune` limpia después las referencias.
 
 No hay nada más que deshacer: panal no cambia la configuración de tus agentes (los hooks se
-añaden a cada sesión que abre, no se instalan) ni toca las carpetas de tus proyectos.
+añaden a cada sesión que abre, no se instalan) ni toca las carpetas de tus proyectos. La única
+excepción es Hermes Agent si lo conectaste: corre antes `panal hermes disconnect`.
 
 ## Inicio rápido
 
@@ -321,12 +322,15 @@ Referencia completa: [docs/es/cli.md](docs/es/cli.md).
 
 Todo se configura **solo para las sesiones que lanza panal**, con flags en la línea de comandos y
 archivos generados en `~/.panal/hooks/`. Nunca se modifican tus configuraciones
-(`~/.claude/settings.json`, `~/.codex/config.toml`…) ni la carpeta del proyecto.
+(`~/.claude/settings.json`, `~/.codex/config.toml`…) ni la carpeta del proyecto. Hermes Agent es la
+excepción que eliges tú: solo lee hooks de su `config.yaml`, así que **Conectar con panal** los agrega
+ahí ([detalles](docs/es/configuration.md#hermes-agent)).
 
 | agente | mecanismo | qué detecta |
 |---|---|---|
 | Claude Code | hooks vía `claude --settings <archivo generado>` (se suman a los tuyos) | trabajando + actividad, aprobación, pregunta, terminó, error |
 | codex | `codex -c notify=[…]` + notificaciones OSC 9 del TUI | terminó (`notify`); aprobaciones y preguntas (OSC 9) |
+| Hermes Agent | hooks en `~/.hermes/config.yaml`, una vez que lo conectas | trabajando + actividad, aprobación, pregunta, terminó, error, contexto |
 | los demás | señales de terminal: BEL, OSC 9, OSC 777, OSC 99 y `attention_patterns` | esperando tu respuesta |
 
 Detalles (estados, *ack*, «¿trabado?», progreso, notificaciones con la app cerrada):

@@ -124,6 +124,12 @@ const (
 	MethodInstructionsReorder = "instructions.reorder"
 	MethodInstructionsShow    = "instructions.show"
 
+	// Hermes Agent's hooks live in its own config.yaml: the user connects
+	// it once (panal's hook entries added there) and can disconnect it.
+	MethodHermesStatus     = "hermes.status"
+	MethodHermesConnect    = "hermes.connect"
+	MethodHermesDisconnect = "hermes.disconnect"
+
 	// Continue a session's work with another agent (or the same one in a
 	// worktree): handoffNote drafts the summary, handoff starts the new
 	// session with it and closes the old one.
@@ -206,6 +212,15 @@ type ProfileInstallParams struct {
 	ProjectID string `json:"projectId"`
 	Cols      uint16 `json:"cols,omitempty"`
 	Rows      uint16 `json:"rows,omitempty"`
+}
+
+// HermesStatus is whether panal's hooks are in Hermes' config.yaml
+// (ConfigPath): Connected when any is, Current when all of them are, with
+// this daemon's executable.
+type HermesStatus struct {
+	ConfigPath string `json:"configPath"`
+	Connected  bool   `json:"connected"`
+	Current    bool   `json:"current"`
 }
 
 // ProfileSaveParams upserts a profiles.yaml entry. Entry holds the desired

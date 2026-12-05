@@ -73,6 +73,9 @@ Usage:
   panal ack <sessionId>            mark a session's attention as seen
   panal usage                      what the agents reported of their usage: plan limits
                                       (Claude's 5-hour and weekly windows), context and cost
+  panal hermes connect|disconnect|status
+                                   add / remove panal's hooks in Hermes Agent's config.yaml
+                                      (Hermes asks to approve them the first time)
   panal msg peers                  the other sessions of this project (inside a session)
   panal msg send <to> <text…>      message a session of this project (id, name or all)
   panal msg read                   your new messages from other sessions
@@ -149,6 +152,8 @@ func run(args []string) error {
 		return cmdLs(ctx, c)
 	case "usage":
 		return cmdUsage(ctx, c)
+	case "hermes":
+		return cmdHermes(ctx, c, rest)
 	case "diff":
 		return cmdDiff(ctx, c, rest)
 	case "history":

@@ -16,6 +16,7 @@ export type Settings = Omit<settings.Settings, 'convertValues'>
 export type Instructions = Omit<protocol.Instructions, 'convertValues'>
 export type InstructionTopic = protocol.InstructionTopic
 export type BrowserStatus = protocol.BrowserStatus
+export type HermesStatus = protocol.HermesStatus
 export type HandoffNote = protocol.HandoffNote
 export type Session = Omit<protocol.SessionInfo, 'convertValues'>
 /** suspended: restored from a previous daemon run, no process (resume or discard it). */
@@ -182,6 +183,8 @@ export const api = {
   deleteProfile: (id: string): Promise<Profile[]> => App.DeleteProfile(id),
   reorderProfiles: (ids: string[]): Promise<Profile[]> => App.ReorderProfiles(ids),
   rescanProfiles: (): Promise<Profile[]> => App.RescanProfiles(),
+  /** Hermes Agent's hooks in its config.yaml: connect, disconnect or only check them. */
+  hermesHooks: (action: 'status' | 'connect' | 'disconnect'): Promise<HermesStatus> => App.HermesHooks(action),
   getSettings: (): Promise<Settings> => App.GetSettings(),
   /** The window gained or lost the focus (Linux; macOS asks NSApp). */
   windowFocus: (focused: boolean): Promise<void> => App.WindowFocus(focused),
