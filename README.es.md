@@ -61,11 +61,12 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   en una sesión para ponerle nombre;
   arrastra proyectos y sesiones para ordenarlos. Cada proyecto tiene una insignia con sus iniciales y
   un color; haz clic en ella (o clic derecho en el proyecto) para renombrarlo, elegir el color o
-  poner un emoji en su lugar. Suelta archivos (p. ej. capturas) en una terminal
+  poner un emoji en su lugar. **⏻ Cerrar todas las sesiones…** en la fila del proyecto termina
+  todas sus sesiones tras dos confirmaciones. Suelta archivos (p. ej. capturas) en una terminal
   para escribir sus rutas; Claude Code adjunta las imágenes soltadas.
-- **Uso y límites del plan**: el uso de los bloques de 5 horas y semanal del plan de Claude Code y de
-  codex al pie de la barra lateral (en ámbar desde el 75 %, en rojo desde el 90 %), y el contexto y costo de
-  cada sesión; tu propia línea de estado de Claude sigue funcionando. Ver
+- **Uso y límites del plan**: una barra por cada bloque del plan de Claude Code y de codex (5 horas,
+  semanal) al pie de la barra lateral (en ámbar desde el 75 %, en rojo desde el 90 %) con lo que llevan
+  las sesiones abiertas, y el contexto y costo de cada sesión; tu propia línea de estado de Claude sigue funcionando. Ver
   [docs/es/configuration.md](docs/es/configuration.md#uso-y-límites-del-plan).
 - **Paneles divididos**: varias sesiones lado a lado o apiladas (⌘D / ⌘⇧D), con divisores que se
   arrastran; la disposición se guarda por proyecto.

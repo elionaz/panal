@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveWindow, planUsage, usageLevel, pct, until, usd, agentLabel, unusualSpan, FIVE_HOURS, WEEK, type Usage } from './usage'
+import { liveWindow, planUsage, usageLevel, pct, until, usd, agentLabel, unusualSpan, FIVE_HOURS, WEEK, totalCost, type Usage } from './usage'
 
 const now = Date.parse('2026-12-04T12:00:00Z')
 const zero = '0001-01-01T00:00:00Z'
@@ -65,5 +65,21 @@ describe('formatting', () => {
       '',
       '',
     ])
+  })
+})
+
+describe('totalCost', () => {
+  const u = (costUsd?: number): Usage => ({ agent: 'claude', costUsd, at: '2026-12-05T10:00:00Z' })
+  it('adds the live sessions that report a cost', () => {
+    expect(totalCost([])).toBeNull()
+    expect(totalCost([{ state: 'running', usage: u() }, { state: 'idle' }])).toBeNull()
+    expect(
+      totalCost([
+        { state: 'running', usage: u(1.25) },
+        { state: 'idle', usage: u(2) },
+        { state: 'exited', usage: u(100) },
+        { state: 'idle', usage: u(Number.NaN) },
+      ]),
+    ).toBe(3.25)
   })
 })

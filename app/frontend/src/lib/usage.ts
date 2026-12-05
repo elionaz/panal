@@ -101,6 +101,17 @@ export function unusualSpan(w: UsageWindow, usual: number): string | null {
   return `${m}m`
 }
 
+/** What the live sessions cost so far (estimated, list price); null when none reported a cost. */
+export function totalCost(sessions: readonly { state?: string; usage?: Usage | null }[]): number | null {
+  let sum: number | null = null
+  for (const s of sessions) {
+    const c = s.usage?.costUsd
+    if (s.state === 'exited' || c === undefined || !Number.isFinite(c) || c < 0) continue
+    sum = (sum ?? 0) + c
+  }
+  return sum
+}
+
 /** A cost in dollars as shown ("$0.42", "$12.30"). */
 export function usd(c: number): string {
   return `$${c.toFixed(2)}`
