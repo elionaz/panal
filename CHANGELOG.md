@@ -8,6 +8,10 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+How much of your agents' plans is left, without leaving panal.
+
 ### Added
 
 - **Usage and plan limits for Claude Code.** The bottom of the sidebar shows how much of the plan's
@@ -15,9 +19,11 @@ within a major version; before it, minor releases could include breaking changes
   hover), each session's row its context (`ctx 42%`, its cost on hover), and `panal usage` prints
   both. Claude Code sessions get a status line from panal that reports this and then runs your own
   status line, so what Claude Code shows doesn't change. `usage.enabled` (**Settings → General**)
-  turns it off.
-- **codex's plan limits** too: when a codex turn ends, panal reads the 5-hour and weekly windows
-  from the conversation's rollout file and shows them as `Codex 5h … wk …`.
+  turns it off. See
+  [Usage and plan limits](https://github.com/elionaz/panal/blob/main/docs/configuration.md#usage-and-plan-limits).
+- **codex's plan limits** too: when a codex turn ends, panal reads the plan's windows from the
+  conversation's rollout file and shows them as `Codex 5h … wk …`; a plan with other windows shows
+  their length (the free plan's single 30-day one: `Codex 30d …`).
 
 ## [1.0.0] - 2026-11-28
 
@@ -714,7 +720,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/elionaz/panal/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/elionaz/panal/compare/v0.16.1...v1.0.0
 [0.16.1]: https://github.com/elionaz/panal/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/elionaz/panal/compare/v0.15.1...v0.16.0
