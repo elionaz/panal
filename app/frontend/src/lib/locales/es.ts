@@ -226,6 +226,7 @@ export const es: Dict = {
   'usage.planTitle': 'Uso del plan de {agent} (según sus sesiones)',
   'usage.fiveHourTitle': 'Bloque de 5 horas: {pct} usado',
   'usage.weeklyTitle': 'Semanal: {pct} usado',
+  'usage.spanTitle': 'Ventana de {span}: {pct} usado',
   'usage.resetsIn': '(se reinicia en {left})',
   'sidebar.port': 'Su propio puerto: PORT={port} (también PANAL_PORT). Clic para copiar localhost:{port}.',
   'sidebar.folderBranch': 'Rama de la carpeta del proyecto: {branch} (compartida con las otras sesiones de la carpeta)',

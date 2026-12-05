@@ -1338,6 +1338,7 @@ export namespace protocol {
 	    usedPct: number;
 	    // Go type: time
 	    resetsAt: any;
+	    minutes?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new UsageWindow(source);
@@ -1347,6 +1348,7 @@ export namespace protocol {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.usedPct = source["usedPct"];
 	        this.resetsAt = this.convertValues(source["resetsAt"], null);
+	        this.minutes = source["minutes"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

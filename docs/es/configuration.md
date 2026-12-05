@@ -385,7 +385,8 @@ sesión trabaja; solo se guardan en memoria.
 **codex** también informa los límites de su plan (en los planes de ChatGPT): cuando termina un
 turno, su hook de notify lee el evento `token_count` más reciente del archivo de la conversación
 (`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` por defecto) y panal los muestra como
-`Codex 5h … sem …` (el bloque más corto, de 5 horas, y el más largo, semanal). codex no entrega
+`Codex 5h … sem …` (el bloque más corto, de 5 horas, y el más largo, semanal). Un plan con otros
+bloques muestra cuánto duran: el plan gratis tiene uno solo de 30 días, `Codex 30d …`. codex no entrega
 costo ni contexto por esta vía, así que sus sesiones no muestran `ctx`.
 
 Lo que no se mide: otros agentes (Gemini CLI, Cursor y los demás no escriben esto en ningún lugar

@@ -247,6 +247,7 @@ export const en = {
   'usage.planTitle': '{agent} plan usage (from its sessions)',
   'usage.fiveHourTitle': '5-hour window: {pct} used',
   'usage.weeklyTitle': 'Weekly: {pct} used',
+  'usage.spanTitle': '{span} window: {pct} used',
   'usage.resetsIn': '(starts over in {left})',
   'sidebar.port': 'Its own port: PORT={port} (also PANAL_PORT). Click to copy localhost:{port}.',
   'sidebar.folderBranch': 'Branch of the project folder: {branch} (shared with the other sessions in the folder)',

@@ -51,6 +51,14 @@ func TestCodexUsage(t *testing.T) {
 		t.Fatalf("swapped %+v %+v", u.FiveHour, u.Weekly)
 	}
 
+	// codex free: only a 30-day primary window, the long one.
+	free := `{"timestamp":"2026-12-05T10:00:00.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","limit_name":null,"primary":{"used_percent":0.0,"window_minutes":43200,"resets_at":1799075157},"secondary":null,"credits":{"has_credits":false,"unlimited":false,"balance":null},"plan_type":"free"}}}`
+	writeRollout(t, p, codexMeta, free)
+	if u, ok := codexUsage(p); !ok || u.FiveHour != nil || u.Weekly == nil || u.Weekly.Minutes != 43200 || u.Weekly.UsedPct != 0 ||
+		!u.Weekly.ResetsAt.Equal(time.Unix(1799075157, 0)) {
+		t.Fatalf("free %+v %+v %v", u.FiveHour, u.Weekly, ok)
+	}
+
 	// Only the end of a long file is read.
 	pad := strings.Repeat(codexMsg+"\n", codexTail/len(codexMsg)+10)
 	writeRollout(t, p, strings.Replace(codexTokens, "%s", "99", 1), pad+strings.Replace(codexTokens, "%s", "3", 1))
@@ -66,6 +74,36 @@ func TestCodexUsage(t *testing.T) {
 	}
 	if _, ok := codexUsage(filepath.Join(t.TempDir(), "missing.jsonl")); ok {
 		t.Fatal("missing file: usage found")
+	}
+}
+
+func TestCodexWindows(t *testing.T) {
+	w := func(m int64) *codexWindow {
+		p := 1.0
+		if m < 0 {
+			return &codexWindow{UsedPercent: &p}
+		}
+		return &codexWindow{UsedPercent: &p, WindowMinutes: &m}
+	}
+	five, week, month, unknown := w(300), w(10080), w(43200), w(-1)
+	for name, c := range map[string]struct{ p, s, short, long *codexWindow }{
+		"plus":            {five, week, five, week},
+		"swapped":         {week, five, five, week},
+		"free":            {month, nil, nil, month},
+		"short only":      {five, nil, five, nil},
+		"secondary only":  {nil, week, nil, week},
+		"secondary short": {nil, five, five, nil},
+		"none":            {nil, nil, nil, nil},
+		"no percent":      {&codexWindow{}, week, nil, week},
+	} {
+		if short, long := codexWindows(c.p, c.s); short != c.short || long != c.long {
+			t.Errorf("%s: %v %v", name, short, long)
+		}
+	}
+	// Lengths unknown: primary is the short one.
+	other := w(-1)
+	if short, long := codexWindows(unknown, other); short != unknown || long != other {
+		t.Errorf("no lengths: %v %v", short, long)
 	}
 }
 

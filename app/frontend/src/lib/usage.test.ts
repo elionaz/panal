@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveWindow, planUsage, usageLevel, pct, until, usd, agentLabel, type Usage } from './usage'
+import { liveWindow, planUsage, usageLevel, pct, until, usd, agentLabel, unusualSpan, FIVE_HOURS, WEEK, type Usage } from './usage'
 
 const now = Date.parse('2026-12-04T12:00:00Z')
 const zero = '0001-01-01T00:00:00Z'
@@ -44,6 +44,14 @@ describe('formatting', () => {
     expect([pct(63.4), pct(63.5), pct(-1), pct(140)]).toEqual(['63%', '64%', '0%', '100%'])
     expect([usd(0.4), usd(12.3456)]).toEqual(['$0.40', '$12.35'])
     expect([agentLabel('claude'), agentLabel('codex'), agentLabel('x')]).toEqual(['Claude', 'Codex', 'x'])
+  })
+  it('unusual window lengths', () => {
+    expect(unusualSpan({ usedPct: 1 }, FIVE_HOURS)).toBeNull()
+    expect(unusualSpan({ usedPct: 1, minutes: 300 }, FIVE_HOURS)).toBeNull()
+    expect(unusualSpan({ usedPct: 1, minutes: 10080 }, WEEK)).toBeNull()
+    expect(unusualSpan({ usedPct: 1, minutes: 43200 }, WEEK)).toBe('30d')
+    expect(unusualSpan({ usedPct: 1, minutes: 120 }, FIVE_HOURS)).toBe('2h')
+    expect(unusualSpan({ usedPct: 1, minutes: 90 }, FIVE_HOURS)).toBe('90m')
   })
   it('time until a reset', () => {
     expect(until('2026-12-04T12:04:10Z', now)).toBe('5 min')

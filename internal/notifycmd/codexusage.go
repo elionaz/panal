@@ -81,7 +81,7 @@ func (w *codexWindow) window() *protocol.UsageWindow {
 	if w == nil || w.UsedPercent == nil {
 		return nil
 	}
-	out := &protocol.UsageWindow{UsedPct: *w.UsedPercent}
+	out := &protocol.UsageWindow{UsedPct: *w.UsedPercent, Minutes: w.minutes()}
 	if w.ResetsAt != nil && *w.ResetsAt > 0 {
 		out.ResetsAt = time.Unix(*w.ResetsAt, 0).UTC()
 	}
@@ -98,8 +98,10 @@ func (w *codexWindow) minutes() int64 {
 
 // codexUsage is the newest plan usage in a rollout file's last codexTail
 // bytes (ok false when there is none: no file, an API key without plan
-// limits…). The shorter window is the 5-hour one, the longer the weekly
-// one (codex: primary 300 minutes, secondary 10080).
+// limits…). A window of up to a day is the short (5-hour) one, a longer
+// one the long (weekly) one; of two such, the shorter is the short one.
+// codex's plans: primary 300 minutes and secondary 10080 (Plus, Pro…),
+// or only primary, 43200 (free).
 func codexUsage(path string) (protocol.Usage, bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -125,10 +127,7 @@ func codexUsage(path string) (protocol.Usage, bool) {
 		if json.Unmarshal(l, &c) != nil || c.Type != "event_msg" || c.Payload.Type != "token_count" || c.Payload.RateLimits == nil {
 			continue
 		}
-		short, long := c.Payload.RateLimits.Primary, c.Payload.RateLimits.Secondary
-		if short.minutes() > 0 && long.minutes() > 0 && short.minutes() > long.minutes() {
-			short, long = long, short
-		}
+		short, long := codexWindows(c.Payload.RateLimits.Primary, c.Payload.RateLimits.Secondary)
 		u := protocol.Usage{Agent: hooks.AgentCodex, FiveHour: short.window(), Weekly: long.window()}
 		if u.FiveHour == nil && u.Weekly == nil {
 			continue
@@ -136,4 +135,34 @@ func codexUsage(path string) (protocol.Usage, bool) {
 		return u, true
 	}
 	return protocol.Usage{}, false
+}
+
+// codexWindows places codex's two windows (either may be missing) as the
+// short and the long one, by length when it is known.
+func codexWindows(primary, secondary *codexWindow) (short, long *codexWindow) {
+	const day = 24 * 60
+	if primary != nil && primary.UsedPercent == nil {
+		primary = nil
+	}
+	if secondary != nil && secondary.UsedPercent == nil {
+		secondary = nil
+	}
+	switch {
+	case primary != nil && secondary != nil:
+		if p, s := primary.minutes(), secondary.minutes(); p > 0 && s > 0 && p > s {
+			return secondary, primary
+		}
+		return primary, secondary
+	case primary != nil:
+		if primary.minutes() > day {
+			return nil, primary
+		}
+		return primary, nil
+	case secondary != nil:
+		if m := secondary.minutes(); m > 0 && m <= day {
+			return secondary, nil
+		}
+		return nil, secondary
+	}
+	return nil, nil
 }

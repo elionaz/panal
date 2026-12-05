@@ -372,7 +372,8 @@ after each reply, so the numbers update as the session works; they are kept in m
 **codex** reports its plan limits too (on ChatGPT plans): when a turn ends, its notify hook reads
 the newest `token_count` event in the conversation's file
 (`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` by default) and panal shows them as
-`Codex 5h … wk …` (the shorter window, 5 hours, and the longer, weekly). codex hands over no cost
+`Codex 5h … wk …` (the shorter window, 5 hours, and the longer, weekly). A plan with other windows
+shows their length: the free plan has a single 30-day one, `Codex 30d …`. codex hands over no cost
 or context this way, so its sessions show no `ctx`.
 
 Not measured: other agents (Gemini CLI, Cursor and the rest don't write this anywhere panal can
