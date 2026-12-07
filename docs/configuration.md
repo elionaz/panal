@@ -403,19 +403,25 @@ status line command** with the same input, so what you see in Claude Code doesn'
 taken from the session's project (`.claude/settings.local.json`, `.claude/settings.json`) or from
 `~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR`); the `padding` and `refreshInterval` of the one in
 `~/.claude/settings.json` are carried over. Nothing is sent anywhere else and no model is called. Claude Code runs the status line
-after each reply, so the numbers update as the session works; they are kept in memory only.
+after each reply, so the numbers update as the session works. The last ones are kept with the
+session (`sessions.json`), so after a daemon restart they show again before the next report; a
+session resumed without its conversation keeps only the plan windows.
 
 **codex** reports its plan limits too (on ChatGPT plans): when a turn ends, its notify hook reads
 the newest `token_count` event in the conversation's file
 (`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` by default) and panal shows them as
 `Codex 5h … wk …` (the shorter window, 5 hours, and the longer, weekly). A plan with other windows
-shows their length: the free plan has a single 30-day one, `Codex 30d …`. codex hands over no cost
-or context this way, so its sessions show no `ctx`.
+shows their length: the free plan has a single 30-day one, `Codex 30d …`. A codex session that
+starts (or is resumed) shows the account's limits right away, from the newest of those files of the
+last week, whichever conversation wrote it. codex hands over no cost or context this way, so its
+sessions show no `ctx`.
 
 **opencode** reports what its sessions cost: panal's plugin adds up the cost of each step
 (`session.step.ended`, its subagents' included), as opencode prices it for the provider and model,
-and the session's row shows it (`$0.42`). opencode has no plan limits to show; the count starts over
-when the session is resumed after a daemon restart.
+and the session's row shows it (`$0.42`). opencode has no plan limits to show, so it has no bars,
+only its cost (in its row and in the sessions' total), and only with a model that charges. After a
+daemon restart the row keeps the last cost until the resumed session's first step, which starts the
+count over.
 
 **Hermes Agent** (connected) reports how full its context is after each request to the model
 (`post_api_request`: the request's input tokens over the model's context length), shown as the

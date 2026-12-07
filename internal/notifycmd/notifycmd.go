@@ -148,7 +148,7 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	var usage *protocol.Usage
 	switch {
 	case agent == hooks.AgentCodex && ok && ref != "":
-		if u, found := codexUsage(codexRollout(codexHome(), ref, time.Now())); found {
+		if u, found := hooks.CodexUsage(hooks.CodexRollout(hooks.CodexHome(), ref, time.Now())); found {
 			usage = &u
 		}
 	case agent == hooks.AgentOpencode:

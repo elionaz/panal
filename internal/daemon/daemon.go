@@ -100,6 +100,7 @@ type Server struct {
 	names    map[string]string
 	models   map[string]string         // the agents' models (model.go), same lock
 	usage    map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
+	usageAt  map[string]time.Time      // when s.usage[id] was last written to sessions.json, same lock
 	ports    map[string]sessPort       // each session's port (ports.go), same lock
 	stopped  map[string]bool           // sessions panal ended (lineage.go), same lock
 	contFrom map[string][]string       // session → the ones it continues, same lock
@@ -196,6 +197,7 @@ func New(cfg Config) (*Server, error) {
 		names:    make(map[string]string),
 		models:   make(map[string]string),
 		usage:    make(map[string]protocol.Usage),
+		usageAt:  make(map[string]time.Time),
 		ports:    make(map[string]sessPort),
 		stopped:  make(map[string]bool),
 		contFrom: make(map[string][]string),

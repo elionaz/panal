@@ -749,6 +749,9 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 	s.log.Info("session spawned", "id", id, "project", proj.Name, "profile", prof.ID, "pid", sess.Pid, "mode", g.Mode, "cwd", sp.cwd,
 		"resumed", old != nil)
 	s.requestGit(id)
+	if prof.SetupHooks == hooks.AgentCodex {
+		go s.codexStartUsage(sess)
+	}
 
 	info := s.sessionInfo(sess)
 	s.bus.publish(protocol.Event{Type: protocol.EventSessionSpawned, SessionID: id, State: info.State, At: time.Now().UTC(),

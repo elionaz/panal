@@ -417,19 +417,25 @@ tuyo se toma del proyecto de la sesión (`.claude/settings.local.json`, `.claude
 `~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR`); se conservan el `padding` y el `refreshInterval`
 de la de `~/.claude/settings.json`. No se envía nada a ningún otro lado ni se llama a ningún modelo. Claude Code
 corre la línea de estado después de cada respuesta, así que los números se actualizan mientras la
-sesión trabaja; solo se guardan en memoria.
+sesión trabaja. Los últimos se guardan con la sesión (`sessions.json`), así que tras reiniciar el
+daemon se vuelven a ver antes del siguiente informe; una sesión que se reanuda sin su conversación
+conserva solo los bloques del plan.
 
 **codex** también informa los límites de su plan (en los planes de ChatGPT): cuando termina un
 turno, su hook de notify lee el evento `token_count` más reciente del archivo de la conversación
 (`$CODEX_HOME/sessions/…/rollout-…-<thread>.jsonl`, `~/.codex` por defecto) y panal los muestra como
 `Codex 5h … sem …` (el bloque más corto, de 5 horas, y el más largo, semanal). Un plan con otros
-bloques muestra cuánto duran: el plan gratis tiene uno solo de 30 días, `Codex 30d …`. codex no entrega
-costo ni contexto por esta vía, así que sus sesiones no muestran `ctx`.
+bloques muestra cuánto duran: el plan gratis tiene uno solo de 30 días, `Codex 30d …`. Una sesión de
+codex que arranca (o se reanuda) muestra los límites de la cuenta de inmediato, del más reciente de
+esos archivos de la última semana, sea de la conversación que sea. codex no entrega costo ni contexto
+por esta vía, así que sus sesiones no muestran `ctx`.
 
 **opencode** informa lo que cuestan sus sesiones: el plugin de panal suma el costo de cada paso
 (`session.step.ended`, también el de sus subagentes), según el precio que opencode tiene para el
 proveedor y el modelo, y la fila de la sesión lo muestra (`$0.42`). opencode no tiene límites de plan
-que mostrar; la cuenta vuelve a empezar cuando la sesión se reanuda tras reiniciar el daemon.
+que mostrar, así que no tiene barras, solo su costo (en su fila y en el total de las sesiones), y solo
+con un modelo que cobra. Tras reiniciar el daemon, la fila conserva el último costo hasta el primer paso
+de la sesión reanudada, que vuelve a empezar la cuenta.
 
 **Hermes Agent** (conectado) informa qué tan lleno está su contexto después de cada llamada al
 modelo (`post_api_request`: los tokens de entrada de la llamada sobre el largo de contexto del
