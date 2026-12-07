@@ -101,8 +101,87 @@ func HermesStatus(path, exe string) (HermesState, error) {
 			}
 		}
 	}
-	st.Current = current == len(hermesEvents)
+	st.Current = current == len(hermesEvents) && hasHermesPassthrough(doc)
 	return st, nil
+}
+
+// hermesPassthrough are the variables of a panal session Hermes passes
+// from its terminal (the client) to the tools it runs in its gateway
+// (terminal.client_env_passthrough), so `panal msg send` from a Hermes
+// tool comes from its session (protocol.EnvProof).
+var hermesPassthrough = []string{"PANAL_SESSION", "PANAL_SESSION_PROOF", "PANAL_SOCK", "PANAL_HOME"}
+
+func hasHermesPassthrough(root *yaml.Node) bool {
+	list := seqItems(mapValue(mapValue(root, "terminal"), "client_env_passthrough"))
+	for _, name := range hermesPassthrough {
+		found := false
+		for _, n := range list {
+			found = found || (n.Kind == yaml.ScalarNode && n.Value == name)
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// addHermesPassthrough adds the missing hermesPassthrough names to
+// terminal.client_env_passthrough.
+func addHermesPassthrough(path string, root *yaml.Node) error {
+	terminal := mapValue(root, "terminal")
+	switch {
+	case terminal == nil:
+		terminal = &yaml.Node{Kind: yaml.MappingNode}
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "terminal"}, terminal)
+	case terminal.Kind == yaml.ScalarNode && (terminal.Tag == "!!null" || terminal.Value == ""):
+		*terminal = yaml.Node{Kind: yaml.MappingNode}
+	case terminal.Kind != yaml.MappingNode:
+		return fmt.Errorf("%s: terminal: is not a mapping", path)
+	}
+	list := mapValue(terminal, "client_env_passthrough")
+	switch {
+	case list == nil:
+		list = &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+		terminal.Content = append(terminal.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "client_env_passthrough"}, list)
+	case list.Kind == yaml.ScalarNode && (list.Tag == "!!null" || list.Value == ""):
+		*list = yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, LineComment: list.LineComment}
+	case list.Kind != yaml.SequenceNode:
+		return fmt.Errorf("%s: terminal.client_env_passthrough is not a list", path)
+	}
+	for _, name := range hermesPassthrough {
+		found := false
+		for _, n := range list.Content {
+			found = found || (n.Kind == yaml.ScalarNode && n.Value == name)
+		}
+		if !found {
+			list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: name})
+		}
+	}
+	return nil
+}
+
+// removeHermesPassthrough takes panal's names out of
+// terminal.client_env_passthrough. An emptied list stays (empty), unless
+// it is all `terminal:` has: then that goes.
+func removeHermesPassthrough(root *yaml.Node) {
+	terminal := mapValue(root, "terminal")
+	list := mapValue(terminal, "client_env_passthrough")
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return
+	}
+	defer func() {
+		if len(list.Content) == 0 && len(terminal.Content) == 2 {
+			deleteKey(root, "terminal")
+		}
+	}()
+	kept := list.Content[:0]
+	for _, n := range list.Content {
+		if n.Kind == yaml.ScalarNode && containsStr(hermesPassthrough, n.Value) {
+			continue
+		}
+		kept = append(kept, n)
+	}
+	list.Content = kept
 }
 
 // ConnectHermes adds panal's hooks to the Hermes config at path (created
@@ -110,7 +189,10 @@ func HermesStatus(path, exe string) (HermesState, error) {
 // The first time it changes an existing file it keeps a copy next to it
 // (config.yaml.panal-backup).
 func ConnectHermes(path, exe string) error {
-	return editHermesConfig(path, func(hooks *yaml.Node) {
+	return editHermesConfig(path, func(root, hooks *yaml.Node) error {
+		if err := addHermesPassthrough(path, root); err != nil {
+			return err
+		}
 		removePanalHermes(hooks)
 		cmd := HermesHookCommand(exe)
 		for _, ev := range hermesEvents {
@@ -127,6 +209,7 @@ func ConnectHermes(path, exe string) error {
 				{Kind: yaml.ScalarNode, Value: "timeout"}, {Kind: yaml.ScalarNode, Value: fmt.Sprint(hermesHookTimeout), Tag: "!!int"},
 			}})
 		}
+		return nil
 	})
 }
 
@@ -136,7 +219,11 @@ func DisconnectHermes(path string) error {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	return editHermesConfig(path, removePanalHermes)
+	return editHermesConfig(path, func(root, hooks *yaml.Node) error {
+		removeHermesPassthrough(root)
+		removePanalHermes(hooks)
+		return nil
+	})
 }
 
 // removePanalHermes drops panal's entries from every event list, and the
@@ -164,9 +251,10 @@ func removePanalHermes(hooks *yaml.Node) {
 	hooks.Content = out
 }
 
-// editHermesConfig applies edit to the `hooks:` mapping of the config at
-// path (created when missing) and writes the file back when it changed.
-func editHermesConfig(path string, edit func(hooks *yaml.Node)) error {
+// editHermesConfig applies edit to the config at path (created when
+// missing): its root and its `hooks:` mapping. It writes the file back
+// when it changed.
+func editHermesConfig(path string, edit func(root, hooks *yaml.Node) error) error {
 	if path == "" {
 		return errors.New("no Hermes config: no home directory")
 	}
@@ -189,21 +277,28 @@ func editHermesConfig(path string, edit func(hooks *yaml.Node)) error {
 	case hooks.Kind != yaml.MappingNode:
 		return fmt.Errorf("%s: hooks: is not a mapping", path)
 	}
-	edit(hooks)
+	if err := edit(root, hooks); err != nil {
+		return err
+	}
 	if len(hooks.Content) == 0 {
 		deleteKey(root, "hooks")
 	}
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if len(root.Content) == 0 {
-		buf.Reset()
-	} else if err := enc.Encode(doc); err != nil {
-		return err
-	} else if err := enc.Close(); err != nil {
-		return err
+	out, spliced := spliceHermesConfig(old, doc)
+	if !spliced {
+		var buf bytes.Buffer
+		enc := yaml.NewEncoder(&buf)
+		enc.SetIndent(2)
+		if len(root.Content) > 0 {
+			if err := enc.Encode(doc); err != nil {
+				return err
+			}
+			if err := enc.Close(); err != nil {
+				return err
+			}
+		}
+		out = buf.Bytes()
 	}
-	if bytes.Equal(buf.Bytes(), old) {
+	if bytes.Equal(out, old) {
 		return nil
 	}
 	if old != nil {
@@ -214,7 +309,7 @@ func editHermesConfig(path string, edit func(hooks *yaml.Node)) error {
 			}
 		}
 	}
-	return writeConfigFile(path, buf.Bytes())
+	return writeConfigFile(path, out)
 }
 
 // writeConfigFile replaces path atomically, keeping its mode (0600 when new).

@@ -247,25 +247,39 @@ Hermes only reads hooks from its own `config.yaml` (`$HERMES_HOME/config.yaml`, 
 connect it once, in **Settings → Agents → Hermes Agent → Connect to panal** or with
 `panal hermes connect`. That adds an entry to six of Hermes's hook events (`pre_llm_call`,
 `pre_tool_call`, `post_api_request`, `on_human_input_request`, `on_human_input_resolved`,
-`on_session_end`), each running `<panal> notify --from-hook hermes`:
+`on_session_end`), each running `<panal> notify --from-hook hermes`, and panal's variables to
+`terminal.client_env_passthrough`:
 
 ```yaml
+terminal:
+  client_env_passthrough: [PANAL_SESSION, PANAL_SESSION_PROOF, PANAL_SOCK, PANAL_HOME]
 hooks:
   pre_tool_call:
     - command: "/Applications/panal.app/Contents/MacOS/panal notify --from-hook hermes"
       timeout: 5
 ```
 
-- Your own hooks and the rest of the file (comments included) are kept; the first change to an
-  existing file leaves a copy next to it, `config.yaml.panal-backup`.
-- Outside panal the hooks do nothing: without a panal session (`PANAL_SESSION`) the command exits
-  at once, printing nothing.
+- Only those lines change: your own hooks and the rest of the file (comments, blank lines) stay as
+  they are. The first change to an existing file leaves a copy next to it,
+  `config.yaml.panal-backup`.
+- Hermes runs all its sessions in one background process (its gateway), started by the first one.
+  Its hooks run there, so they can't tell which panal session they belong to by their environment:
+  panal finds the session from the payload's Hermes session id, through the folder Hermes recorded
+  for it in its `state.db` (read with the `sqlite3` command, read-only), and remembers the id.
+  Without `sqlite3` only resumed sessions (whose id panal already knows) report. A Hermes session
+  outside panal matches none and its hooks change nothing.
+- The tools Hermes runs (its terminal) also run in the gateway. `client_env_passthrough` hands them
+  the session's `PANAL_SESSION` and `PANAL_SESSION_PROOF`, a secret per session that proves to the
+  daemon that a `panal msg send` from a Hermes tool comes from that session (see
+  [Messages › Security](messages.md#security)).
 - Hermes asks you to approve each hook the first time it sees it (in `hermes --cli`) and remembers
   it in `shell-hooks-allowlist.json`. panal never approves them for you.
 - If panal moves (another path for the app), the hooks point to the old one: the agent's row in
   Settings says they are out of date (**Update**), `panal hermes status` too.
-- **Disconnect** (or `panal hermes disconnect`) removes panal's entries and the event lists they
-  leave empty.
+- **Disconnect** (or `panal hermes disconnect`) removes panal's entries, the event lists they leave
+  empty and panal's names in `client_env_passthrough`.
+- Connected with panal 1.4, Settings shows the hooks as out of date: **Update** adds the
+  `client_env_passthrough` names.
 - Only the default profile's file: a Hermes profile (`hermes -p <name>`) reads its own
   `config.yaml`, which panal leaves alone.
 

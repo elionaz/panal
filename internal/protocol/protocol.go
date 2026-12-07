@@ -34,6 +34,11 @@ const Version = 1
 const (
 	EnvSession = "PANAL_SESSION"
 	EnvSock    = "PANAL_SOCK"
+	// EnvProof proves a request comes from the session EnvSession names,
+	// for a process the daemon cannot place in that session's process tree
+	// (a tool Hermes Agent runs in its shared gateway): the client sends
+	// both with each request (Request.Session, Request.Proof).
+	EnvProof = "PANAL_SESSION_PROOF"
 )
 
 // Method names.
@@ -154,6 +159,10 @@ type Request struct {
 	ID     uint64          `json:"id"`
 	Method string          `json:"method"`
 	Params json.RawMessage `json:"params,omitempty"`
+	// Session and Proof are the caller's $PANAL_SESSION and
+	// $PANAL_SESSION_PROOF: who calls, when the process tree cannot tell.
+	Session string `json:"session,omitempty"`
+	Proof   string `json:"proof,omitempty"`
 }
 
 // Response answers the Request with the same ID. Exactly one of Result or
@@ -668,6 +677,11 @@ type NotifyParams struct {
 	// Usage is what the agent reported of its usage (Claude Code's status
 	// line). Alone only that is recorded.
 	Usage *Usage `json:"usage,omitempty"`
+	// AgentCwd is the folder the agent's own session (AgentSessionID) works
+	// in. A notify without SessionID (Hermes: its hooks run in a gateway
+	// shared by every Hermes session) goes to the session the daemon finds
+	// for AgentSessionID, else for AgentCwd.
+	AgentCwd string `json:"agentCwd,omitempty"`
 }
 
 // Usage is what an agent reported of its usage, at At. Each part is

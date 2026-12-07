@@ -118,7 +118,11 @@ message never looks stuck without a reason.
 
 - **The daemon decides who sent a message.** It looks at the process on the other end of the
   socket: a call from inside a session (its terminal's process, or anything it started) comes from
-  that session, whatever its environment says. Anything else comes from the user.
+  that session, whatever its environment says. So does a call carrying the session's
+  `PANAL_SESSION_PROOF`, a secret the daemon gives each session (an HMAC of its id under a key in
+  panal's home, `session.key`): it lets a process outside the session's tree that the session
+  handed it to (the tools Hermes Agent runs in its shared gateway) speak for it. Anything else
+  comes from the user.
 - **This is attribution, not a sandbox.** Every session runs as your macOS user, and any process of
   yours can already drive panal (`panal attach` types into a terminal). A process that leaves
   its session's process tree on purpose (a daemon that detaches, tmux started in a session) counts

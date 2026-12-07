@@ -50,6 +50,7 @@ type Options struct {
 	Env      []string // extra KEY=VALUE pairs appended to os.Environ()
 	Cwd      string   // defaults to ProjectDir
 	SockPath string   // exported as PANAL_SOCK
+	Proof    string   // exported as PANAL_SESSION_PROOF (see protocol.EnvProof)
 	// Home is exported as PANAL_HOME; empty removes any inherited value.
 	// Clients prefer PANAL_HOME over PANAL_SOCK, so the daemon sets
 	// both consistently (see client.ResolveSocket).
@@ -248,7 +249,7 @@ func buildEnv(o Options) []string {
 	var env []string
 	hasTerm := false
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, EnvHome+"=") {
+		if strings.HasPrefix(kv, EnvHome+"=") || strings.HasPrefix(kv, protocol.EnvProof+"=") {
 			continue
 		}
 		if strings.HasPrefix(kv, "TERM=") {
@@ -261,6 +262,9 @@ func buildEnv(o Options) []string {
 	}
 	env = append(env, o.Env...)
 	env = append(env, EnvSession+"="+o.ID)
+	if o.Proof != "" {
+		env = append(env, protocol.EnvProof+"="+o.Proof)
+	}
 	if o.SockPath != "" {
 		env = append(env, EnvSock+"="+o.SockPath)
 	}

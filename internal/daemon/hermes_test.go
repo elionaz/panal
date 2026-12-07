@@ -15,13 +15,24 @@ import (
 // an approval it waits on, its context and model, its end; and the
 // session id kept for a resume.
 func TestHermesHooks(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HERMES_HOME", home)
+	fake := filepath.Join(t.TempDir(), "hermes")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nsleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	c, p, _ := startDaemon(t)
+	writeProfiles(t, p.Profiles(), `
+- id: fakehermes
+  cmd: `+fake+`
+  setup_hooks: hermes
+`)
 	ctx := ctxT(t)
 	proj, err := c.ProjectAdd(ctx, t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat"})
+	s, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "fakehermes"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,6 +48,7 @@ func TestHermesHooks(t *testing.T) {
 		}
 	}
 	const sid = "20261205_101500_ab12cd"
+	hermesStateDB(t, home, map[string]string{sid: s.Cwd})
 	hook(`{"hook_event_name":"pre_llm_call","session_id":"` + sid + `","cwd":"/x","extra":{"model":"anthropic/claude-sonnet","is_first_turn":true}}`)
 	if i := findSession(t, c, s.ID); i.State != "running" || i.Model != "anthropic/claude-sonnet" {
 		t.Fatalf("after pre_llm_call %+v", i)
