@@ -184,6 +184,10 @@ func (p Paths) Worktrees() string { return filepath.Join(p.RuntimeDir, "worktree
 // Sessions is the registry of sessions to restore after a daemon restart.
 func (p Paths) Sessions() string { return filepath.Join(p.RuntimeDir, "sessions.json") }
 
+// SessionKey is the daemon's secret for each session's
+// PANAL_SESSION_PROOF.
+func (p Paths) SessionKey() string { return filepath.Join(p.RuntimeDir, "session.key") }
+
 // Messages holds the messages between sessions (panal msg).
 func (p Paths) Messages() string { return filepath.Join(p.RuntimeDir, "messages.json") }
 

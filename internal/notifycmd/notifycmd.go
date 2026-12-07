@@ -107,7 +107,11 @@ func stateForKind(k status.Kind) string {
 }
 
 func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.Writer) error {
-	if id == "" {
+	// Hermes' hooks run in its gateway, shared by all its sessions: its
+	// environment's PANAL_SESSION (if any) is whichever session started
+	// it. The daemon finds the session from the payload instead.
+	hermes := agent == hooks.AgentHermes
+	if id == "" && !hermes {
 		return nil // not a panal session: nothing to report
 	}
 	deadline := time.Now().Add(hookTimeout)
@@ -164,6 +168,12 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	if !ok && ref == "" && model == "" && usage == nil {
 		return inboxErr
 	}
+	if hermes {
+		if ref == "" {
+			return inboxErr
+		}
+		id = ""
+	}
 	p := protocol.NotifyParams{SessionID: id}
 	if ok {
 		p = protocol.NotifyParams{SessionID: id, State: string(ev.State), Kind: string(ev.Kind), Message: ev.Message,
@@ -171,6 +181,9 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 	}
 	if ref != "" {
 		p.Agent, p.AgentSessionID, p.TranscriptPath = agent, ref, transcript
+	}
+	if hermes {
+		p.AgentCwd = hooks.HermesSessionCwd(ctx, hooks.HermesStateDB(), ref)
 	}
 	p.Model = model
 	p.Usage = usage

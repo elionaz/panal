@@ -120,7 +120,11 @@ espera nunca parece trabado sin motivo.
 
 - **El daemon decide quién envió un mensaje.** Mira el proceso al otro lado del socket: una llamada
   desde dentro de una sesión (el proceso de su terminal, o cualquier cosa que haya lanzado) viene de
-  esa sesión, diga lo que diga su entorno. Cualquier otra cosa viene del usuario.
+  esa sesión, diga lo que diga su entorno. También una llamada que lleva el `PANAL_SESSION_PROOF` de
+  la sesión, un secreto que el daemon le da a cada sesión (un HMAC de su id con una clave en el home
+  de panal, `session.key`): permite hablar por ella a un proceso fuera de su árbol al que la sesión
+  se lo pasó (las herramientas que Hermes Agent corre en su gateway compartido). Cualquier otra cosa
+  viene del usuario.
 - **Es atribución, no un aislamiento.** Todas las sesiones corren con tu usuario de macOS, y
   cualquier proceso tuyo ya puede manejar panal (`panal attach` escribe en una terminal). Un
   proceso que sale a propósito del árbol de procesos de su sesión (un daemon que se desacopla, tmux

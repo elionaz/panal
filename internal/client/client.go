@@ -131,6 +131,9 @@ func (c *Client) open(ctx context.Context, method string, params, result any) (n
 		return nil, nil, err
 	}
 	req := protocol.Request{ID: c.nextID.Add(1), Method: method}
+	if proof := os.Getenv(protocol.EnvProof); proof != "" {
+		req.Session, req.Proof = os.Getenv(protocol.EnvSession), proof
+	}
 	if params != nil {
 		if req.Params, err = json.Marshal(params); err != nil {
 			return fail(err)

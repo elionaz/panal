@@ -253,25 +253,39 @@ Hermes solo lee hooks de su propio `config.yaml` (`$HERMES_HOME/config.yaml`, po
 cada lanzamiento: lo conectas una vez, en **Ajustes → Agentes → Hermes Agent → Conectar con panal** o
 con `panal hermes connect`. Eso agrega una entrada a seis eventos de hooks de Hermes
 (`pre_llm_call`, `pre_tool_call`, `post_api_request`, `on_human_input_request`,
-`on_human_input_resolved`, `on_session_end`), cada una con `<panal> notify --from-hook hermes`:
+`on_human_input_resolved`, `on_session_end`), cada una con `<panal> notify --from-hook hermes`, y
+las variables de panal a `terminal.client_env_passthrough`:
 
 ```yaml
+terminal:
+  client_env_passthrough: [PANAL_SESSION, PANAL_SESSION_PROOF, PANAL_SOCK, PANAL_HOME]
 hooks:
   pre_tool_call:
     - command: "/Applications/panal.app/Contents/MacOS/panal notify --from-hook hermes"
       timeout: 5
 ```
 
-- Tus propios hooks y el resto del archivo (comentarios incluidos) se conservan; el primer cambio a
-  un archivo existente deja una copia al lado, `config.yaml.panal-backup`.
-- Fuera de panal los hooks no hacen nada: sin una sesión de panal (`PANAL_SESSION`) el comando
-  termina al instante, sin imprimir nada.
+- Solo cambian esas líneas: tus propios hooks y el resto del archivo (comentarios, líneas en
+  blanco) quedan como estaban. El primer cambio a un archivo existente deja una copia al lado,
+  `config.yaml.panal-backup`.
+- Hermes corre todas sus sesiones en un solo proceso de fondo (su gateway), que arranca la primera.
+  Sus hooks corren ahí, así que su entorno no dice a qué sesión de panal pertenecen: panal la busca
+  por el id de sesión de Hermes del payload, a través de la carpeta que Hermes guardó para ella en
+  su `state.db` (leída con el comando `sqlite3`, solo lectura), y recuerda el id. Sin `sqlite3` solo
+  informan las sesiones reanudadas (cuyo id panal ya conoce). Una sesión de Hermes fuera de panal no
+  coincide con ninguna y sus hooks no cambian nada.
+- Las herramientas que corre Hermes (su terminal) también corren en el gateway.
+  `client_env_passthrough` les pasa `PANAL_SESSION` y `PANAL_SESSION_PROOF` de la sesión, un secreto
+  por sesión que le prueba al daemon que un `panal msg send` desde una herramienta de Hermes viene de
+  esa sesión (ver [Mensajes › Seguridad](messages.md#seguridad)).
 - Hermes te pide aprobar cada hook la primera vez que lo ve (en `hermes --cli`) y lo recuerda en
   `shell-hooks-allowlist.json`. panal nunca los aprueba por ti.
 - Si panal cambia de lugar (otra ruta para la app), los hooks apuntan a la anterior: la fila del
   agente en Ajustes dice que están desactualizados (**Actualizar**), y `panal hermes status` también.
-- **Desconectar** (o `panal hermes disconnect`) quita las entradas de panal y las listas de eventos
-  que quedan vacías.
+- **Desconectar** (o `panal hermes disconnect`) quita las entradas de panal, las listas de eventos
+  que quedan vacías y los nombres de panal en `client_env_passthrough`.
+- Si lo conectaste con panal 1.4, Ajustes muestra los hooks como desactualizados: **Actualizar**
+  agrega los nombres de `client_env_passthrough`.
 - Solo el archivo del perfil por defecto: un perfil de Hermes (`hermes -p <nombre>`) lee su propio
   `config.yaml`, que panal no toca.
 

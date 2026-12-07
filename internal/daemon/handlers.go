@@ -711,6 +711,7 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 		Launch:      launch,
 		Env:         env,
 		SockPath:    s.sock,
+		Proof:       s.sessionProof(id),
 		Home:        s.homeEnv(),
 		Cols:        sp.cols,
 		Rows:        sp.rows,
@@ -838,7 +839,7 @@ func (s *Server) handleKill(conn net.Conn, req protocol.Request) (protocol.Sessi
 		return protocol.SessionInfo{}, err
 	}
 	attrs := append([]any{"id", p.SessionID}, peerAttrs(conn)...)
-	if caller := s.callerSession(conn); caller != nil {
+	if caller := s.callerSession(conn, req); caller != nil {
 		attrs = append(attrs, "from_session", caller.ID)
 	}
 	s.log.Info("session kill requested", attrs...)
@@ -897,7 +898,7 @@ func (s *Server) handleAttach(conn net.Conn, br *bufio.Reader, req protocol.Requ
 	}
 	// Input from a session (an agent running panal attach) is not the
 	// user acting: it doesn't reset automatic delivery's chain.
-	fromUser := s.callerSession(conn) == nil
+	fromUser := s.callerSession(conn, req) == nil
 	if p.Cols > 0 && p.Rows > 0 {
 		_ = sess.Resize(p.Cols, p.Rows) // fails only if already exited
 	}

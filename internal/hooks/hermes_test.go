@@ -1,7 +1,9 @@
 package hooks
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -268,5 +270,139 @@ func TestHermesRefModelContext(t *testing.T) {
 	}
 	if pct, _ := HermesContext([]byte(`{"hook_event_name":"post_api_request","extra":{"context_length":10,"usage":{"input_tokens":50}}}`)); pct != 100 {
 		t.Fatalf("capped %v", pct)
+	}
+}
+
+// Connecting also lets Hermes pass a panal session's variables to the
+// tools it runs in its gateway (terminal.client_env_passthrough), keeping
+// the user's names; disconnecting takes only panal's out.
+func TestConnectHermesPassthrough(t *testing.T) {
+	const cfg = "terminal:\n  backend: local\n  client_env_passthrough: [GEM_HOME]  # e.g. toolchains\n"
+	p := hermesFile(t, cfg)
+	exe := "/bin/panal"
+	if err := ConnectHermes(p, exe); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Terminal struct {
+			Backend     string   `yaml:"backend"`
+			Passthrough []string `yaml:"client_env_passthrough"`
+		} `yaml:"terminal"`
+	}
+	b, _ := os.ReadFile(p)
+	if err := yaml.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	want := append([]string{"GEM_HOME"}, hermesPassthrough...)
+	if strings.Join(got.Terminal.Passthrough, ",") != strings.Join(want, ",") || got.Terminal.Backend != "local" {
+		t.Fatalf("terminal %+v\n%s", got.Terminal, b)
+	}
+	if !strings.Contains(string(b), "# e.g. toolchains") {
+		t.Fatalf("lost the comment:\n%s", b)
+	}
+	if st, _ := HermesStatus(p, exe); !st.Current {
+		t.Fatalf("status %+v", st)
+	}
+	// Hooks without the passthrough (panal 1.4): out of date.
+	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "PANAL_SESSION_PROOF", "X", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := HermesStatus(p, exe); !st.Connected || st.Current {
+		t.Fatalf("without the proof passthrough %+v", st)
+	}
+	if err := ConnectHermes(p, exe); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := HermesStatus(p, exe); !st.Current {
+		t.Fatalf("reconnected %+v", st)
+	}
+	if err := DisconnectHermes(p); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(p)
+	if err := yaml.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got.Terminal.Passthrough, ",") != "GEM_HOME,X" || strings.Contains(string(b), "PANAL_") {
+		t.Fatalf("after disconnect:\n%s", b)
+	}
+}
+
+func TestHermesSessionCwd(t *testing.T) {
+	bin, err := exec.LookPath("sqlite3")
+	if err != nil {
+		t.Skip("no sqlite3 command")
+	}
+	db := filepath.Join(t.TempDir(), "state.db")
+	sql := "CREATE TABLE sessions (id TEXT PRIMARY KEY, cwd TEXT);" +
+		"INSERT INTO sessions VALUES ('local-ab12', '/work/repo/');" +
+		"INSERT INTO sessions VALUES ('rel', 'repo');"
+	if out, err := exec.Command(bin, db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	ctx := context.Background()
+	if got := HermesSessionCwd(ctx, db, "local-ab12"); got != "/work/repo" {
+		t.Fatalf("cwd %q", got)
+	}
+	for _, id := range []string{"missing", "rel", "x' OR '1'='1", ""} {
+		if got := HermesSessionCwd(ctx, db, id); got != "" {
+			t.Fatalf("%q: %q", id, got)
+		}
+	}
+	if got := HermesSessionCwd(ctx, filepath.Join(t.TempDir(), "none.db"), "local-ab12"); got != "" {
+		t.Fatalf("no db: %q", got)
+	}
+}
+
+// Only the lines panal changes are rewritten: blank lines, comment
+// spacing and top-level comment blocks stay as they were, and
+// disconnecting gives back the very same file.
+func TestConnectHermesTouchesOnlyItsLines(t *testing.T) {
+	const cfg = `# Hermes
+
+model:
+  default: "x"  # two spaces before this comment
+
+# =====
+# Terminal
+# =====
+terminal:
+  backend: local
+
+  client_env_passthrough: []  # e.g. ["GEM_HOME"]
+  timeout: 180               # aligned
+
+# =====
+# Hooks
+# =====
+hooks:
+  post_tool_call:
+    - command: ~/fmt.sh
+
+# trailing comment
+`
+	p := hermesFile(t, cfg)
+	if err := ConnectHermes(p, "/bin/panal"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	got := string(b)
+	for _, keep := range []string{
+		"# Hermes\n\nmodel:\n  default: \"x\"  # two spaces before this comment\n\n# =====\n# Terminal\n# =====\nterminal:\n  backend: local\n\n",
+		"  client_env_passthrough: [PANAL_SESSION, PANAL_SESSION_PROOF, PANAL_SOCK, PANAL_HOME]  # e.g. [\"GEM_HOME\"]\n  timeout: 180               # aligned\n\n# =====\n# Hooks\n# =====\nhooks:\n",
+		"\n# trailing comment\n",
+	} {
+		if !strings.Contains(got, keep) {
+			t.Fatalf("missing %q in:\n%s", keep, got)
+		}
+	}
+	if st, _ := HermesStatus(p, "/bin/panal"); !st.Current {
+		t.Fatalf("status %+v\n%s", st, got)
+	}
+	if err := DisconnectHermes(p); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != cfg {
+		t.Fatalf("after disconnect:\n%s", b)
 	}
 }

@@ -8,6 +8,22 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hermes Agent sessions get their own hooks**: Hermes runs every session in one background
+  process (its gateway), so its hooks carried the panal session of whichever one started it, or
+  none. panal now finds the session from Hermes' session id (through the folder Hermes recorded for
+  it in its `state.db`), so each Hermes session shows its own state, model and context, and a Hermes
+  session outside panal changes nothing.
+- **A message from a Hermes session comes from that session**, not from the user: connecting Hermes
+  now also lists panal's variables in `terminal.client_env_passthrough`, and each session gets a
+  `PANAL_SESSION_PROOF` that lets a process outside its process tree (a tool Hermes runs in its
+  gateway) prove it acts for it. Connected with 1.4, Settings shows Hermes as out of date:
+  **Update** adds them.
+- **Connecting Hermes keeps `config.yaml` as it was**: only the `hooks:` block and the
+  `client_env_passthrough` line change (before, the whole file was written back, without its blank
+  lines and with some comments moved); disconnecting restores it byte for byte.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed

@@ -96,14 +96,16 @@ type Server struct {
 	resuming map[string]bool
 
 	// names are the sessions' display names (rename.go).
-	namesMu  sync.Mutex
-	names    map[string]string
-	models   map[string]string         // the agents' models (model.go), same lock
-	usage    map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
-	usageAt  map[string]time.Time      // when s.usage[id] was last written to sessions.json, same lock
-	ports    map[string]sessPort       // each session's port (ports.go), same lock
-	stopped  map[string]bool           // sessions panal ended (lineage.go), same lock
-	contFrom map[string][]string       // session → the ones it continues, same lock
+	namesMu sync.Mutex
+	names   map[string]string
+	models  map[string]string         // the agents' models (model.go), same lock
+	usage   map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
+	usageAt map[string]time.Time      // when s.usage[id] was last written to sessions.json, same lock
+	// sessionKey signs each session's PANAL_SESSION_PROOF (proof.go).
+	sessionKey []byte
+	ports      map[string]sessPort // each session's port (ports.go), same lock
+	stopped    map[string]bool     // sessions panal ended (lineage.go), same lock
+	contFrom   map[string][]string // session → the ones it continues, same lock
 
 	// Persistence: the session registry and when each scrollback was
 	// last saved (OutputTotal; guarded by persistMu).
@@ -179,9 +181,16 @@ func New(cfg Config) (*Server, error) {
 		cfg.Logger.Warn("messages.json unreadable: messages are kept in memory until the next start", "err", err)
 		mail = mailbox.Memory()
 	}
+	// Without the key sessions get no proof: only the process tree names
+	// who calls.
+	key, err := loadSessionKey(cfg.Paths.SessionKey())
+	if err != nil {
+		cfg.Logger.Warn("session.key unusable: sessions get no PANAL_SESSION_PROOF", "err", err)
+	}
 	bg, bgCancel := context.WithCancel(context.Background())
 	return &Server{
-		trust: repoconfig.OpenTrust(cfg.Paths.Trust()),
+		sessionKey: key,
+		trust:      repoconfig.OpenTrust(cfg.Paths.Trust()),
 		gitState: gitState{wts: wts, git: make(map[string]sessGit), gitCache: make(map[string]*gitEntry), fetched: make(map[string]time.Time),
 			bg: bg, bgCancel: bgCancel},
 		cfg:      cfg,
@@ -364,6 +373,15 @@ func (s *Server) serveConn(conn net.Conn) {
 				return
 			}
 			continue
+		case protocol.MethodSessionNotify:
+			// One without a session (Hermes' hooks) needs the connection
+			// to find it; none found: dropped, not an error.
+			if !s.routeNotify(conn, &req) {
+				if werr := writeResponse(conn, req.ID, protocol.SessionInfo{}, nil); werr != nil {
+					return
+				}
+				continue
+			}
 		case protocol.MethodSessionAttach:
 			s.handleAttach(conn, br, req)
 			return

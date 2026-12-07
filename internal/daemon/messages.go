@@ -24,9 +24,10 @@ import (
 )
 
 // Messages between the sessions of a project (msg.*). Who sends is never
-// taken from the request: a call from a process inside a session (its
-// PTY's session, or a descendant) is from that session; anything else (the
-// app, a terminal outside panal) is from the user. Messages are
+// taken from the request alone: a call from a process inside a session (its
+// PTY's session, or a descendant), or one carrying that session's proof
+// (proof.go), is from that session; anything else (the app, a terminal
+// outside panal) is from the user. Messages are
 // delivered by agent hooks (msg.take from `notify --from-hook`), by
 // `panal msg read`, or nudged by the user (msg.deliver, which types a
 // fixed line, never the message, into the recipient's terminal).
@@ -34,8 +35,17 @@ import (
 // maxAncestors bounds the walk up a caller's process tree.
 const maxAncestors = 32
 
-// callerSession is the live session conn's peer runs in, nil for none.
-func (s *Server) callerSession(conn net.Conn) *session.Session {
+// callerSession is the live session conn's peer runs in, else the one req
+// proves it comes from (proof.go), nil for none.
+func (s *Server) callerSession(conn net.Conn, req protocol.Request) *session.Session {
+	if sess := s.treeSession(conn); sess != nil {
+		return sess
+	}
+	return s.provenSession(req)
+}
+
+// treeSession is the live session conn's peer runs in, nil for none.
+func (s *Server) treeSession(conn net.Conn) *session.Session {
 	pid, err := peercred.PeerPID(conn)
 	if err != nil || pid <= 1 {
 		return nil
@@ -86,7 +96,7 @@ func (s *Server) messagesEnabled() bool {
 
 // handleMsg serves a msg.* request (they need the connection: the caller).
 func (s *Server) handleMsg(conn net.Conn, req protocol.Request) (any, error) {
-	caller := s.callerSession(conn)
+	caller := s.callerSession(conn, req)
 	switch req.Method {
 	case protocol.MethodMsgPeers:
 		p, err := decode[protocol.MsgPeersParams](req.Params)
