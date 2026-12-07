@@ -1,4 +1,4 @@
-package notifycmd
+package hooks
 
 import (
 	"bytes"
@@ -6,10 +6,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/elionaz/panal/internal/hooks"
 	"github.com/elionaz/panal/internal/protocol"
 )
 
@@ -28,8 +28,8 @@ import (
 // codexTail is how much of the end of a rollout file is read.
 const codexTail = 512 << 10
 
-// codexHome is $CODEX_HOME, else ~/.codex ("" without a home).
-func codexHome() string {
+// CodexHome is $CODEX_HOME, else ~/.codex ("" without a home).
+func CodexHome() string {
 	if d := os.Getenv("CODEX_HOME"); d != "" {
 		return d
 	}
@@ -40,10 +40,10 @@ func codexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-// codexRollout finds the rollout file of thread (a hooks.SessionRef id:
+// CodexRollout finds the rollout file of thread (a SessionRef id:
 // letters, digits and dashes): today's and yesterday's folders first, then
 // any day's.
-func codexRollout(home, thread string, now time.Time) string {
+func CodexRollout(home, thread string, now time.Time) string {
 	if home == "" || thread == "" || strings.ContainsAny(thread, `/\*?[`) {
 		return ""
 	}
@@ -59,6 +59,44 @@ func codexRollout(home, thread string, now time.Time) string {
 	}
 	return m[len(m)-1]
 }
+
+// CodexLatestUsage is the account's plan usage as codex last wrote it:
+// from the newest rollout files of the last week's folders (the
+// conversation that last talked to the model, whichever it was). It lets a
+// codex session show its plan limits before its first turn ends.
+func CodexLatestUsage(home string, now time.Time) (protocol.Usage, bool) {
+	if home == "" {
+		return protocol.Usage{}, false
+	}
+	type file struct {
+		path string
+		mod  time.Time
+	}
+	var files []file
+	for d := 0; d < 7; d++ {
+		m, _ := filepath.Glob(filepath.Join(home, "sessions", now.AddDate(0, 0, -d).Format("2006/01/02"), "rollout-*.jsonl"))
+		for _, p := range m {
+			if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+				files = append(files, file{p, st.ModTime()})
+			}
+		}
+	}
+	slices.SortFunc(files, func(a, b file) int { return b.mod.Compare(a.mod) })
+	for i, f := range files {
+		if i == codexLatestTries {
+			break
+		}
+		if u, ok := CodexUsage(f.path); ok {
+			return u, true
+		}
+	}
+	return protocol.Usage{}, false
+}
+
+// codexLatestTries is how many of the newest rollout files
+// CodexLatestUsage reads (one without limits: an API key, an aborted
+// conversation…).
+const codexLatestTries = 8
 
 type codexWindow struct {
 	UsedPercent   *float64 `json:"used_percent"`
@@ -96,13 +134,13 @@ func (w *codexWindow) minutes() int64 {
 	return *w.WindowMinutes
 }
 
-// codexUsage is the newest plan usage in a rollout file's last codexTail
+// CodexUsage is the newest plan usage in a rollout file's last codexTail
 // bytes (ok false when there is none: no file, an API key without plan
 // limits…). A window of up to a day is the short (5-hour) one, a longer
 // one the long (weekly) one; of two such, the shorter is the short one.
 // codex's plans: primary 300 minutes and secondary 10080 (Plus, Pro…),
 // or only primary, 43200 (free).
-func codexUsage(path string) (protocol.Usage, bool) {
+func CodexUsage(path string) (protocol.Usage, bool) {
 	f, err := os.Open(path)
 	if err != nil {
 		return protocol.Usage{}, false
@@ -128,7 +166,7 @@ func codexUsage(path string) (protocol.Usage, bool) {
 			continue
 		}
 		short, long := codexWindows(c.Payload.RateLimits.Primary, c.Payload.RateLimits.Secondary)
-		u := protocol.Usage{Agent: hooks.AgentCodex, FiveHour: short.window(), Weekly: long.window()}
+		u := protocol.Usage{Agent: AgentCodex, FiveHour: short.window(), Weekly: long.window()}
 		if u.FiveHour == nil && u.Weekly == nil {
 			continue
 		}

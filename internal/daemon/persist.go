@@ -100,6 +100,7 @@ func (s *Server) restoreSessions() {
 			s.models[rec.ID] = m
 			s.namesMu.Unlock()
 		}
+		s.restoreUsage(rec.ID, rec.Usage, true)
 		if len(rec.ContinuedFrom) > 0 {
 			s.namesMu.Lock()
 			s.contFrom[rec.ID] = slices.Clone(rec.ContinuedFrom)
@@ -218,7 +219,8 @@ func (s *Server) recordSession(sess *session.Session, g sessGit, resume *session
 	cols, rows := sess.Size()
 	rec := sessionstore.Record{
 		ID: sess.ID, ProjectID: sess.ProjectID, ProfileID: sess.ProfileID, Name: s.sessionName(sess.ID), Model: s.sessionModel(sess.ID),
-		Port: s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
+		Usage: s.sessionUsage(sess.ID),
+		Port:  s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
 		Mode: g.Mode, WorktreeID: g.WorktreeID,
 		Cwd: sess.Cwd, Cmd: sess.Cmd, Args: sess.Args, Pid: sess.Pid, Cols: cols, Rows: rows,
 		CreatedAt: sess.CreatedAt, State: string(sess.State()), Resume: resume,
@@ -339,8 +341,12 @@ func (s *Server) suspendAll() {
 	for _, sess := range s.liveSessions() {
 		cols, rows := sess.Size()
 		state := string(sess.State())
+		u := s.sessionUsage(sess.ID)
 		if err := s.store.Update(sess.ID, func(r *sessionstore.Record) bool {
 			r.State, r.SuspendedAt, r.Pid, r.Cols, r.Rows = state, now, sess.Pid, cols, rows
+			if u != nil {
+				r.Usage = u
+			}
 			return true
 		}); err != nil {
 			s.log.Warn("sessions.json", "id", sess.ID, "err", err)
@@ -480,6 +486,7 @@ func (s *Server) respawn(old *session.Session, rec sessionstore.Record) (protoco
 	s.mu.Unlock()
 	cols, rows := old.Size()
 	s.log.Info("resuming session", "id", id, "profile", lp.prof.ID, "mode", mode, "cwd", cwd)
+	s.restoreUsage(id, s.sessionUsage(id), mode == protocol.ResumeAgent)
 	return s.startSession(startSpec{
 		id: id, proj: proj, lp: lp, args: args, cwd: cwd, g: g, cols: cols, rows: rows,
 		scrollback: append(old.Scrollback(), s.restoredBanner()...), createdAt: old.CreatedAt, resume: rec.Resume,

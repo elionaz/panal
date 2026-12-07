@@ -29,6 +29,10 @@ func TestMain(m *testing.M) {
 	global := filepath.Join(home, "gitconfig")
 	_ = os.WriteFile(global, nil, 0o600)
 	os.Setenv("HOME", home)
+	// Agents' own homes then fall under it too (codex's rollout files,
+	// Hermes' config), never the user's.
+	os.Unsetenv("CODEX_HOME")
+	os.Unsetenv("HERMES_HOME")
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	os.Setenv("GIT_CONFIG_GLOBAL", global)
 	// Test daemons never post real desktop notifications (they also get a

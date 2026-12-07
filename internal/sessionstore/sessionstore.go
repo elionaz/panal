@@ -21,6 +21,7 @@ import (
 
 	"github.com/elionaz/panal/internal/atomicfile"
 	"github.com/elionaz/panal/internal/fileformat"
+	"github.com/elionaz/panal/internal/protocol"
 )
 
 // Resume is what an agent needs to continue the same conversation.
@@ -72,6 +73,9 @@ type Record struct {
 	// is live).
 	SuspendedAt time.Time `json:"suspendedAt,omitzero"`
 	Resume      *Resume   `json:"resume,omitempty"`
+	// Usage is what the agent last reported of its usage (kept so a
+	// restart shows it before the next report).
+	Usage *protocol.Usage `json:"usage,omitempty"`
 }
 
 // Store is a concurrency-safe, file-backed list of records.
@@ -229,6 +233,10 @@ func (r Record) clone() Record {
 	if r.Resume != nil {
 		c := *r.Resume
 		r.Resume = &c
+	}
+	if r.Usage != nil {
+		c := *r.Usage // its windows and numbers are never changed in place
+		r.Usage = &c
 	}
 	return r
 }

@@ -8,6 +8,16 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Changed
+
+- **Usage survives a daemon restart**: each session's last reported usage (plan windows, cost,
+  context) is kept in `sessions.json`, so the sidebar bars and the rows show it again right away
+  instead of after the next report. A session resumed without its conversation keeps only the plan
+  windows.
+- **codex shows its plan limits from the start**: a codex session that starts or is resumed reads
+  the account's newest limits from codex's rollout files of the last week, instead of waiting for
+  its first turn to end.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

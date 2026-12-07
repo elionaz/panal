@@ -7,15 +7,23 @@ import (
 	"github.com/elionaz/panal/internal/hooks"
 	"github.com/elionaz/panal/internal/protocol"
 	"github.com/elionaz/panal/internal/session"
+	"github.com/elionaz/panal/internal/sessionstore"
 	"github.com/elionaz/panal/internal/settings"
 )
 
 // What the agents report of their usage: Claude Code's status line hands
 // panal's (`notify --statusline`) the session's cost and context and the
 // plan's 5-hour and weekly windows; codex's turn-end hook reads its plan
-// windows from the conversation's rollout file. Ignored with usage.enabled
+// windows from the conversation's rollout file, and a codex session starts
+// with the account's latest (codexStartUsage). Ignored with usage.enabled
 // off. Kept in s.usage (under namesMu, a leaf lock) while the session is in
-// the list; not persisted: the next report brings it back after a restart.
+// the list, and in its sessions.json record (at most every
+// usagePersistEvery, unless the plan windows changed, and when the daemon
+// stops), so a restart shows it before the next report.
+
+// usagePersistEvery is how often a session's changing cost or context is
+// written to sessions.json (status lines report after every message).
+const usagePersistEvery = time.Minute
 
 // usageOn reports whether panal gathers the agents' usage (settings
 // usage.enabled): Claude Code sessions get its status line, and reports
@@ -42,12 +50,20 @@ func (s *Server) setUsage(sess *session.Session, u protocol.Usage) {
 	if !ok || !s.usageOn() {
 		return
 	}
+	now := time.Now()
 	s.namesMu.Lock()
 	old, had := s.usage[sess.ID]
 	s.usage[sess.ID] = u
+	persist := !had || !samePlan(old, u) || now.Sub(s.usageAt[sess.ID]) >= usagePersistEvery
+	if persist {
+		s.usageAt[sess.ID] = now
+	}
 	s.namesMu.Unlock()
 	if had && sameUsage(old, u) {
 		return
+	}
+	if persist {
+		s.persistUsage(sess.ID, u)
 	}
 	s.bus.publish(protocol.Event{Type: protocol.EventSessionUsage, SessionID: sess.ID, State: string(sess.State()),
 		At: u.At, Usage: &u})
@@ -57,6 +73,61 @@ func (s *Server) forgetUsage(id string) {
 	s.namesMu.Lock()
 	defer s.namesMu.Unlock()
 	delete(s.usage, id)
+	delete(s.usageAt, id)
+}
+
+// persistUsage writes u to id's record.
+func (s *Server) persistUsage(id string, u protocol.Usage) {
+	if err := s.store.Update(id, func(r *sessionstore.Record) bool {
+		r.Usage = &u
+		return true
+	}); err != nil {
+		s.log.Warn("sessions.json", "id", id, "err", err)
+	}
+}
+
+// restoreUsage brings back what a restored session's record kept. A
+// session resumed without its conversation (fresh, or resume_args) keeps
+// only the plan windows: the cost and context were the old conversation's.
+func (s *Server) restoreUsage(id string, u *protocol.Usage, conversation bool) {
+	if u == nil || !s.usageOn() {
+		return
+	}
+	k := *u
+	if !conversation {
+		k.CostUSD, k.ContextPct = nil, nil
+	}
+	if k.FiveHour == nil && k.Weekly == nil && k.CostUSD == nil && k.ContextPct == nil {
+		s.forgetUsage(id)
+		return
+	}
+	s.namesMu.Lock()
+	s.usage[id] = k
+	s.namesMu.Unlock()
+}
+
+// codexStartUsage gives a codex session the account's plan usage as codex
+// last wrote it (any conversation), unless it already has some: its own
+// arrives at the end of its first turn.
+func (s *Server) codexStartUsage(sess *session.Session) {
+	if !s.usageOn() {
+		return
+	}
+	u, ok := hooks.CodexLatestUsage(hooks.CodexHome(), time.Now())
+	if !ok {
+		return
+	}
+	if cur := s.sessionUsage(sess.ID); cur != nil && (cur.FiveHour != nil || cur.Weekly != nil) && !cur.At.IsZero() &&
+		!cur.At.Before(time.Now().Add(-time.Minute)) {
+		return // a fresh report of its own
+	}
+	s.setUsage(sess, u)
+}
+
+// samePlan reports whether a and b show the same plan windows.
+func samePlan(a, b protocol.Usage) bool {
+	a.CostUSD, a.ContextPct, b.CostUSD, b.ContextPct = nil, nil, nil, nil
+	return sameUsage(a, b)
 }
 
 // normUsage keeps what is usable of a report (percentages in 0-100, a
