@@ -75,4 +75,9 @@ func TestParent(t *testing.T) {
 	if _, err := Parent(1 << 30); err == nil {
 		t.Fatal("Parent of a missing pid succeeded")
 	}
+	// The test binary's own short name (truncated by the kernel).
+	_, comm, err := ParentComm(os.Getpid())
+	if want := filepath.Base(os.Args[0]); err != nil || comm == "" || !strings.HasPrefix(want, comm) {
+		t.Fatalf("ParentComm(self) name = %q, %v; want a prefix of %q", comm, err, want)
+	}
 }

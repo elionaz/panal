@@ -16,6 +16,7 @@ import (
 	"github.com/elionaz/panal/internal/client"
 	"github.com/elionaz/panal/internal/forge"
 	"github.com/elionaz/panal/internal/gitx"
+	"github.com/elionaz/panal/internal/grokbot"
 	"github.com/elionaz/panal/internal/history"
 	"github.com/elionaz/panal/internal/i18n"
 	"github.com/elionaz/panal/internal/mailbox"
@@ -347,6 +348,34 @@ func (a *App) HermesHooks(action string) (protocol.HermesStatus, error) {
 		return err
 	})
 	return out, err
+}
+
+// Launches are the sessions outside bots (Grok Bot) asked for, waiting
+// for the user's approval.
+func (a *App) Launches() ([]protocol.LaunchRequest, error) {
+	var out []protocol.LaunchRequest
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.Launches(ctx)
+		return err
+	})
+	return out, err
+}
+
+// DecideLaunch approves or rejects a pending launch.
+func (a *App) DecideLaunch(id string, approve bool) error {
+	return a.call(func(ctx context.Context) error { return a.client.LaunchDecide(ctx, id, approve) })
+}
+
+// GrokBotSetup is what the user gives Grok Bot so it can use panal.
+type GrokBotSetup struct {
+	Skill  string `json:"skill"`
+	Prompt string `json:"prompt"`
+}
+
+// GrokBot returns the skill that teaches Grok Bot to use panal and the
+// prompt that has it saved.
+func (a *App) GrokBot() GrokBotSetup {
+	return GrokBotSetup{Skill: grokbot.Skill(), Prompt: grokbot.InstallPrompt}
 }
 
 // RescanProfiles re-detects installed agents.

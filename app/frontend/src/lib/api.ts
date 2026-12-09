@@ -17,6 +17,9 @@ export type Instructions = Omit<protocol.Instructions, 'convertValues'>
 export type InstructionTopic = protocol.InstructionTopic
 export type BrowserStatus = protocol.BrowserStatus
 export type HermesStatus = protocol.HermesStatus
+/** A session an outside bot (Grok Bot) asked for, waiting for the user. */
+export type LaunchRequest = protocol.LaunchRequest
+export type GrokBotSetup = main.GrokBotSetup
 export type HandoffNote = protocol.HandoffNote
 export type Session = Omit<protocol.SessionInfo, 'convertValues'>
 /** suspended: restored from a previous daemon run, no process (resume or discard it). */
@@ -100,6 +103,7 @@ export interface DaemonEvent extends Live {
     | 'session.browser'
     | 'history.changed'
     | 'message.sent'
+    | 'launch.changed'
   sessionId: string
   /** The session's display name (session.renamed: the new one; absent: reset). */
   sessionName?: string
@@ -185,6 +189,11 @@ export const api = {
   rescanProfiles: (): Promise<Profile[]> => App.RescanProfiles(),
   /** Hermes Agent's hooks in its config.yaml: connect, disconnect or only check them. */
   hermesHooks: (action: 'status' | 'connect' | 'disconnect'): Promise<HermesStatus> => App.HermesHooks(action),
+  /** Sessions outside bots asked for, waiting for the user's approval. */
+  launches: async (): Promise<LaunchRequest[]> => (await App.Launches()) ?? [],
+  decideLaunch: (id: string, approve: boolean): Promise<void> => App.DecideLaunch(id, approve),
+  /** The skill that teaches Grok Bot to use panal, and the prompt that saves it. */
+  grokBot: (): Promise<GrokBotSetup> => App.GrokBot(),
   getSettings: (): Promise<Settings> => App.GetSettings(),
   /** The window gained or lost the focus (Linux; macOS asks NSApp). */
   windowFocus: (focused: boolean): Promise<void> => App.WindowFocus(focused),

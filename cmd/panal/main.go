@@ -33,18 +33,20 @@ Usage:
   panal stop [--force]             stop the daemon; refuses while sessions are alive
                                       unless --force (which kills them)
   panal project add <dir> [--name N]
-  panal project list
+  panal project list [--json]
   panal project rm <id>
   panal project set <id|name> [--name N] [--color C|auto] [--icon E|none]
                 [--messages auto|manual|default]
                                       messages between its sessions: by themselves (auto)
                                       or delivered by you (manual)
-  panal profiles                   list agent profiles (catalog + profiles.yaml)
+  panal profiles [--json]          list agent profiles (catalog + profiles.yaml)
   panal profiles scan              re-detect installed agents and list them
   panal spawn [--cols C --rows R] [--worktree [--branch B] [--base X] [--trust-setup|--no-setup]
-                | --in-worktree ID] <projectId|name> <profileId>
+                | --in-worktree ID] [--prompt TEXT | --prompt-file F|-] [--json]
+                <projectId|name> <profileId>
                                       --worktree: new git worktree + branch for the session
                                       (set up from the repository's .panal.yaml)
+                                      --prompt: the agent's first task
   panal diff [--stat] <sessionId|worktreeId>   changes (worktree: vs its base)
   panal worktrees <projectId|name> list panal worktrees (live / exited / orphan)
   panal worktree rm [--force] [--delete-branch] [--dry-run] <id>
@@ -56,7 +58,7 @@ Usage:
   panal worktree pr [--no-open] <id>   push its branch and open the pull request page
                                       (GitHub / GitLab; prints the URL)
   panal worktree open [--finder] <id>
-  panal ls                         list sessions (with activity line and timers)
+  panal ls [--json]                list sessions (with activity line and timers)
   panal tail [-n N] <sessionId>    last N lines of output as plain text (default 8)
   panal attach <sessionId>         attach (detach with Ctrl-\)
   panal kill <sessionId>           kill a session (again to forget an exited one)
@@ -95,6 +97,11 @@ Usage:
                                       its DevTools URL; mcp: the browser MCP server bound to it)
   panal mcp                        panal's MCP server on stdio (what agent sessions get):
                                       peers, msg_send, msg_read, wait, session_status, history
+  panal launch [list] [--json]     sessions an outside bot (Grok Bot) asked for, waiting
+                                      for your approval (also in the app)
+  panal launch approve|reject <id>
+  panal grokbot skill              the skill that teaches Grok Bot to use panal (print)
+  panal grokbot install-prompt     what to tell Grok Bot once so it saves that skill
   panal version                    print the version and commit (also --version)
 
 Environment:
@@ -130,6 +137,8 @@ func run(args []string) error {
 	case "version", "--version":
 		fmt.Println("panal", version.String())
 		return nil
+	case "grokbot":
+		return cmdGrokBot(rest)
 	}
 
 	c, err := newClient(true)
@@ -149,7 +158,9 @@ func run(args []string) error {
 	case "spawn":
 		return cmdSpawn(ctx, c, rest)
 	case "ls":
-		return cmdLs(ctx, c)
+		return cmdLs(ctx, c, rest)
+	case "launch", "launches":
+		return cmdLaunch(ctx, c, rest)
 	case "usage":
 		return cmdUsage(ctx, c)
 	case "hermes":
@@ -319,9 +330,13 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 		fmt.Printf("%s\t%s\t%s\n", p.ID, p.Name, p.Path)
 		return nil
 	case "list", "ls":
+		_, asJSON := takeFlag(args[1:], "--json")
 		ps, err := c.ProjectList(ctx)
 		if err != nil {
 			return err
+		}
+		if asJSON {
+			return printJSON(ps)
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(w, "ID\tNAME\tPATH\tADDED")
@@ -391,6 +406,7 @@ func autoNone(v, keyword string) string {
 }
 
 func cmdProfiles(ctx context.Context, c *client.Client, args []string) error {
+	args, asJSON := takeFlag(args, "--json")
 	var ps []profile.Profile
 	var err error
 	switch {
@@ -403,6 +419,9 @@ func cmdProfiles(ctx context.Context, c *client.Client, args []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if asJSON {
+		return printJSON(ps)
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "ID\tNAME\tENABLED\tINSTALLED\tSOURCE\tSTATUS\tCMD")
@@ -437,11 +456,24 @@ func cmdSpawn(ctx context.Context, c *client.Client, args []string) error {
 	inWT := fs.String("in-worktree", "", "run in an existing panal worktree (id)")
 	trustSetup := fs.Bool("trust-setup", false, "trust and run the repository's worktree setup (.panal.yaml)")
 	noSetup := fs.Bool("no-setup", false, "create the worktree without running its setup")
+	prompt := fs.String("prompt", "", "the agent's first task")
+	promptFile := fs.String("prompt-file", "", "read the first task from a file (- for stdin)")
+	asJSON := fs.Bool("json", false, "print the new session as JSON")
 	if err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
+	if *promptFile != "" {
+		if *prompt != "" {
+			return errors.New("--prompt and --prompt-file exclude each other")
+		}
+		b, err := readPromptFile(*promptFile)
+		if err != nil {
+			return err
+		}
+		*prompt = string(b)
+	}
 	if fs.NArg() != 2 {
-		return errors.New("usage: panal spawn [--worktree [--branch B] [--base X]] <projectId> <profileId>")
+		return errors.New("usage: panal spawn [--worktree [--branch B] [--base X]] [--prompt TEXT] [--json] <projectId> <profileId>")
 	}
 	if !*wt && (*branch != "" || *base != "" || *trustSetup || *noSetup) {
 		return errors.New("--branch, --base, --trust-setup and --no-setup need --worktree")
@@ -459,10 +491,19 @@ func cmdSpawn(ctx context.Context, c *client.Client, args []string) error {
 			cc, rr = w, h
 		}
 	}
+	// Asked by an outside bot, the launch waits for the user's approval.
+	slow := time.AfterFunc(2*time.Second, func() {
+		fmt.Fprintln(os.Stderr, "waiting for the user to approve it in panal…")
+	})
 	info, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: fs.Arg(0), ProfileID: fs.Arg(1), Cols: cc, Rows: rr,
-		Mode: mode, Branch: *branch, Base: *base, WorktreeID: *inWT, TrustSetup: *trustSetup, SkipSetup: *noSetup})
+		Mode: mode, Branch: *branch, Base: *base, WorktreeID: *inWT, TrustSetup: *trustSetup, SkipSetup: *noSetup,
+		Prompt: *prompt})
+	slow.Stop()
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return printJSON(info)
 	}
 	if info.WorktreeID != "" {
 		fmt.Printf("%s\t%s\t%s\n", info.ID, info.Branch, info.WorktreePath)
@@ -553,10 +594,17 @@ func cmdInstructions(ctx context.Context, c *client.Client, args []string) error
 	return nil
 }
 
-func cmdLs(ctx context.Context, c *client.Client) error {
+func cmdLs(ctx context.Context, c *client.Client, args []string) error {
+	args, asJSON := takeFlag(args, "--json")
+	if len(args) > 0 {
+		return errors.New("usage: panal ls [--json]")
+	}
 	ss, err := c.Sessions(ctx)
 	if err != nil {
 		return err
+	}
+	if asJSON {
+		return printJSON(ss)
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "ID\tNAME\tPROJECT\tPROFILE\tSTATE\tATTENTION\tPID\tSIZE\tAGE\tTURN\tGIT\tACTIVITY\tCWD")

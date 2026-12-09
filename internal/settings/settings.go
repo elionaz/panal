@@ -613,7 +613,7 @@ func (n Notify) ShouldNotify(kind string) bool {
 		return false
 	}
 	switch kind {
-	case "permission":
+	case "permission", "launch": // launch: an outside bot asks to start a session
 		return n.OnApproval
 	case "question":
 		return n.OnQuestion
@@ -630,7 +630,7 @@ func (n Notify) ShouldNotify(kind string) bool {
 // WantsSound reports whether a notification of kind should play a sound:
 // only requests that block the agent (permission, question) do.
 func (n Notify) WantsSound(kind string) bool {
-	return n.Sound && (kind == "permission" || kind == "question")
+	return n.Sound && (kind == "permission" || kind == "question" || kind == "launch")
 }
 
 // normKeep bounds history.keep: at least 1, at most 5000 (0 or less is the

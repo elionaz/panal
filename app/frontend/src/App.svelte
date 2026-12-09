@@ -21,6 +21,7 @@
   import { activityText, mergeLive, progressOf, timerInfo } from './lib/activity'
   import { shortBranch } from './lib/branch'
   import TrustSetup from './lib/TrustSetup.svelte'
+  import LaunchApproval from './lib/LaunchApproval.svelte'
   import Handoff from './lib/Handoff.svelte'
   import { topLevel } from './lib/handoff'
   import { setLangSetting, setSystemLang, t, th } from './lib/i18n.svelte'
@@ -70,6 +71,7 @@
     rememberedMode,
     sessionTitle,
     type DaemonEvent,
+    type LaunchRequest,
     type Profile,
     type Project,
     type Session,
@@ -579,7 +581,18 @@
     else if (loaded && !selectedId && list.some((s) => s.projectId === currentProjectId)) select(fallbackSelection(), true)
   }
 
+  /** Sessions an outside bot (Grok Bot) asked for, waiting for the user. */
+  let launches = $state<LaunchRequest[]>([])
+  function refreshLaunches() {
+    // Quietly: an older daemon doesn't know launch.list.
+    void api
+      .launches()
+      .then((ls) => (launches = ls))
+      .catch(() => {})
+  }
+
   async function refreshAll() {
+    refreshLaunches()
     const [ps, profs] = await Promise.all([guard(api.listProjects()), guard(api.listProfiles())])
     if (ps) projects = ps
     if (profs) profiles = profs
@@ -946,6 +959,9 @@
         break
       case 'profile.changed':
         void guard(api.listProfiles()).then((ps) => ps && (profiles = ps))
+        break
+      case 'launch.changed':
+        refreshLaunches()
         break
       case 'message.changed':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, msgPending: ev.msgPending ?? 0, msgHold: ev.msgHold ?? '' } : s))
@@ -1522,6 +1538,9 @@
         onDone={handedOff}
         onClose={() => (handoffFor = null)}
       />
+    {/if}
+    {#if launches.length > 0}
+      <LaunchApproval {launches} onAnswered={refreshLaunches} />
     {/if}
     {#if setupAsk}
       <TrustSetup command={setupAsk.command} file={setupAsk.file} onChoose={setupAsk.resolve} />

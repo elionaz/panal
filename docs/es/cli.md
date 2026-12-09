@@ -60,7 +60,7 @@ Cada petición (aceptada o rechazada) queda en `daemon.log` con el proceso que l
 | comando | |
 |---|---|
 | `panal project add <dir> [--name N]` | registra una carpeta (rutas relativas se resuelven desde tu directorio actual). Imprime `<id>  <nombre>  <ruta>`. El nombre por defecto es el de la carpeta. Si la carpeta ya estaba registrada devuelve el proyecto existente |
-| `panal project list` (o `ls`) | tabla `ID NAME PATH ADDED` |
+| `panal project list [--json]` (o `ls`) | tabla `ID NAME PATH ADDED` (`--json`: los proyectos en JSON) |
 | `panal project rm <id>` (o `remove`) | quita el proyecto de la lista (no borra archivos) |
 | `panal project set <id\|nombre> [--name N] [--color C\|auto] [--icon E\|none] [--messages auto\|manual\|default]` | renombra el proyecto o cambia su insignia en la barra lateral. Colores: `blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `purple`; `auto` elige uno a partir del id del proyecto. `--icon` pone un emoji en lugar de las iniciales; `none` vuelve a las iniciales. `--messages auto\|manual\|default` define cómo viajan los mensajes entre sus sesiones (ver [messages.md](messages.md#automático-o-manual-por-proyecto)). Las ventanas abiertas se actualizan al instante. Imprime `<id>  <nombre>  <color>  <icono>  messages <modo>` |
 
@@ -68,7 +68,7 @@ Cada petición (aceptada o rechazada) queda en `daemon.log` con el proceso que l
 
 | comando | |
 |---|---|
-| `panal profiles` (o `profiles list` / `ls`) | perfiles efectivos (catálogo + `profiles.yaml`), en el orden del menú |
+| `panal profiles [--json]` (o `profiles list` / `ls`) | perfiles efectivos (catálogo + `profiles.yaml`), en el orden del menú (`--json`: en JSON) |
 | `panal profiles scan` | vuelve a leer el `PATH` del shell de login, detecta de nuevo los agentes instalados y los lista |
 
 Columnas: `ID NAME ENABLED INSTALLED SOURCE STATUS CMD`. `INSTALLED` es la ruta del ejecutable,
@@ -91,6 +91,9 @@ Lanza una sesión e imprime su id. En modo worktree imprime `<id>  <rama>  <carp
 | `--in-worktree ID` | lanza la sesión en un worktree de panal que ya existe (p. ej. un huérfano) |
 | `--trust-setup` | confía en el setup de worktrees del repositorio (`.panal.yaml`) y lo corre |
 | `--no-setup` | crea el worktree sin correr su setup (los archivos se copian igual) |
+| `--prompt TEXTO` | la primera tarea del agente. Claude Code y codex la reciben como su primer prompt; a los demás agentes, cuando esperan entrada, se les pide leerla de un archivo. No para shells |
+| `--prompt-file F` | lo mismo, leído de un archivo (`-`: stdin) |
+| `--json` | imprime la sesión nueva en JSON |
 
 `--branch`, `--base`, `--trust-setup` y `--no-setup` requieren `--worktree`. Un setup en el que aún
 no confías hace fallar `--worktree` con `setup_untrusted` (ver
@@ -98,7 +101,12 @@ no confías hace fallar `--worktree` con `setup_untrusted` (ver
 comando no está instalado (el mensaje incluye la pista de instalación del catálogo). Ver
 [worktrees.md](worktrees.md).
 
-### `panal ls`
+Si lo corre Grok Bot, la sesión no arranca hasta que la apruebes (ver
+[Grok Bot](configuration.md#grok-bot)): el comando espera hasta 10 minutos y lo avisa por stderr.
+
+### `panal ls [--json]`
+
+`--json`: las sesiones en JSON (lo que recibe la app).
 
 Tabla con `ID NAME PROJECT PROFILE STATE ATTENTION PID SIZE AGE TURN GIT ACTIVITY CWD`:
 
@@ -184,6 +192,17 @@ y semanal de Claude, con cuándo se reinicia cada uno) y el contexto y costo de 
 Agrega los hooks de panal al `config.yaml` de Hermes Agent (`connect`; de nuevo para
 actualizarlos), los quita (`disconnect`) o dice si están (`status`). Lo mismo que **Ajustes →
 Agentes → Hermes Agent**; ver [configuration.md](configuration.md#hermes-agent).
+
+### `panal launch [list] [--json]`, `panal launch approve|reject <id>`
+
+Las sesiones que Grok Bot pidió y esperan tu aprobación (`ID FROM PROJECT AGENT WHERE EXPIRES TASK`),
+y la respuesta a una de ellas. La app pregunta lo mismo en un diálogo. Ver
+[configuration.md](configuration.md#grok-bot).
+
+### `panal grokbot skill`, `panal grokbot install-prompt`
+
+`skill` imprime la skill que le enseña a Grok Bot a usar panal; `install-prompt`, lo que hay que
+decirle a Grok Bot una vez para que la guarde. Ninguno necesita el daemon.
 
 ## Mensajes
 

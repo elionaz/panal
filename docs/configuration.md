@@ -288,6 +288,32 @@ a `clarify` question or a sudo password, when the turn ends (done, interrupted o
 and its context. Its session id lets a restart resume it with `--resume <id>`. Hermes doesn't get
 the standing instructions nor panal's MCP server.
 
+### Grok Bot
+
+Grok Bot runs commands on your Mac with its local tools, so it can drive panal's CLI: see your
+projects, agents and sessions, and hand coding work to your own agents (Claude Code, codex,
+opencode…), which use your own plans.
+
+**Setting it up, once:** in **Settings → Agents → Grok Bot**, *Copy the instruction* and send it to
+Grok Bot. It runs `panal grokbot skill` and saves the output as a personal skill in its store (it
+syncs to every machine it runs on). *Show the skill* shows what it learns. Nothing is written to
+Grok Bot's files.
+
+**What it can do:** panal knows a request comes from Grok Bot when the `panal` command runs under
+its app (`Grok Bot`, `Grok Bot Helper`). From there it may:
+
+- read: `panal project list|profiles|ls --json`, `tail`, `diff`, `wait`, `history`;
+- ask for an agent with a task: `panal spawn --worktree --prompt "…" <project> <agent>`. **Nothing
+  starts until you approve it**: the app shows who asks, the agent, the project, where (folder or
+  new worktree) and the task, with a notification if the window isn't in front. Without an answer
+  the request expires in 10 minutes. `panal launch` lists and answers them from a terminal. Grok Bot
+  can't trust a repository's worktree setup, and can't start shells;
+- nothing else: closing sessions, messages, merges, pushes, pull requests, worktrees and settings are
+  refused (`bot_forbidden`).
+
+Sessions it started show a **Grok Bot** tag in the sidebar. This check keeps Grok Bot to what you
+allow; it is not a security boundary against software already running as you.
+
 ## Standing instructions for the agents
 
 **Settings → Instructions** holds instructions that panal hands the agents it launches when each

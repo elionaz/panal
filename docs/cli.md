@@ -59,7 +59,7 @@ request (accepted or refused) is logged in `daemon.log` along with the process t
 | command | |
 |---|---|
 | `panal project add <dir> [--name N]` | registers a folder (relative paths are resolved from your current directory). Prints `<id>  <name>  <path>`. The name defaults to the folder name. If the folder is already registered, returns the existing project |
-| `panal project list` (or `ls`) | `ID NAME PATH ADDED` table |
+| `panal project list [--json]` (or `ls`) | `ID NAME PATH ADDED` table (`--json`: the projects as JSON) |
 | `panal project rm <id>` (or `remove`) | removes the project from the list (doesn't delete any files) |
 | `panal project set <id\|name> [--name N] [--color C\|auto] [--icon E\|none] [--messages auto\|manual\|default]` | renames the project or changes its sidebar badge. Colors: `blue`, `teal`, `green`, `amber`, `orange`, `red`, `pink`, `purple`; `auto` picks one from the project id. `--icon` puts an emoji in place of the initials; `none` brings the initials back. `--messages auto\|manual\|default` sets how messages between its sessions travel (see [messages.md](messages.md#automatic-or-manual-per-project)). Open windows update at once. Prints `<id>  <name>  <color>  <icon>  messages <mode>` |
 
@@ -67,7 +67,7 @@ request (accepted or refused) is logged in `daemon.log` along with the process t
 
 | command | |
 |---|---|
-| `panal profiles` (or `profiles list` / `ls`) | effective profiles (catalog + `profiles.yaml`), in menu order |
+| `panal profiles [--json]` (or `profiles list` / `ls`) | effective profiles (catalog + `profiles.yaml`), in menu order (`--json`: as JSON) |
 | `panal profiles scan` | re-reads the login shell's `PATH`, detects installed agents again and lists them |
 
 Columns: `ID NAME ENABLED INSTALLED SOURCE STATUS CMD`. `INSTALLED` is the executable's path, `-` if
@@ -90,6 +90,9 @@ Launches a session and prints its id. In worktree mode it prints `<id>  <branch>
 | `--in-worktree ID` | launches the session in an existing panal worktree (e.g. an orphan) |
 | `--trust-setup` | trusts and runs the repository's worktree setup (`.panal.yaml`) |
 | `--no-setup` | creates the worktree without running its setup (files are still copied) |
+| `--prompt TEXT` | the agent's first task. Claude Code and codex get it as their first prompt; other agents are told, once they wait for input, to read it from a file. Not for shells |
+| `--prompt-file F` | the same, read from a file (`-`: stdin) |
+| `--json` | prints the new session as JSON |
 
 `--branch`, `--base`, `--trust-setup` and `--no-setup` require `--worktree`. A setup that isn't
 trusted yet makes `--worktree` fail with `setup_untrusted` (see
@@ -97,9 +100,12 @@ trusted yet makes `--worktree` fail with `setup_untrusted` (see
 command isn't installed (the message includes the catalog's install hint). See
 [worktrees.md](worktrees.md).
 
-### `panal ls`
+Run by Grok Bot, the session doesn't start until you approve it (see
+[Grok Bot](configuration.md#grok-bot)): the command waits up to 10 minutes and says so on stderr.
 
-Table with `ID NAME PROJECT PROFILE STATE ATTENTION PID SIZE AGE TURN GIT ACTIVITY CWD`:
+### `panal ls [--json]`
+
+`--json`: the sessions as JSON (what the app gets). Otherwise a table with `ID NAME PROJECT PROFILE STATE ATTENTION PID SIZE AGE TURN GIT ACTIVITY CWD`:
 
 - `NAME`: the name given with `rename` (or in the app), `-` if none.
 - `STATE`: `running`, `waiting_input`, `idle`, `exited(<code>)` or `suspended[<mode>]` (restored
@@ -181,6 +187,17 @@ windows, with when they start over) and each session's context and cost. See
 Adds panal's hooks to Hermes Agent's `config.yaml` (`connect`; again to update them), removes them
 (`disconnect`) or says whether they are there (`status`). Same as **Settings → Agents → Hermes
 Agent**; see [configuration.md](configuration.md#hermes-agent).
+
+### `panal launch [list] [--json]`, `panal launch approve|reject <id>`
+
+The sessions Grok Bot asked for that wait for your approval (`ID FROM PROJECT AGENT WHERE EXPIRES
+TASK`), and the answer to one of them. The app asks the same in a dialog. See
+[configuration.md](configuration.md#grok-bot).
+
+### `panal grokbot skill`, `panal grokbot install-prompt`
+
+`skill` prints the skill that teaches Grok Bot to use panal; `install-prompt`, what to tell Grok Bot
+once so it saves that skill. Neither needs the daemon.
 
 ## Messages
 

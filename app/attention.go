@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/elionaz/panal/internal/desktopnotify"
+	"github.com/elionaz/panal/internal/i18n"
 	"github.com/elionaz/panal/internal/macnotify"
 	"github.com/elionaz/panal/internal/protocol"
 	"github.com/elionaz/panal/internal/settings"
@@ -102,6 +103,11 @@ func (a *App) onDaemonEvent(e protocol.Event) {
 			a.notify(e)
 		}
 		return
+	case protocol.EventLaunch:
+		if e.Raised {
+			a.notifyLaunch(e)
+		}
+		return
 	case protocol.EventSessionRemoved:
 		a.att.mu.Lock()
 		delete(a.att.unread, e.SessionID)
@@ -166,6 +172,32 @@ func (a *App) notify(e protocol.Event) {
 	if e.AttentionKind == "permission" && !active {
 		a.desk.RequestAttention()
 	}
+}
+
+// notifyLaunch tells the user an outside bot asks to start a session
+// (the window shows the approval; the notification brings it up).
+func (a *App) notifyLaunch(e protocol.Event) {
+	st, err := settings.Load(a.paths.Settings())
+	if err != nil {
+		log.Printf("panal: settings: %v", err)
+	}
+	active := a.desk.IsActive()
+	if active || !st.Notify.ShouldNotify("launch") {
+		return
+	}
+	n := note{
+		Kind:      "launch",
+		Title:     "panal",
+		Body:      i18n.T(st.UI.Lang(), i18n.NotifyLaunch, protocol.OriginName(e.Source), cmp.Or(e.SessionName, e.ProfileID), e.ProjectName),
+		Sound:     st.Notify.WantsSound("launch"),
+		Osascript: st.Notify.UsesOsascript(),
+	}
+	go func() {
+		if err := a.desk.Notify(n); err != nil {
+			log.Printf("panal: notify: %v", err)
+		}
+	}()
+	a.desk.RequestAttention()
 }
 
 // focusSession is called when a notification is clicked.
