@@ -227,7 +227,7 @@ func (s *Server) handoff(p protocol.HandoffParams) (protocol.SessionInfo, error)
 		file := s.handoffFile(info.ID)
 		if err := os.MkdirAll(filepath.Dir(file), 0o700); err == nil && os.WriteFile(file, []byte(note+"\n"), 0o600) == nil {
 			if sess, err := s.lookup(info.ID); err == nil {
-				go s.typeHandoff(sess, file)
+				go s.typeHandoff(sess, handoffLine(file))
 			}
 		}
 	}
@@ -285,7 +285,7 @@ func (s *Server) handoffInto(old *session.Session, targetID, note string, keep b
 		if code, _, _ := apierr.Code(err); code != apierr.MsgDisabled {
 			return protocol.SessionInfo{}, err
 		}
-		go s.typeHandoff(target, file)
+		go s.typeHandoff(target, handoffLine(file))
 	}
 	s.setContinued(target.ID, old.ID)
 	s.log.Info("session handed off", "from", old.ID, "into", target.ID)
@@ -310,9 +310,13 @@ func (s *Server) forgetHandoff(id string) {
 	}
 }
 
-// typeHandoff types, once sess first waits for input, a line telling its
-// agent to read the note at file.
-func (s *Server) typeHandoff(sess *session.Session, file string) {
+func handoffLine(file string) string {
+	return "Read the handoff note in " + file + " and continue that work."
+}
+
+// typeHandoff types line (telling the agent to read a note: handoffLine,
+// taskLine), once sess first waits for input.
+func (s *Server) typeHandoff(sess *session.Session, line string) {
 	deadline := time.Now().Add(handoffReadyWait)
 	for time.Now().Before(deadline) {
 		if _, exited := sess.ExitCode(); exited {
@@ -323,7 +327,6 @@ func (s *Server) typeHandoff(sess *session.Session, file string) {
 		}
 		time.Sleep(handoffReadyPeriod)
 	}
-	line := "Read the handoff note in " + file + " and continue that work."
 	if _, err := sess.Write([]byte(line)); err != nil {
 		return
 	}

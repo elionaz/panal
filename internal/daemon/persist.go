@@ -106,6 +106,9 @@ func (s *Server) restoreSessions() {
 			s.contFrom[rec.ID] = slices.Clone(rec.ContinuedFrom)
 			s.namesMu.Unlock()
 		}
+		if rec.Origin != "" {
+			s.setOrigin(rec.ID, rec.Origin)
+		}
 		if rec.Port > 0 && rec.Port <= 65535 {
 			s.setPort(rec.ID, sessPort{Port: rec.Port, Env: rec.PortEnv})
 		}
@@ -219,8 +222,8 @@ func (s *Server) recordSession(sess *session.Session, g sessGit, resume *session
 	cols, rows := sess.Size()
 	rec := sessionstore.Record{
 		ID: sess.ID, ProjectID: sess.ProjectID, ProfileID: sess.ProfileID, Name: s.sessionName(sess.ID), Model: s.sessionModel(sess.ID),
-		Usage: s.sessionUsage(sess.ID),
-		Port:  s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
+		Usage: s.sessionUsage(sess.ID), Origin: s.sessionOrigin(sess.ID),
+		Port: s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
 		Mode: g.Mode, WorktreeID: g.WorktreeID,
 		Cwd: sess.Cwd, Cmd: sess.Cmd, Args: sess.Args, Pid: sess.Pid, Cols: cols, Rows: rows,
 		CreatedAt: sess.CreatedAt, State: string(sess.State()), Resume: resume,

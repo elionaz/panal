@@ -10,7 +10,10 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/elionaz/panal/internal/apierr"
@@ -165,6 +168,14 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.handoffNote(p.SessionID)
+	case protocol.MethodLaunchList:
+		return s.launchList(), nil
+	case protocol.MethodLaunchDecide:
+		p, err := decode[protocol.LaunchDecideParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.launchDecide(p)
 	case protocol.MethodSessionHandoff:
 		p, err := decode[protocol.HandoffParams](req.Params)
 		if err != nil {
@@ -552,6 +563,8 @@ type spawnExtra struct {
 	setup, setupTitle string
 	// args go after the profile's own (a handoff's first prompt).
 	args []string
+	// origin: who asked for it when not the user (launch.go).
+	origin string
 }
 
 func (s *Server) spawn(p protocol.SpawnParams) (protocol.SessionInfo, error) {
@@ -576,6 +589,14 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 		return protocol.SessionInfo{}, err
 	}
 	prof := lp.prof
+	if strings.TrimSpace(p.Prompt) != "" {
+		if prof.ID == "shell" || shells[filepath.Base(lp.cmd)] {
+			return protocol.SessionInfo{}, fmt.Errorf("a shell takes no first task: pick an agent")
+		}
+		if len(p.Prompt) > 2*handoffNoteMax {
+			return protocol.SessionInfo{}, fmt.Errorf("the task is %d bytes, the limit is %d", len(p.Prompt), 2*handoffNoteMax)
+		}
+	}
 
 	s.mu.Lock()
 	id := newID()
@@ -640,6 +661,16 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 		setup = extra.setup
 	}
 	s.setPort(id, s.assignPort(proj.ID, id, cfg.Ports))
+	// A first task: the agent's first prompt when it takes one, else a
+	// file it is told to read once it waits for input (as a handoff note).
+	prompt := strings.TrimSpace(p.Prompt)
+	promptArg := prompt != "" && hooks.TakesPrompt(prof.SetupHooks)
+	if promptArg {
+		extra.args = append(slices.Clip(extra.args), prompt)
+	}
+	if extra.origin != "" {
+		s.setOrigin(id, extra.origin)
+	}
 
 	info, err := s.startSession(startSpec{
 		id: id, proj: proj, lp: lp, cwd: cwd, g: g, cols: p.Cols, rows: p.Rows,
@@ -651,10 +682,19 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 		delete(s.git, id)
 		s.mu.Unlock()
 		s.forgetPort(id)
+		s.forgetOrigin(id)
 		if created != nil {
 			s.discardWorktree(*created)
 		}
 		return protocol.SessionInfo{}, err
+	}
+	if prompt != "" && !promptArg {
+		file := s.handoffFile(id)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err == nil && os.WriteFile(file, []byte(prompt+"\n"), 0o600) == nil {
+			if sess, err := s.lookup(id); err == nil {
+				go s.typeHandoff(sess, "Read your task in "+file+" and do it.")
+			}
+		}
 	}
 	info.SuggestCopy = suggest
 	return info, nil

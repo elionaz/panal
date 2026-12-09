@@ -130,6 +130,14 @@ const (
 	// HistoryNoResume: an archived session cannot be reopened (its agent
 	// gave no conversation id, or its project is gone). Data: {id}.
 	HistoryNoResume = "history_no_resume"
+
+	// Outside bots (Grok Bot) driving the panal CLI. BotForbidden: the
+	// method is not open to them. Data: {origin, method}. LaunchRejected:
+	// the user said no to the launch; LaunchExpired: nobody answered in
+	// time. Data: {origin, id}.
+	BotForbidden   = "bot_forbidden"
+	LaunchRejected = "launch_rejected"
+	LaunchExpired  = "launch_expired"
 )
 
 // Coded is implemented by errors that carry a code.

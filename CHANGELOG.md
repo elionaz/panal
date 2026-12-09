@@ -8,6 +8,17 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Grok Bot can hand work to your agents**: it runs the panal CLI on your Mac to see your
+  projects, agents and sessions, and asks to start an agent with a task (`panal spawn --prompt`),
+  which uses your own plan. Nothing starts until you approve it in the app (or with
+  `panal launch approve`); otherwise Grok Bot can only read: closing sessions, messages, merges,
+  pushes and settings stay yours. Set it up once from **Settings → Agents → Grok Bot**, which gives
+  the instruction that has Grok Bot save panal's skill. Its sessions carry a **Grok Bot** tag.
+- **`panal spawn --prompt`** (or `--prompt-file`) gives a new session its first task, and `--json`
+  on `ls`, `profiles`, `project list` and `spawn` prints what scripts need.
+
 ### Fixed
 
 - **Hermes Agent sessions get their own hooks**: Hermes runs every session in one background

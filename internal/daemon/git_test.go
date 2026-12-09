@@ -22,6 +22,10 @@ func TestMain(m *testing.M) {
 		fakeChrome() // the test binary as the agents' browser (browser_test.go)
 		return
 	}
+	if os.Getenv("PANAL_FAKE_BOT") != "" {
+		fakeBot() // the test binary as Grok Bot and its tools (launch_test.go)
+		return
+	}
 	home, err := os.MkdirTemp("", "agt-home")
 	if err != nil {
 		panic(err)

@@ -489,6 +489,20 @@ export namespace main {
 	        this.moved = source["moved"];
 	    }
 	}
+	export class GrokBotSetup {
+	    skill: string;
+	    prompt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GrokBotSetup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.skill = source["skill"];
+	        this.prompt = source["prompt"];
+	    }
+	}
 	export class NotificationInfo {
 	    state: string;
 	    detail?: string;
@@ -1228,6 +1242,60 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	export class LaunchRequest {
+	    id: string;
+	    origin: string;
+	    projectId: string;
+	    projectName: string;
+	    profileId: string;
+	    profileName: string;
+	    mode?: string;
+	    branch?: string;
+	    worktreeId?: string;
+	    prompt?: string;
+	    // Go type: time
+	    at: any;
+	    // Go type: time
+	    expires: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new LaunchRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.origin = source["origin"];
+	        this.projectId = source["projectId"];
+	        this.projectName = source["projectName"];
+	        this.profileId = source["profileId"];
+	        this.profileName = source["profileName"];
+	        this.mode = source["mode"];
+	        this.branch = source["branch"];
+	        this.worktreeId = source["worktreeId"];
+	        this.prompt = source["prompt"];
+	        this.at = this.convertValues(source["at"], null);
+	        this.expires = this.convertValues(source["expires"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class MsgPeer {
 	    id: string;
 	    name: string;
@@ -1458,6 +1526,7 @@ export namespace protocol {
 	    browserUrl?: string;
 	    stopped?: boolean;
 	    continuedFrom?: string[];
+	    origin?: string;
 	    mode?: string;
 	    worktreeId?: string;
 	    worktreePath?: string;
@@ -1524,6 +1593,7 @@ export namespace protocol {
 	        this.browserUrl = source["browserUrl"];
 	        this.stopped = source["stopped"];
 	        this.continuedFrom = source["continuedFrom"];
+	        this.origin = source["origin"];
 	        this.mode = source["mode"];
 	        this.worktreeId = source["worktreeId"];
 	        this.worktreePath = source["worktreePath"];

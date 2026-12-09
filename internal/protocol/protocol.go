@@ -146,7 +146,24 @@ const (
 	MethodBrowserPrepare = "browser.prepare"
 	MethodBrowserOpen    = "browser.open"
 	MethodBrowserClose   = "browser.close"
+
+	// Launches asked by an outside bot (Grok Bot): they wait for the
+	// user (launch.list, launch.decide); see Origin.
+	MethodLaunchList   = "launch.list"
+	MethodLaunchDecide = "launch.decide"
 )
+
+// Origins: who asked for a session when it was not the user (an outside
+// bot driving the panal CLI; SessionInfo.Origin, LaunchRequest.Origin).
+const OriginGrokBot = "grokbot"
+
+// OriginName is how the user knows an origin's bot.
+func OriginName(origin string) string {
+	if origin == OriginGrokBot {
+		return "Grok Bot"
+	}
+	return origin
+}
 
 // Session modes (SpawnParams.Mode, SessionInfo.Mode).
 const (
@@ -293,6 +310,10 @@ type SpawnParams struct {
 	// worktree without running it. Both only matter for a new worktree.
 	TrustSetup bool `json:"trustSetup,omitempty"`
 	SkipSetup  bool `json:"skipSetup,omitempty"`
+	// Prompt is the agent's first task: given as its first prompt when it
+	// takes one (Claude Code, codex), else typed as a line pointing at a
+	// file with it once the agent waits for input.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // GitInfo is a session's (or worktree's) change summary, refreshed lazily
@@ -830,6 +851,8 @@ type SessionInfo struct {
 	// ContinuedFrom are the sessions whose work this one continues
 	// (session.handoff), oldest first.
 	ContinuedFrom []string `json:"continuedFrom,omitempty"`
+	// Origin: who asked for it when not the user (OriginGrokBot).
+	Origin string `json:"origin,omitempty"`
 	// Mode is same | worktree; worktree sessions name their worktree.
 	Mode         string   `json:"mode,omitempty"`
 	WorktreeID   string   `json:"worktreeId,omitempty"`
@@ -904,6 +927,12 @@ const (
 	// EventSessionBrowser: the session's own Chrome opened or closed
 	// (BrowserURL).
 	EventSessionBrowser = "session.browser"
+	// EventLaunch: the launches waiting for the user changed (one asked,
+	// approved, rejected or expired): clients reload launch.list. Raised:
+	// a new one asks (UIs notify on it); then SessionID is the launch's
+	// id, Source the bot (an origin), ProfileID and SessionName the agent
+	// and its name, ProjectName where.
+	EventLaunch = "launch.changed"
 )
 
 // Event is pushed to events.subscribe streams.
@@ -960,6 +989,33 @@ type Event struct {
 	Stopped bool `json:"stopped,omitempty"`
 	// Live is filled in session.activity and session.state events.
 	Live
+}
+
+// LaunchRequest is a session an outside bot asked for, waiting for the
+// user to approve it (launch.decide) before it starts.
+type LaunchRequest struct {
+	ID          string    `json:"id"`
+	Origin      string    `json:"origin"`
+	ProjectID   string    `json:"projectId"`
+	ProjectName string    `json:"projectName"`
+	ProfileID   string    `json:"profileId"`
+	ProfileName string    `json:"profileName"`
+	Mode        string    `json:"mode,omitempty"`
+	Branch      string    `json:"branch,omitempty"`
+	WorktreeID  string    `json:"worktreeId,omitempty"`
+	Prompt      string    `json:"prompt,omitempty"`
+	At          time.Time `json:"at"`
+	Expires     time.Time `json:"expires"`
+}
+
+type LaunchList struct {
+	Launches []LaunchRequest `json:"launches"`
+}
+
+// LaunchDecideParams approves or rejects the launch ID.
+type LaunchDecideParams struct {
+	ID      string `json:"id"`
+	Approve bool   `json:"approve"`
 }
 
 // RestartMarker is the content of paths.RestartFile: the sessions that

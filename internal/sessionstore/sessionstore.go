@@ -50,6 +50,8 @@ type Record struct {
 	Model string `json:"model,omitempty"`
 	// ContinuedFrom: the sessions whose work this one continues.
 	ContinuedFrom []string `json:"continuedFrom,omitempty"`
+	// Origin: the outside bot that asked for it (empty: the user).
+	Origin string `json:"origin,omitempty"`
 	// Port is the session's port and PortEnv the variables set to it
 	// besides PANAL_PORT (kept when it is resumed).
 	Port    int      `json:"port,omitempty"`

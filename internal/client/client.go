@@ -720,3 +720,15 @@ func (c *Client) MsgDeliver(ctx context.Context, sessionID string) (int, error) 
 	err := c.Call(ctx, protocol.MethodMsgDeliver, protocol.MsgDeliverParams{SessionID: sessionID}, &r)
 	return r.Pending, err
 }
+
+// Launches lists the sessions outside bots asked for, waiting for the user.
+func (c *Client) Launches(ctx context.Context) ([]protocol.LaunchRequest, error) {
+	var r protocol.LaunchList
+	err := c.Call(ctx, protocol.MethodLaunchList, nil, &r)
+	return r.Launches, err
+}
+
+// LaunchDecide approves or rejects a pending launch.
+func (c *Client) LaunchDecide(ctx context.Context, id string, approve bool) error {
+	return c.Call(ctx, protocol.MethodLaunchDecide, protocol.LaunchDecideParams{ID: id, Approve: approve}, nil)
+}

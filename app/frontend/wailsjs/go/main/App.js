@@ -34,6 +34,10 @@ export function DaemonStatus() {
   return window['go']['main']['App']['DaemonStatus']();
 }
 
+export function DecideLaunch(arg1, arg2) {
+  return window['go']['main']['App']['DecideLaunch'](arg1, arg2);
+}
+
 export function DeleteHistory(arg1) {
   return window['go']['main']['App']['DeleteHistory'](arg1);
 }
@@ -86,6 +90,10 @@ export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
 
+export function GrokBot() {
+  return window['go']['main']['App']['GrokBot']();
+}
+
 export function Handoff(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
   return window['go']['main']['App']['Handoff'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 }
@@ -124,6 +132,10 @@ export function Instructions(arg1) {
 
 export function Kill(arg1) {
   return window['go']['main']['App']['Kill'](arg1);
+}
+
+export function Launches() {
+  return window['go']['main']['App']['Launches']();
 }
 
 export function ListMessages(arg1, arg2) {

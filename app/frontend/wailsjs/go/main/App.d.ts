@@ -26,6 +26,8 @@ export function CopyIntoWorktree(arg1:string,arg2:Array<string>,arg3:boolean):Pr
 
 export function DaemonStatus():Promise<main.DaemonStatus>;
 
+export function DecideLaunch(arg1:string,arg2:boolean):Promise<void>;
+
 export function DeleteHistory(arg1:string):Promise<void>;
 
 export function DeleteInstruction(arg1:string,arg2:string):Promise<protocol.Instructions>;
@@ -52,6 +54,8 @@ export function ForgeStatus(arg1:string,arg2:string,arg3:string):Promise<protoco
 
 export function GetSettings():Promise<settings.Settings>;
 
+export function GrokBot():Promise<main.GrokBotSetup>;
+
 export function Handoff(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:boolean,arg7:number,arg8:number):Promise<protocol.SessionInfo>;
 
 export function HandoffNote(arg1:string):Promise<protocol.HandoffNote>;
@@ -71,6 +75,8 @@ export function InstallUpdateNow():Promise<boolean>;
 export function Instructions(arg1:string):Promise<protocol.Instructions>;
 
 export function Kill(arg1:string):Promise<protocol.SessionInfo>;
+
+export function Launches():Promise<Array<protocol.LaunchRequest>>;
 
 export function ListMessages(arg1:string,arg2:string):Promise<Array<mailbox.Message>>;
 

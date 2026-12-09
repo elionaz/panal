@@ -66,3 +66,14 @@ func SetBrowser(exe string) func() {
 	browserFind = func(string, func(string) (string, error)) string { return exe }
 	return func() { browserFind = old }
 }
+
+// SetLaunchWait shortens how long a bot's launch waits for the user; the
+// returned func restores it.
+func SetLaunchWait(d time.Duration) func() {
+	prev := launchWait
+	launchWait = d
+	return func() { launchWait = prev }
+}
+
+// OriginFromComm is originFromComm.
+var OriginFromComm = originFromComm

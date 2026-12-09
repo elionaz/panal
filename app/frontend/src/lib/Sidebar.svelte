@@ -2,6 +2,7 @@
   import { IS_MAC, keyLabel } from './platform'
   import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import { permHelp } from './permission'
+  import { originName } from './launch'
   import {
     api,
     attentionLabel,
@@ -337,6 +338,7 @@
   function tooltip(s: Session): string {
     let base = `${stateLabel(s)} · ${[s.cmd, displayArgs(s.args)].filter(Boolean).join(' ')} · ${s.cwd} · ${s.id}`
     if (permHelp(s.permission)) base = `${permHelp(s.permission)}\n${base}`
+    if (s.origin) base = `${t('session.fromBot', { who: originName(s.origin) })}\n${base}`
     if (s.state === 'suspended') {
       const at = s.suspendedAt ? new Date(s.suspendedAt).toLocaleString() : ''
       base = `${t('sidebar.suspendedSince', { at })}\n${base}`
@@ -831,6 +833,7 @@
                       >
                     {/if}
                     {#if s.permission === 'bypass'}<span class="perm" title={permHelp(s.permission)}>⚠</span>{/if}
+                    {#if s.origin}<span class="origin" title={t('session.fromBot', { who: originName(s.origin) })}>{originName(s.origin)}</span>{/if}
                     {#if s.git && s.git.files > 0}
                       <span class="changes" title={changesTitle(s)}>{changesLabel(s.git)}</span>
                     {/if}
@@ -1787,6 +1790,14 @@
   .earlier.open {
     color: var(--fg-dim);
     background: var(--hover);
+  }
+  .origin {
+    flex: none;
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    font-size: 9px;
+    color: var(--muted);
   }
   .perm {
     flex: none;

@@ -56,6 +56,9 @@ type Config struct {
 	// subscribed. nil means none (tests and embedders never post real
 	// notifications by accident); the daemon command passes its own.
 	Notifier func(n Notification)
+	// OriginOf names the outside bot a connection comes from ("" none);
+	// nil reads the caller's process tree (launch.go). For tests.
+	OriginOf func(conn net.Conn) string
 	// SearchPath returns the PATH list used to detect installed agents.
 	// nil means this process's PATH plus the login shell's (cached; see
 	// profile.rescan).
@@ -106,6 +109,10 @@ type Server struct {
 	ports      map[string]sessPort // each session's port (ports.go), same lock
 	stopped    map[string]bool     // sessions panal ended (lineage.go), same lock
 	contFrom   map[string][]string // session → the ones it continues, same lock
+	origins    map[string]string   // sessions an outside bot started (launch.go), same lock
+
+	// launches: bots' session requests waiting for the user (launch.go).
+	launches launchState
 
 	// Persistence: the session registry and when each scrollback was
 	// last saved (OutputTotal; guarded by persistMu).
@@ -209,6 +216,7 @@ func New(cfg Config) (*Server, error) {
 		usageAt:  make(map[string]time.Time),
 		ports:    make(map[string]sessPort),
 		stopped:  make(map[string]bool),
+		origins:  make(map[string]string),
 		contFrom: make(map[string][]string),
 		store:    store,
 		history:  history.New(cfg.Paths.HistoryDir()),
@@ -341,6 +349,7 @@ func (s *Server) killAll() {
 // connection or a streaming method takes it over.
 func (s *Server) serveConn(conn net.Conn) {
 	br := bufio.NewReaderSize(conn, 64*1024)
+	origin, originKnown := "", false
 	for {
 		line, err := br.ReadBytes('\n')
 		if err != nil {
@@ -350,6 +359,19 @@ func (s *Server) serveConn(conn net.Conn) {
 		if err := json.Unmarshal(line, &req); err != nil {
 			writeResponse(conn, 0, nil, fmt.Errorf("bad request: %w", err))
 			return
+		}
+		// Outside bots (launch.go) only read, and ask to start sessions.
+		if !botMethods[req.Method] {
+			if !originKnown {
+				origin, originKnown = s.connOrigin(conn), true
+			}
+			if origin != "" {
+				result, err := s.botRequest(origin, req)
+				if werr := writeResponse(conn, req.ID, result, err); werr != nil {
+					return
+				}
+				continue
+			}
 		}
 		switch req.Method {
 		case protocol.MethodDaemonShutdown:
@@ -457,6 +479,7 @@ func (s *Server) sessionInfo(sess *session.Session) protocol.SessionInfo {
 	info.Model = s.sessionModel(sess.ID)
 	info.Usage = s.sessionUsage(sess.ID)
 	info.Stopped, info.ContinuedFrom = s.lineage(sess.ID)
+	info.Origin = s.sessionOrigin(sess.ID)
 	if p := s.sessionPort(sess.ID); len(p.Env) > 0 {
 		info.Port = p.Port // the project asked for ports: show it
 	}

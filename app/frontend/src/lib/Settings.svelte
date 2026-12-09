@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { installCommand } from './install'
   import { needsHermesCheck } from './hermes'
-  import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
+  import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import {
     api,
     errorMessage,
@@ -359,6 +359,19 @@
       usageOn = prev
       usageError = errorMessage(e)
     }
+  }
+
+  /** Grok Bot: the skill it saves (once) to use panal through its CLI. */
+  let grokSkill = $state<string | null>(null)
+  let grokCopied = $state(false)
+  async function copyGrokPrompt() {
+    const g = await api.grokBot()
+    await ClipboardSetText(g.prompt)
+    grokCopied = true
+    setTimeout(() => (grokCopied = false), 2500)
+  }
+  async function toggleGrokSkill() {
+    grokSkill = grokSkill === null ? (await api.grokBot()).skill : null
   }
 
   /** Hermes Agent's hooks, in its own config.yaml (connected by the user). */
@@ -1403,6 +1416,17 @@
         <p class="hint foot">
           {@html th('settings.agentsFoot')}
         </p>
+        <div class="card grokbot">
+          <div class="card-title">Grok Bot</div>
+          <p class="hint">{t('settings.grokbotInfo')}</p>
+          <p class="hint">{t('settings.grokbotHow')}</p>
+          <div class="editor-actions left">
+            <button class="btn primary" onclick={copyGrokPrompt}>{t('settings.grokbotCopy')}</button>
+            <button class="btn" onclick={toggleGrokSkill}>{t(grokSkill === null ? 'settings.grokbotShow' : 'settings.grokbotHide')}</button>
+            {#if grokCopied}<span class="saved">{t('settings.grokbotCopied')}</span>{/if}
+          </div>
+          {#if grokSkill !== null}<pre class="skill">{grokSkill}</pre>{/if}
+        </div>
       </section>
     {:else if tab === 'notify'}
       <section class="pane narrow">
@@ -2264,6 +2288,23 @@
   }
   .pane > .card {
     margin: 0 0 12px;
+  }
+  .grokbot {
+    margin-top: 14px;
+  }
+  .grokbot .hint {
+    margin: 0 0 8px;
+  }
+  pre.skill {
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    max-height: 280px;
+    overflow: auto;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font: 11px var(--mono);
+    white-space: pre-wrap;
   }
   .card-title {
     margin-bottom: 8px;

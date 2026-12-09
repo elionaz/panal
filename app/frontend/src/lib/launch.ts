@@ -1,0 +1,6 @@
+// Outside bots that drive panal's CLI (internal/daemon/launch.go).
+
+/** How the user knows an origin's bot (protocol.OriginName). */
+export function originName(origin: string | undefined): string {
+  return origin === 'grokbot' ? 'Grok Bot' : (origin ?? '')
+}

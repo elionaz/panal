@@ -52,6 +52,7 @@ func (s *Server) forgetLineage(id string) {
 	defer s.namesMu.Unlock()
 	delete(s.stopped, id)
 	delete(s.contFrom, id)
+	delete(s.origins, id)
 	for k, v := range s.contFrom {
 		if i := slices.Index(v, id); i >= 0 {
 			if v = slices.Delete(slices.Clone(v), i, i+1); len(v) == 0 {
