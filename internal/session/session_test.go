@@ -106,10 +106,16 @@ func TestAttachLiveAndResize(t *testing.T) {
 }
 
 func TestSlowSubscriberDropped(t *testing.T) {
+	// A small queue: how many chunks the output comes in depends on how
+	// fast the PTY is read (reads take up to 32 KB), so with the real
+	// queue (256) even 2 MB could fit in it on a fast runner.
+	prev := subscriberQueue
+	subscriberQueue = 4
+	t.Cleanup(func() { subscriberQueue = prev })
+	// 2 MB through the PTY: at most 64 reads of 32 KB, far past the queue.
 	s := spawn(t, Options{Cmd: "/bin/sh", Args: []string{"-c", "yes | head -c 2000000"}, RingSize: 1024})
 	_, slow := s.Attach() // never read
-	// 2 MB through the PTY (enough to overflow the queue with Linux's 4 KB
-	// reads) takes 0.7s here but over 5s on a busy macOS CI runner under
+	// It takes 0.7s here but over 5s on a busy macOS CI runner under
 	// -race: a generous limit, a hang still fails.
 	waitDoneWithin(t, s, 30*time.Second)
 	for range slow.C {

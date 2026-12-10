@@ -31,8 +31,8 @@ const (
 )
 
 // subscriberQueue is how many output chunks a subscriber may lag behind
-// before it is disconnected.
-const subscriberQueue = 256
+// before it is disconnected (a var for tests).
+var subscriberQueue = 256
 
 // Options configures Spawn.
 type Options struct {
