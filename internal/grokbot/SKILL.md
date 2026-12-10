@@ -32,7 +32,9 @@ panal spawn --worktree --json --prompt "<the task>" <project> <agent>
 - **The user approves every launch in panal.** The command waits (up to
   10 minutes) and says `waiting for the user to approve it in panal…`:
   tell the user to approve it. If they reject it or it expires, don't
-  retry unless they ask.
+  retry unless they ask. In a project the user set to approve Grok Bot,
+  a `--worktree` launch starts at once (up to 3 of your sessions running
+  there; past that it waits for the user again).
 - Write the task as a full brief: the goal, where to look, constraints,
   how to check the result. Long tasks: `--prompt-file -` with the text on
   stdin.

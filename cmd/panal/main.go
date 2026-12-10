@@ -355,7 +355,7 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 	return fmt.Errorf("unknown project subcommand %q", args[0])
 }
 
-const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default]"
+const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off]"
 
 // cmdProjectSet renames a project or changes its sidebar badge.
 func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
@@ -364,6 +364,7 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	color := fs.String("color", "", "badge color: "+strings.Join(project.Colors, ", ")+", or auto")
 	icon := fs.String("icon", "", "an emoji shown instead of the initials, or none")
 	messages := fs.String("messages", "", "messages between its sessions: auto, manual or default (Settings)")
+	autoBots := fs.String("auto-approve-bots", "", "on: outside bots (Grok Bot) start agents in new worktrees without asking; off: they ask")
 	if err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -371,6 +372,7 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 		return errors.New(projectSetUsage)
 	}
 	params := protocol.ProjectUpdateParams{}
+	var visitErr error
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
 		case "name":
@@ -383,9 +385,18 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 			params.Icon = &v
 		case "messages":
 			params.Messages = messages
+		case "auto-approve-bots":
+			on, err := onOff(*autoBots)
+			if err != nil {
+				visitErr = err
+			}
+			params.AutoApproveBots = &on
 		}
 	})
-	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil {
+	if visitErr != nil {
+		return visitErr
+	}
+	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil && params.AutoApproveBots == nil {
 		return errors.New(projectSetUsage)
 	}
 	params.ID = fs.Arg(0) // an id or a name: the daemon resolves it
@@ -393,8 +404,23 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s\t%s\t%s\t%s\tmessages %s\n", p.ID, p.Name, cmp.Or(p.Color, "auto"), cmp.Or(p.Icon, "-"), cmp.Or(p.Messages, "default"))
+	bots := "ask"
+	if p.AutoApproveBots {
+		bots = "auto-approve"
+	}
+	fmt.Printf("%s\t%s\t%s\t%s\tmessages %s\tbots %s\n", p.ID, p.Name, cmp.Or(p.Color, "auto"), cmp.Or(p.Icon, "-"), cmp.Or(p.Messages, "default"), bots)
 	return nil
+}
+
+// onOff parses an on/off flag value.
+func onOff(v string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "yes", "true":
+		return true, nil
+	case "off", "no", "false":
+		return false, nil
+	}
+	return false, fmt.Errorf("%q: use on or off", v)
 }
 
 // autoNone maps the "back to automatic" keyword to "".

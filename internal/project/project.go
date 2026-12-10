@@ -38,6 +38,11 @@ type Project struct {
 	// when idle), MessagesManual (they wait for the user to deliver them)
 	// or "" (the messages.auto_deliver setting decides).
 	Messages string `json:"messages,omitempty"`
+	// AutoApproveBots: an outside bot's request to start an agent here (see
+	// internal/daemon/launch.go) starts without asking the user, when it is
+	// in a new worktree and the project has room (the user sets it; a bot
+	// cannot).
+	AutoApproveBots bool `json:"autoApproveBots,omitempty"`
 }
 
 // Project.Messages values.
@@ -66,6 +71,8 @@ type Patch struct {
 	Icon  *string
 	// Messages: MessagesAuto, MessagesManual or "" (the default).
 	Messages *string
+	// AutoApproveBots: see Project.AutoApproveBots.
+	AutoApproveBots *bool
 }
 
 // ErrNotFound is returned for unknown project ids.
@@ -251,6 +258,9 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			return Project{}, fmt.Errorf("unknown messages mode %q (auto, manual or default)", m)
 		}
 		p.Messages = m
+	}
+	if patch.AutoApproveBots != nil {
+		p.AutoApproveBots = *patch.AutoApproveBots
 	}
 	prev := r.projects
 	r.projects = slices.Clone(prev)

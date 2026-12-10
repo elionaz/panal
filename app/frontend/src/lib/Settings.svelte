@@ -370,6 +370,16 @@
     grokCopied = true
     setTimeout(() => (grokCopied = false), 2500)
   }
+  /** Projects where Grok Bot's launches start without asking. */
+  let grokAutoError = $state('')
+  async function setGrokAuto(id: string, on: boolean) {
+    grokAutoError = ''
+    try {
+      await api.updateProject(id, { autoApproveBots: on })
+    } catch (e) {
+      grokAutoError = errorMessage(e)
+    }
+  }
   async function toggleGrokSkill() {
     grokSkill = grokSkill === null ? (await api.grokBot()).skill : null
   }
@@ -1426,6 +1436,25 @@
             {#if grokCopied}<span class="saved">{t('settings.grokbotCopied')}</span>{/if}
           </div>
           {#if grokSkill !== null}<pre class="skill">{grokSkill}</pre>{/if}
+          {#if projects.length}
+            <div class="row grok-auto">
+              <span>{t('settings.grokbotAuto')}</span>
+              <span class="projects">
+                {#each projects as p (p.id)}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!p.autoApproveBots}
+                      onchange={(e) => setGrokAuto(p.id, e.currentTarget.checked)}
+                    />
+                    {p.name}
+                  </label>
+                {/each}
+              </span>
+            </div>
+            <p class="hint">{t('settings.grokbotAutoHint', { n: 3 })}</p>
+            {#if grokAutoError}<div class="error">{grokAutoError}</div>{/if}
+          {/if}
         </div>
       </section>
     {:else if tab === 'notify'}
@@ -2294,6 +2323,12 @@
   }
   .grokbot .hint {
     margin: 0 0 8px;
+  }
+  .grok-auto {
+    margin-top: 12px;
+  }
+  .grok-auto .projects {
+    padding-left: 0;
   }
   pre.skill {
     margin: 10px 0 0;

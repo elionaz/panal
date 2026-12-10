@@ -766,6 +766,7 @@ export namespace project {
 	    color?: string;
 	    icon?: string;
 	    messages?: string;
+	    autoApproveBots?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Project(source);
@@ -780,6 +781,7 @@ export namespace project {
 	        this.color = source["color"];
 	        this.icon = source["icon"];
 	        this.messages = source["messages"];
+	        this.autoApproveBots = source["autoApproveBots"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1390,6 +1392,7 @@ export namespace protocol {
 	    color?: string;
 	    icon?: string;
 	    messages?: string;
+	    autoApproveBots?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectUpdateParams(source);
@@ -1402,6 +1405,7 @@ export namespace protocol {
 	        this.color = source["color"];
 	        this.icon = source["icon"];
 	        this.messages = source["messages"];
+	        this.autoApproveBots = source["autoApproveBots"];
 	    }
 	}
 	export class Progress {

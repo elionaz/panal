@@ -307,7 +307,11 @@ its app (`Grok Bot`, `Grok Bot Helper`). From there it may:
   starts until you approve it**: the app shows who asks, the agent, the project, where (folder or
   new worktree) and the task, with a notification if the window isn't in front. Without an answer
   the request expires in 10 minutes. `panal launch` lists and answers them from a terminal. Grok Bot
-  can't trust a repository's worktree setup, and can't start shells;
+  can't trust a repository's worktree setup, and can't start shells. In the projects you tick under
+  **Settings → Agents → Grok Bot → Approve by itself in** (or `panal project set <project>
+  --auto-approve-bots on`), a launch in a **new worktree** starts without asking, up to 3 of Grok
+  Bot's sessions running in that project; past that, or in the project folder, it asks as usual.
+  panal tells you each time with a notification. Grok Bot can't change this setting;
 - nothing else: closing sessions, messages, merges, pushes, pull requests, worktrees and settings are
   refused (`bot_forbidden`).
 

@@ -14,6 +14,8 @@ export interface ProjectPatch {
   icon?: string
   /** Messages between its sessions: auto, manual or default ('' too). */
   messages?: string
+  /** An outside bot's launches start without asking (new worktree only). */
+  autoApproveBots?: boolean
 }
 
 /** FNV-1a with a final mix (its low bits alone spread poorly): a small,

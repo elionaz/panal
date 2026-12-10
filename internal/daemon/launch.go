@@ -26,12 +26,23 @@ import (
 //
 //   - read (botMethods), as any client;
 //   - session.spawn, which waits for the user to approve it in the app
-//     (launch.list, launch.decide) or with panal launch approve;
+//     (launch.list, launch.decide) or with panal launch approve; in a
+//     project the user set to approve bots (project.AutoApproveBots) a
+//     launch in a new worktree starts at once, up to maxAutoBotSessions
+//     of the bots' sessions running there, and the user is told;
 //   - nothing else: closing sessions, worktrees, pull requests, settings
 //     and messages stay the user's.
 
 // launchWait is how long a bot's launch waits for the user.
 var launchWait = 10 * time.Minute
+
+// maxAutoBotSessions is how many sessions bots started may run in a
+// project before its auto-approval asks the user again.
+var maxAutoBotSessions = 3
+
+// launchAuto marks (Event.AttentionKind) a launch.changed event for a
+// launch that started without asking: the user is told, not asked.
+const launchAuto = "auto"
 
 // botMethods are open to outside bots: they only read.
 var botMethods = map[string]bool{
@@ -128,6 +139,9 @@ type pendingLaunch struct {
 type launchState struct {
 	mu      sync.Mutex
 	pending map[string]*pendingLaunch
+	// auto serializes auto-approved launches, so two cannot both see room
+	// for one more session.
+	auto sync.Mutex
 }
 
 // botSpawn asks the user to approve p and starts it once they do.
@@ -153,6 +167,11 @@ func (s *Server) botSpawn(origin string, p protocol.SpawnParams) (protocol.Sessi
 	// Trusting a repository's setup command is the user's call.
 	p.TrustSetup = false
 	p.ProjectID = proj.ID
+	if proj.AutoApproveBots && p.Mode == protocol.ModeWorktree && p.WorktreeID == "" {
+		if info, ok, err := s.autoLaunch(origin, proj.Name, cmpOr(lp.prof.Name, lp.prof.ID), p); ok {
+			return info, err
+		}
+	}
 
 	now := time.Now().UTC()
 	s.launches.mu.Lock()
@@ -176,7 +195,7 @@ func (s *Server) botSpawn(origin string, p protocol.SpawnParams) (protocol.Sessi
 	s.bus.publish(protocol.Event{Type: protocol.EventLaunch, SessionID: id, ProjectID: proj.ID, ProjectName: proj.Name,
 		ProfileID: lp.prof.ID, SessionName: pl.req.ProfileName, Source: origin, Raised: true, At: now})
 	if s.bus.uiCount() == 0 {
-		go s.notifyLaunch(pl.req)
+		go s.notifyLaunch(pl.req, false)
 	}
 
 	timer := time.NewTimer(launchWait)
@@ -204,6 +223,49 @@ func (s *Server) botSpawn(origin string, p protocol.SpawnParams) (protocol.Sessi
 	}
 	s.log.Info("launch approved", "id", id, "origin", origin)
 	return s.spawnWith(p, spawnExtra{origin: origin})
+}
+
+// autoLaunch starts p for origin without asking, in a project set to
+// approve bots; ok is false when the project's bots already run
+// maxAutoBotSessions sessions (the user is asked then).
+func (s *Server) autoLaunch(origin, projectName, agent string, p protocol.SpawnParams) (protocol.SessionInfo, bool, error) {
+	s.launches.auto.Lock()
+	defer s.launches.auto.Unlock()
+	if n := s.botSessions(p.ProjectID); n >= maxAutoBotSessions {
+		s.log.Info("launch not auto-approved: the project's bots run enough sessions", "origin", origin, "project", projectName, "running", n)
+		return protocol.SessionInfo{}, false, nil
+	}
+	info, err := s.spawnWith(p, spawnExtra{origin: origin})
+	if err != nil {
+		return info, true, err
+	}
+	s.log.Info("launch auto-approved", "session", info.ID, "origin", origin, "project", projectName, "profile", p.ProfileID)
+	now := time.Now().UTC()
+	s.bus.publish(protocol.Event{Type: protocol.EventLaunch, SessionID: info.ID, ProjectID: p.ProjectID, ProjectName: projectName,
+		ProfileID: p.ProfileID, SessionName: agent, Source: origin, Raised: true, AttentionKind: launchAuto, At: now})
+	if s.bus.uiCount() == 0 {
+		go s.notifyLaunch(protocol.LaunchRequest{Origin: origin, ProjectName: projectName, ProfileName: agent}, true)
+	}
+	return info, true, nil
+}
+
+// botSessions is how many sessions bots started run in project.
+func (s *Server) botSessions(projectID string) int {
+	s.mu.Lock()
+	var ids []string
+	for id, sess := range s.sessions {
+		if sess.ProjectID == projectID && sess.Alive() {
+			ids = append(ids, id)
+		}
+	}
+	s.mu.Unlock()
+	n := 0
+	for _, id := range ids {
+		if s.sessionOrigin(id) != "" {
+			n++
+		}
+	}
+	return n
 }
 
 func lastPathElem(p string) string {
@@ -240,8 +302,9 @@ func (s *Server) launchDecide(p protocol.LaunchDecideParams) (protocol.LaunchLis
 	return s.launchList(), nil
 }
 
-// notifyLaunch tells the user (no app open) that a bot waits for them.
-func (s *Server) notifyLaunch(r protocol.LaunchRequest) {
+// notifyLaunch tells the user (no app open) that a bot waits for them,
+// or (auto) that it started a session without asking.
+func (s *Server) notifyLaunch(r protocol.LaunchRequest, auto bool) {
 	st, err := settings.Load(s.cfg.Paths.Settings())
 	if err != nil {
 		s.log.Warn("settings", "err", err)
@@ -249,9 +312,13 @@ func (s *Server) notifyLaunch(r protocol.LaunchRequest) {
 	if !st.Notify.ShouldNotify("launch") {
 		return
 	}
+	key := i18n.NotifyLaunch
+	if auto {
+		key = i18n.NotifyLaunchAuto
+	}
 	s.cfg.Notifier(Notification{
 		Title:     "panal",
-		Body:      i18n.T(st.UI.Lang(), i18n.NotifyLaunch, originName(r.Origin), r.ProfileName, r.ProjectName),
+		Body:      i18n.T(st.UI.Lang(), key, originName(r.Origin), r.ProfileName, r.ProjectName),
 		Sound:     st.Notify.WantsSound("launch"),
 		Kind:      "launch",
 		Osascript: st.Notify.UsesOsascript(),

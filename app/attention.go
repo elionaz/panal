@@ -175,8 +175,10 @@ func (a *App) notify(e protocol.Event) {
 }
 
 // notifyLaunch tells the user an outside bot asks to start a session
-// (the window shows the approval; the notification brings it up).
+// (the window shows the approval; the notification brings it up), or
+// that it started one its project approves without asking.
 func (a *App) notifyLaunch(e protocol.Event) {
+	auto := e.AttentionKind == "auto"
 	st, err := settings.Load(a.paths.Settings())
 	if err != nil {
 		log.Printf("panal: settings: %v", err)
@@ -188,7 +190,7 @@ func (a *App) notifyLaunch(e protocol.Event) {
 	n := note{
 		Kind:      "launch",
 		Title:     "panal",
-		Body:      i18n.T(st.UI.Lang(), i18n.NotifyLaunch, protocol.OriginName(e.Source), cmp.Or(e.SessionName, e.ProfileID), e.ProjectName),
+		Body:      i18n.T(st.UI.Lang(), launchKey(auto), protocol.OriginName(e.Source), cmp.Or(e.SessionName, e.ProfileID), e.ProjectName),
 		Sound:     st.Notify.WantsSound("launch"),
 		Osascript: st.Notify.UsesOsascript(),
 	}
@@ -197,7 +199,9 @@ func (a *App) notifyLaunch(e protocol.Event) {
 			log.Printf("panal: notify: %v", err)
 		}
 	}()
-	a.desk.RequestAttention()
+	if !auto { // a heads-up, nothing waits for the user
+		a.desk.RequestAttention()
+	}
 }
 
 // focusSession is called when a notification is clicked.
@@ -235,4 +239,11 @@ func (a *App) Ack(id string) error {
 		_, err := a.client.Ack(ctx, id)
 		return err
 	})
+}
+
+func launchKey(auto bool) string {
+	if auto {
+		return i18n.NotifyLaunchAuto
+	}
+	return i18n.NotifyLaunch
 }

@@ -273,6 +273,8 @@ type ProjectUpdateParams struct {
 	Icon  *string `json:"icon,omitempty"`
 	// Messages: auto | manual | default (see project.Project.Messages).
 	Messages *string `json:"messages,omitempty"`
+	// AutoApproveBots: see project.Project.AutoApproveBots.
+	AutoApproveBots *bool `json:"autoApproveBots,omitempty"`
 }
 
 // ProjectReorderParams moves project IDs to the front, in order.

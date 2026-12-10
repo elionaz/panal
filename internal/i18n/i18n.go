@@ -107,8 +107,9 @@ const (
 	NotifyDone       = "notify.done"
 	NotifyError      = "notify.error"
 	NotifyStall      = "notify.stall"
-	NotifyStallAgo   = "notify.stallAgo" // %s: duration
-	NotifyLaunch     = "notify.launch"   // %s: who asks (Grok Bot), %s: agent, %s: project
+	NotifyStallAgo   = "notify.stallAgo"   // %s: duration
+	NotifyLaunch     = "notify.launch"     // %s: who asks (Grok Bot), %s: agent, %s: project
+	NotifyLaunchAuto = "notify.launchAuto" // %s: the bot, %s: agent, %s: project
 	NotifyAttention  = "notify.attention"
 
 	MenuPreferences  = "menu.preferences"
@@ -138,6 +139,7 @@ var messages = map[string]map[Lang]string{
 	NotifyStall:      {EN: "Stalled? No activity", ES: "¿Trabado? Sin actividad"},
 	NotifyStallAgo:   {EN: "for %s", ES: "hace %s"},
 	NotifyLaunch:     {EN: "%s asks to start %s in %s: open panal to approve it", ES: "%s pide abrir %s en %s: abre panal para aprobarlo"},
+	NotifyLaunchAuto: {EN: "%s started %s in %s (approved by the project's setting)", ES: "%s abrió %s en %s (aprobado por el ajuste del proyecto)"},
 	NotifyAttention:  {EN: "Needs your attention", ES: "Necesita tu atención"},
 
 	MenuPreferences:  {EN: "Preferences…", ES: "Preferencias…"},

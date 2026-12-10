@@ -77,3 +77,11 @@ func SetLaunchWait(d time.Duration) func() {
 
 // OriginFromComm is originFromComm.
 var OriginFromComm = originFromComm
+
+// SetMaxAutoBotSessions changes how many bot sessions a project's
+// auto-approval allows; the returned func restores it.
+func SetMaxAutoBotSessions(n int) func() {
+	prev := maxAutoBotSessions
+	maxAutoBotSessions = n
+	return func() { maxAutoBotSessions = prev }
+}
