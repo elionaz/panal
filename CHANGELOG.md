@@ -8,6 +8,14 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Grok Bot can start agents without asking, in the projects you choose**: tick them under
+  **Settings → Agents → Grok Bot → Approve by itself in** (or `panal project set <project>
+  --auto-approve-bots on`). Only launches in a new worktree start by themselves, up to 3 of Grok
+  Bot's sessions running in the project (past that it asks again), and panal notifies you of each
+  one. Grok Bot can't change the setting.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added

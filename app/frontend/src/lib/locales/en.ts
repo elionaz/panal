@@ -771,6 +771,9 @@ export const en = {
   'settings.grokbotCopied': 'Copied',
   'settings.grokbotShow': 'Show the skill',
   'settings.grokbotHide': 'Hide the skill',
+  'settings.grokbotAuto': 'Approve by itself in',
+  'settings.grokbotAutoHint':
+    'In these projects Grok Bot starts agents without asking you: only in a new worktree, up to {n} of its sessions at a time (past that it asks again), and panal tells you each time. Grok Bot cannot change this.',
   'settings.installNoProject': 'Add a project first: the install runs in one of its terminals.',
   /** (html) */
   'settings.notInPath': '<code>{cmd}</code> not found in PATH.',

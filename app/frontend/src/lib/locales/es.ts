@@ -739,6 +739,9 @@ export const es: Dict = {
   'settings.grokbotCopied': 'Copiada',
   'settings.grokbotShow': 'Ver la skill',
   'settings.grokbotHide': 'Ocultar la skill',
+  'settings.grokbotAuto': 'Aprobar solo en',
+  'settings.grokbotAutoHint':
+    'En estos proyectos Grok Bot abre agentes sin preguntarte: solo en un worktree nuevo, hasta {n} sesiones suyas a la vez (después vuelve a preguntar), y panal te avisa cada vez. Grok Bot no puede cambiar esto.',
   'settings.installNoProject': 'Agrega un proyecto primero: la instalación corre en una de sus terminales.',
   'settings.notInPath': 'No se encuentra <code>{cmd}</code> en el PATH.',
   'settings.web': 'web',

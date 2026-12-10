@@ -359,3 +359,100 @@ func TestOriginFromProcessTree(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBotLaunchAutoApproved(t *testing.T) {
+	defer daemon.SetMaxAutoBotSessions(1)()
+	armed, origin := armedBot()
+	c, _ := botDaemon(t, origin)
+	ctx := ctxT(t)
+	proj, err := c.ProjectAdd(ctx, tempRepo(t), "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := c.Subscribe(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer events.Close()
+	autoEvents := make(chan protocol.Event, 16)
+	go func() {
+		for {
+			ev, err := events.Next()
+			if err != nil {
+				return
+			}
+			if ev.Type == protocol.EventLaunch && ev.AttentionKind == "auto" {
+				autoEvents <- ev
+			}
+		}
+	}()
+
+	// Only the user turns it on.
+	on := true
+	armed.Store(true)
+	if _, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: proj.ID, AutoApproveBots: &on}); err == nil {
+		t.Fatal("Grok Bot turned on its own auto-approval")
+	} else if code, _, _ := apierr.Code(err); code != apierr.BotForbidden {
+		t.Fatalf("bot's project update: %v (code %q)", err, code)
+	}
+	if p, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: proj.ID, AutoApproveBots: &on}); err != nil || !p.AutoApproveBots {
+		t.Fatalf("user's project update: %+v %v", p, err)
+	}
+
+	wt := protocol.SpawnParams{ProjectID: "app", ProfileID: "catagent", Mode: protocol.ModeWorktree, Prompt: "Write the notes"}
+	armed.Store(true)
+	first, err := c.Spawn(ctx, wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Origin != protocol.OriginGrokBot || first.Mode != protocol.ModeWorktree {
+		t.Fatalf("auto-approved session = %+v", first)
+	}
+	select {
+	case ev := <-autoEvents:
+		if ev.SessionID != first.ID || ev.Source != protocol.OriginGrokBot || ev.ProjectID != proj.ID || !ev.Raised {
+			t.Fatalf("auto launch event = %+v", ev)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the user was not told of the auto-approved launch")
+	}
+
+	// Past the limit, and in the project folder, it asks again.
+	reject := func(what string, p protocol.SpawnParams) {
+		t.Helper()
+		ch := botSpawn(t, c, armed, p)
+		ls, _ := c.Launches(ctx)
+		if err := c.LaunchDecide(ctx, ls[0].ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if r := recv(t, ch); r.err == nil {
+			t.Fatalf("%s: started without asking: %+v", what, r.info)
+		}
+	}
+	reject("past the limit", wt)
+	if _, err := c.Kill(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the bot's session exited", func() bool { return findSession(t, c, first.ID).State == "exited" })
+	folder := wt
+	folder.Mode = ""
+	reject("in the project folder", folder)
+
+	// Room again: a new worktree starts at once.
+	armed.Store(true)
+	second, err := c.Spawn(ctx, wt)
+	if err != nil || second.Origin != protocol.OriginGrokBot {
+		t.Fatalf("second auto launch: %+v %v", second, err)
+	}
+
+	// Turned off, it asks.
+	off := false
+	if _, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: proj.ID, AutoApproveBots: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Kill(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the second session exited", func() bool { return findSession(t, c, second.ID).State == "exited" })
+	reject("turned off", wt)
+}
