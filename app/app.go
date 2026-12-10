@@ -35,6 +35,7 @@ const (
 	callTO     = 10 * time.Second
 	gitTO      = 70 * time.Second  // diffs, worktree creation, merges
 	pushTO     = 130 * time.Second // worktree.pr (the daemon allows 120s)
+	cloneTO    = 11 * time.Minute  // project.clone (the daemon allows 10 min)
 )
 
 // Event names emitted to the frontend. Per-session events are suffixed
@@ -254,6 +255,37 @@ func (a *App) AddProject() (*project.Project, error) {
 	var p project.Project
 	err = a.call(func(ctx context.Context) (err error) {
 		p, err = a.client.ProjectAdd(ctx, dir, "")
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// PickCloneDir opens the native folder picker for where a repository is
+// cloned (start: the folder shown first). "" if cancelled.
+func (a *App) PickCloneDir(start string) (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:                i18n.T(uiLang(a.paths), i18n.DialogCloneInto),
+		DefaultDirectory:     start,
+		CanCreateDirectories: true,
+	})
+}
+
+// HomeDir is the user's home folder (where clones go when no project
+// suggests a place).
+func (a *App) HomeDir() string {
+	h, _ := os.UserHomeDir()
+	return h
+}
+
+// CloneProject clones repo (owner/repo or a git URL) into dir/<its name>
+// and adds it as a project.
+func (a *App) CloneProject(repo, dir string) (*project.Project, error) {
+	var p project.Project
+	err := a.callTimeout(cloneTO, func(ctx context.Context) (err error) {
+		p, err = a.client.ProjectClone(ctx, protocol.ProjectCloneParams{Repo: repo, Dir: dir})
 		return err
 	})
 	if err != nil {

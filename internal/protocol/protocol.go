@@ -43,7 +43,10 @@ const (
 
 // Method names.
 const (
-	MethodProjectAdd    = "project.add"
+	MethodProjectAdd = "project.add"
+	// MethodProjectClone clones a git repository into a folder and adds
+	// it as a project.
+	MethodProjectClone  = "project.clone"
 	MethodProjectList   = "project.list"
 	MethodProjectRemove = "project.remove"
 	// MethodProjectReorder sets the project order (the sidebar's).
@@ -200,6 +203,15 @@ type Response struct {
 
 type ProjectAddParams struct {
 	Path string `json:"path"`
+	Name string `json:"name,omitempty"`
+}
+
+// ProjectCloneParams clones Repo (owner/repo for GitHub, or any git URL)
+// into Dir/<repository name> and adds it as a project.
+type ProjectCloneParams struct {
+	Repo string `json:"repo"`
+	// Dir is the folder the repository's folder goes in (absolute).
+	Dir  string `json:"dir"`
 	Name string `json:"name,omitempty"`
 }
 

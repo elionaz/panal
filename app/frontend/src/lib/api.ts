@@ -173,6 +173,11 @@ export const api = {
   listProjects: (): Promise<Project[]> => App.ListProjects(),
   /** Opens the native folder picker; resolves null if cancelled. */
   addProject: async (): Promise<Project | null> => (await App.AddProject()) ?? null,
+  /** Clones repo (owner/repo or a git URL) into dir/<its name> and adds it. */
+  cloneProject: async (repo: string, dir: string): Promise<Project> => (await App.CloneProject(repo, dir))!,
+  /** The native folder picker for where to clone; "" if cancelled. */
+  pickCloneDir: (start: string): Promise<string> => App.PickCloneDir(start),
+  homeDir: (): Promise<string> => App.HomeDir(),
   removeProject: (id: string) => App.RemoveProject(id),
   reorderProjects: (ids: string[]): Promise<Project[]> => App.ReorderProjects(ids),
   /** Renames a project or changes its badge: fields left out stay, an empty

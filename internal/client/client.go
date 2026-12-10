@@ -212,6 +212,14 @@ func (c *Client) ProjectRemove(ctx context.Context, id string) error {
 	return c.Call(ctx, protocol.MethodProjectRemove, protocol.ProjectRef{ID: id}, nil)
 }
 
+// ProjectClone clones repo into dir/<its name> and adds it as a project
+// (it waits for the clone: up to the daemon's cloneTO).
+func (c *Client) ProjectClone(ctx context.Context, p protocol.ProjectCloneParams) (project.Project, error) {
+	var out project.Project
+	err := c.Call(ctx, protocol.MethodProjectClone, p, &out)
+	return out, err
+}
+
 // UpdateProject changes a project's name or badge (nil fields stay).
 func (c *Client) UpdateProject(ctx context.Context, p protocol.ProjectUpdateParams) (project.Project, error) {
 	var r project.Project

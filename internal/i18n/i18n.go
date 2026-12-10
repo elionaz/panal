@@ -117,6 +117,7 @@ const (
 	// Shown by "Check for Updates…" when the in-app updater is off.
 	UpdatesUnavailable = "updates.unavailable"
 	DialogAddProject   = "dialog.addProject"
+	DialogCloneInto    = "dialog.cloneInto"
 	AboutMessage       = "about.message"
 
 	PermissionFor = "permission.for" // %s: tool
@@ -147,6 +148,7 @@ var messages = map[string]map[Lang]string{
 	UpdatesUnavailable: {EN: "In-app updates are not available in this build.",
 		ES: "Las actualizaciones integradas no están disponibles en esta compilación."},
 	DialogAddProject: {EN: "Add project", ES: "Añadir proyecto"},
+	DialogCloneInto:  {EN: "Where to clone the repository", ES: "Dónde clonar el repositorio"},
 	AboutMessage:     {EN: "Desktop workspace for coding agents", ES: "Workspace de escritorio para agentes de código"},
 
 	PermissionFor: {EN: "Permission for %s", ES: "Permiso para %s"},

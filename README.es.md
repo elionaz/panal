@@ -292,7 +292,8 @@ excepción es Hermes Agent si lo conectaste: corre antes `panal hermes disconnec
 
 **App.** La primera vez, una pantalla de bienvenida muestra qué CLIs de agentes se encontraron, te
 deja permitir las notificaciones y explica cómo poner el comando `panal` en tu `PATH`. Haz clic en
-**+ Añadir tu primer proyecto** (o en **+ Proyecto** de la barra lateral) y elige una carpeta. Con el **+** junto al proyecto eliges un agente
+**+ Añadir tu primer proyecto** (o en **+ Proyecto** de la barra lateral) y elige una carpeta, o clona un
+repositorio (`owner/repo` de GitHub o cualquier URL de git) en la carpeta que elijas. Con el **+** junto al proyecto eliges un agente
 y si corre en un worktree nuevo (por defecto) o en la carpeta del proyecto; **⌘N** lanza el primer
 agente de la lista.
 Cuando un agente te necesita verás un punto ámbar en la sidebar y una notificación.
