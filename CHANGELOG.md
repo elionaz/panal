@@ -16,6 +16,12 @@ within a major version; before it, minor releases could include breaking changes
   set it as `origin` and push. If GitHub refuses, the local project stays and panal tells you
   why. Also `panal project new <name> [dir] [--github [--public]]`.
 
+### Fixed
+
+- The sidebar no longer slides sideways: a session whose second line (model, context, cost,
+  timer) was too wide for a narrow sidebar let a trackpad swipe shift the whole list, hiding the
+  start of every name. The line now shortens its parts (with an ellipsis) to fit.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added
