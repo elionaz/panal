@@ -8,6 +8,12 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Fixed
+
+- The sidebar no longer slides sideways: a session whose second line (model, context, cost,
+  timer) was too wide for a narrow sidebar let a trackpad swipe shift the whole list, hiding the
+  start of every name. The line now shortens its parts (with an ellipsis) to fit.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added

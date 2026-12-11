@@ -1118,6 +1118,11 @@
   .projects {
     flex: 1;
     overflow-y: auto;
+    /* Never sideways: overflow-y alone makes overflow-x auto too, and a
+       row a bit too wide let a trackpad swipe slide the whole list. Rows
+       fit instead (.sub shrinks its parts). */
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
     padding: 4px 6px 8px;
   }
   .project + .project {
@@ -1282,6 +1287,7 @@
     font-size: 10.5px;
     color: var(--muted);
     min-width: 0;
+    overflow: hidden;
   }
   /* Pushes what follows to the row's right edge. */
   .grow {
@@ -1290,6 +1296,7 @@
   }
   .timer {
     flex: none;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   .timer.stalled {
@@ -1325,7 +1332,8 @@
   /* Second line: the branch chip takes the room and shrinks first; the
      model and the timer keep theirs. */
   .model {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1582,8 +1590,13 @@
     color: var(--red);
     font-weight: 600;
   }
+  /* Shrinks (with an ellipsis) before the timer does: its title has it all. */
   .ctx {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 10.5px;
     color: var(--muted);
     cursor: default;
