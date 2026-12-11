@@ -327,3 +327,33 @@ type checkResult struct {
 	name  string
 	state string // ChecksPassing | ChecksFailing | ChecksPending
 }
+
+// CreateGitHubRepo creates a GitHub repository named name for the
+// repository in dir (gh repo create --source), adds it as origin and
+// pushes; it returns the repository's URL. path is the PATH gh is looked
+// up in.
+func CreateGitHubRepo(ctx context.Context, dir, path, name string, private bool) (string, error) {
+	c, err := newCLI("gh", dir, path, gitx.Remote{Host: "github.com", GitHub: true})
+	if err != nil {
+		return "", err
+	}
+	// Its push never prompts either.
+	c.env = append(c.env, "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
+		c.env = append(c.env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=15")
+	}
+	vis := "--private"
+	if !private {
+		vis = "--public"
+	}
+	out, err := c.run(ctx, "repo", "create", name, vis, "--source", ".", "--remote", "origin", "--push")
+	if err != nil {
+		return "", err
+	}
+	for _, l := range strings.Split(string(out), "\n") {
+		if l = strings.TrimSpace(l); strings.HasPrefix(l, "https://") {
+			return l, nil
+		}
+	}
+	return "", nil
+}

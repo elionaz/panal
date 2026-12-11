@@ -19,6 +19,8 @@ export type BrowserStatus = protocol.BrowserStatus
 export type HermesStatus = protocol.HermesStatus
 /** A session an outside bot (Grok Bot) asked for, waiting for the user. */
 export type LaunchRequest = protocol.LaunchRequest
+/** A new project, and why its GitHub repository was not made (if so). */
+export type ProjectCreateResult = Omit<protocol.ProjectCreateResult, 'convertValues'>
 export type GrokBotSetup = main.GrokBotSetup
 export type HandoffNote = protocol.HandoffNote
 export type Session = Omit<protocol.SessionInfo, 'convertValues'>
@@ -175,6 +177,9 @@ export const api = {
   addProject: async (): Promise<Project | null> => (await App.AddProject()) ?? null,
   /** Clones repo (owner/repo or a git URL) into dir/<its name> and adds it. */
   cloneProject: async (repo: string, dir: string): Promise<Project> => (await App.CloneProject(repo, dir))!,
+  /** Makes dir/name a new repository (and, asked, its GitHub one) and adds it. */
+  createProject: (p: { name: string; dir: string; github: boolean; public: boolean }): Promise<ProjectCreateResult> =>
+    App.CreateProject(p),
   /** The native folder picker for where to clone; "" if cancelled. */
   pickCloneDir: (start: string): Promise<string> => App.PickCloneDir(start),
   homeDir: (): Promise<string> => App.HomeDir(),

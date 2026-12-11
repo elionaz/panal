@@ -26,6 +26,8 @@ export function CloseBrowser(arg1:string):Promise<void>;
 
 export function CopyIntoWorktree(arg1:string,arg2:Array<string>,arg3:boolean):Promise<protocol.WorktreeCopyResult>;
 
+export function CreateProject(arg1:protocol.ProjectCreateParams):Promise<protocol.ProjectCreateResult>;
+
 export function DaemonStatus():Promise<main.DaemonStatus>;
 
 export function DecideLaunch(arg1:string,arg2:boolean):Promise<void>;

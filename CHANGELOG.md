@@ -8,6 +8,14 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Start a new project from panal**: **+ Project → New project** makes a folder with a git
+  repository (on `main`, with a README and a first commit, so worktrees work right away) where you
+  choose, and can also create its GitHub repository with `gh` (private unless you tick public),
+  set it as `origin` and push. If GitHub refuses, the local project stays and panal tells you
+  why. Also `panal project new <name> [dir] [--github [--public]]`.
+
 ### Fixed
 
 - The sidebar no longer slides sideways: a session whose second line (model, context, cost,
