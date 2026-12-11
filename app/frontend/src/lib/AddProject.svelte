@@ -1,9 +1,10 @@
 <script lang="ts">
-  // + Project: a folder already on this Mac, or a repository to clone
-  // (GitHub's owner/repo or any git URL) into a folder the user picks.
+  // + Project: a folder already on this Mac, a repository to clone
+  // (GitHub's owner/repo or any git URL), or a new repository (and, asked,
+  // its GitHub repository), in a folder the user picks.
   import { onMount } from 'svelte'
   import { api, errorMessage, type Project } from './api'
-  import { joinPath, repoFolder, suggestedCloneDir } from './clone'
+  import { folderName, joinPath, repoFolder, suggestedCloneDir } from './clone'
   import { t } from './i18n.svelte'
 
   interface Props {
@@ -14,13 +15,20 @@
   }
   let { projects, onAdded, onClose }: Props = $props()
 
+  /** What the lower part does: clone a repository or make a new one. */
+  let mode = $state<'clone' | 'new'>('clone')
   let repo = $state('')
+  let newName = $state('')
+  let github = $state(false)
+  let publicRepo = $state(false)
   let dir = $state('')
+  /** Made locally, but its GitHub repository was not: shown before going on. */
+  let made = $state<{ project: Project; error: string } | null>(null)
   let busy = $state(false)
   let error = $state<string | null>(null)
   let repoInput = $state<HTMLInputElement | null>(null)
 
-  const name = $derived(repoFolder(repo))
+  const name = $derived(mode === 'clone' ? repoFolder(repo) : folderName(newName))
   const dest = $derived(name && dir ? joinPath(dir, name) : '')
 
   onMount(() => {
@@ -45,12 +53,18 @@
     if (d) dir = d
   }
 
-  async function clone() {
+  async function submit() {
     if (!dest || busy) return
     busy = true
     error = null
     try {
-      onAdded(await api.cloneProject(repo.trim(), dir))
+      if (mode === 'clone') {
+        onAdded(await api.cloneProject(repo.trim(), dir))
+        return
+      }
+      const r = await api.createProject({ name: name, dir, github, public: github && publicRepo })
+      if (r.githubError) made = { project: r.project, error: r.githubError }
+      else onAdded(r.project)
     } catch (e) {
       error = errorMessage(e)
     } finally {
@@ -59,7 +73,9 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && !busy) onClose()
+    if (e.key !== 'Escape' || busy) return
+    if (made) onAdded(made.project)
+    else onClose()
   }
 </script>
 
@@ -74,42 +90,73 @@
       <span class="muted">{t('addProject.folderHint')}</span>
     </div>
 
-    <div class="sep"><span>{t('addProject.or')}</span></div>
-
-    <form
-      onsubmit={(e) => {
-        e.preventDefault()
-        void clone()
-      }}
-    >
-      <label class="field">
-        <span>{t('addProject.repo')}</span>
-        <input
-          bind:this={repoInput}
-          bind:value={repo}
-          disabled={busy}
-          placeholder="owner/repo · https://github.com/owner/repo"
-          spellcheck="false"
-          autocomplete="off"
-        />
-      </label>
-      <div class="field">
-        <span>{t('addProject.where')}</span>
-        <div class="dir">
-          <input bind:value={dir} disabled={busy} spellcheck="false" autocomplete="off" />
-          <button type="button" class="btn" disabled={busy} onclick={pickDir}>{t('addProject.pick')}</button>
-        </div>
-      </div>
-      <p class="muted">
-        {#if dest}{t('addProject.dest', { path: dest })}{:else}{t('addProject.hint')}{/if}
-      </p>
-      {#if busy}<p class="muted">{t('addProject.cloning')}</p>{/if}
-      {#if error}<p class="error">{error}</p>{/if}
+    {#if made}
+      <p class="error">{t('addProject.githubFailed', { error: made.error })}</p>
       <div class="row">
-        <button type="submit" class="btn primary" disabled={busy || !dest}>{t('addProject.clone')}</button>
-        <button type="button" class="btn" disabled={busy} onclick={onClose}>{t('addProject.cancel')}</button>
+        <button class="btn primary" onclick={() => made && onAdded(made.project)}>{t('addProject.openIt')}</button>
       </div>
-    </form>
+    {:else}
+      <div class="sep"><span>{t('addProject.or')}</span></div>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected={mode === 'clone'} class:on={mode === 'clone'} disabled={busy} onclick={() => (mode = 'clone')}
+          >{t('addProject.cloneTab')}</button
+        >
+        <button role="tab" aria-selected={mode === 'new'} class:on={mode === 'new'} disabled={busy} onclick={() => (mode = 'new')}
+          >{t('addProject.newTab')}</button
+        >
+      </div>
+
+      <form
+        onsubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {#if mode === 'clone'}
+          <label class="field">
+            <span>{t('addProject.repo')}</span>
+            <input
+              bind:this={repoInput}
+              bind:value={repo}
+              disabled={busy}
+              placeholder="owner/repo · https://github.com/owner/repo"
+              spellcheck="false"
+              autocomplete="off"
+            />
+          </label>
+        {:else}
+          <label class="field">
+            <span>{t('addProject.name')}</span>
+            <input bind:value={newName} disabled={busy} placeholder="my-app" spellcheck="false" autocomplete="off" />
+          </label>
+        {/if}
+        <div class="field">
+          <span>{t(mode === 'clone' ? 'addProject.where' : 'addProject.whereNew')}</span>
+          <div class="dir">
+            <input bind:value={dir} disabled={busy} spellcheck="false" autocomplete="off" />
+            <button type="button" class="btn" disabled={busy} onclick={pickDir}>{t('addProject.pick')}</button>
+          </div>
+        </div>
+        {#if mode === 'new'}
+          <label class="check"><input type="checkbox" bind:checked={github} disabled={busy} /> {t('addProject.github')}</label>
+          {#if github}
+            <label class="check sub"><input type="checkbox" bind:checked={publicRepo} disabled={busy} /> {t('addProject.public')}</label>
+          {/if}
+        {/if}
+        <p class="muted">
+          {#if dest}{t('addProject.dest', { path: dest })}{:else}{t(mode === 'clone' ? 'addProject.hint' : 'addProject.newHint')}{/if}
+        </p>
+        {#if busy}<p class="muted">{t(mode === 'clone' ? 'addProject.cloning' : 'addProject.creating')}</p>{/if}
+        {#if error}<p class="error">{error}</p>{/if}
+        <div class="row">
+          <button type="submit" class="btn primary" disabled={busy || !dest}
+            >{t(mode === 'clone' ? 'addProject.clone' : 'addProject.create')}</button
+          >
+          <button type="button" class="btn" disabled={busy} onclick={onClose}>{t('addProject.cancel')}</button>
+        </div>
+      </form>
+    {/if}
   </div>
 </div>
 
@@ -168,6 +215,34 @@
     content: '';
     flex: 1;
     border-top: 1px solid var(--border);
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .tabs button {
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    color: var(--fg-dim);
+  }
+  .tabs button.on {
+    border-color: var(--border-strong);
+    background: var(--accent-bg);
+    color: var(--fg);
+  }
+  .check {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--fg-dim);
+  }
+  .check.sub {
+    padding-left: 20px;
   }
   .field {
     display: flex;

@@ -220,6 +220,14 @@ func (c *Client) ProjectClone(ctx context.Context, p protocol.ProjectCloneParams
 	return out, err
 }
 
+// ProjectCreate makes a new repository folder (and, asked, its GitHub
+// repository) and adds it as a project.
+func (c *Client) ProjectCreate(ctx context.Context, p protocol.ProjectCreateParams) (protocol.ProjectCreateResult, error) {
+	var out protocol.ProjectCreateResult
+	err := c.Call(ctx, protocol.MethodProjectCreate, p, &out)
+	return out, err
+}
+
 // UpdateProject changes a project's name or badge (nil fields stay).
 func (c *Client) UpdateProject(ctx context.Context, p protocol.ProjectUpdateParams) (project.Project, error) {
 	var r project.Project

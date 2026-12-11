@@ -24,3 +24,11 @@ export function suggestedCloneDir(projects: { path: string; addedAt?: unknown }[
 export function joinPath(dir: string, name: string): string {
   return dir.replace(/\/+$/, '') + '/' + name
 }
+
+/** A new project's folder name, as the daemon checks it (gitx.FolderName):
+ * "" when it cannot be one. */
+export function folderName(name: string): string {
+  const n = name.trim()
+  if (!n || n === '.' || n === '..' || n.startsWith('-') || /[/\\\x00-\x1f]/.test(n) || n.length > 200) return ''
+  return n
+}

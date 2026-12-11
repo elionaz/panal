@@ -34,6 +34,7 @@ Usage:
                                       unless --force (which kills them)
   panal project add <dir> [--name N]
   panal project clone <owner/repo|url> [dir] [--name N]
+  panal project new <name> [dir] [--github [--public]]
   panal project list [--json]
   panal project rm <id>
   panal project set <id|name> [--name N] [--color C|auto] [--icon E|none]
@@ -350,6 +351,32 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 			return err
 		}
 		fmt.Printf("%s\t%s\t%s\n", p.ID, p.Name, p.Path)
+		return nil
+	case "new", "create":
+		fs := flag.NewFlagSet("project new", flag.ContinueOnError)
+		gh := fs.Bool("github", false, "also create the repository on GitHub (gh), as origin, and push")
+		public := fs.Bool("public", false, "with --github: a public repository (private by default)")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() < 1 || fs.NArg() > 2 {
+			return errors.New("usage: panal project new <name> [dir] [--github [--public]]")
+		}
+		dir, err := filepath.Abs(cmp.Or(fs.Arg(1), "."))
+		if err != nil {
+			return err
+		}
+		r, err := c.ProjectCreate(ctx, protocol.ProjectCreateParams{Name: fs.Arg(0), Dir: dir, GitHub: *gh, Public: *public})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s\t%s\t%s\n", r.Project.ID, r.Project.Name, r.Project.Path)
+		if r.GitHubURL != "" {
+			fmt.Fprintln(os.Stderr, "GitHub:", r.GitHubURL)
+		}
+		if r.GitHubError != "" {
+			return fmt.Errorf("the project is made, but not its GitHub repository: %s", r.GitHubError)
+		}
 		return nil
 	case "list", "ls":
 		_, asJSON := takeFlag(args[1:], "--json")

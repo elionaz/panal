@@ -34,6 +34,10 @@ export function CopyIntoWorktree(arg1, arg2, arg3) {
   return window['go']['main']['App']['CopyIntoWorktree'](arg1, arg2, arg3);
 }
 
+export function CreateProject(arg1) {
+  return window['go']['main']['App']['CreateProject'](arg1);
+}
+
 export function DaemonStatus() {
   return window['go']['main']['App']['DaemonStatus']();
 }

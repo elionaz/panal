@@ -294,6 +294,17 @@ func (a *App) CloneProject(repo, dir string) (*project.Project, error) {
 	return &p, nil
 }
 
+// CreateProject makes dir/name a new repository (and, asked, its GitHub
+// repository) and adds it as a project.
+func (a *App) CreateProject(p protocol.ProjectCreateParams) (protocol.ProjectCreateResult, error) {
+	var out protocol.ProjectCreateResult
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ProjectCreate(ctx, p)
+		return err
+	})
+	return out, err
+}
+
 // UpdateProject renames a project or changes its badge (fields left out
 // stay; an empty color or icon goes back to automatic).
 func (a *App) UpdateProject(p protocol.ProjectUpdateParams) (*project.Project, error) {

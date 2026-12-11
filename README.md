@@ -285,8 +285,9 @@ Hermes Agent if you connected it: run `panal hermes disconnect` first.
 
 **App.** The first time, a welcome screen shows which agent CLIs were found, lets you allow
 notifications and shows how to put the `panal` command on your `PATH`. Click **+ Add your first
-project** (or the sidebar's **+ Project** button) and pick a folder, or clone a repository
-(GitHub's `owner/repo` or any git URL) into the folder you choose. With the **+** next to a
+project** (or the sidebar's **+ Project** button) and pick a folder, clone a repository
+(GitHub's `owner/repo` or any git URL), or start a new one (a folder with a git repository and,
+if you want, its GitHub repository) in the folder you choose. With the **+** next to a
 project you choose an agent and whether it runs in a new worktree (the default) or in the project
 folder; **⌘N**
 launches the first agent in the list. When an agent needs you, you'll see an amber dot in the sidebar
