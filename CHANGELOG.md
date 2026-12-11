@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-10
+
 ### Added
 
 - **Start a project by cloning a repository**: **+ Project** now offers to open a folder or to
@@ -815,7 +817,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/elionaz/panal/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/elionaz/panal/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/elionaz/panal/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/elionaz/panal/compare/v1.4.0...v1.4.1
