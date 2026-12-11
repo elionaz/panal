@@ -22,6 +22,7 @@
   import { shortBranch } from './lib/branch'
   import TrustSetup from './lib/TrustSetup.svelte'
   import LaunchApproval from './lib/LaunchApproval.svelte'
+  import AddProject from './lib/AddProject.svelte'
   import Handoff from './lib/Handoff.svelte'
   import { topLevel } from './lib/handoff'
   import { setLangSetting, setSystemLang, t, th } from './lib/i18n.svelte'
@@ -848,9 +849,13 @@
     void refreshSessions()
   }
 
-  async function addProject() {
-    const p = await guard(api.addProject())
-    if (!p) return
+  /** + Project: the dialog to open a folder or clone a repository. */
+  let addOpen = $state(false)
+  function addProject() {
+    addOpen = true
+  }
+  function projectAdded(p: Project) {
+    addOpen = false
     if (!projects.some((x) => x.id === p.id)) projects = [...projects, p]
     // Show the project, not the session that was open: a new one has no
     // sessions, so the empty view offers to start one.
@@ -1541,6 +1546,9 @@
     {/if}
     {#if launches.length > 0}
       <LaunchApproval {launches} onAnswered={refreshLaunches} />
+    {/if}
+    {#if addOpen}
+      <AddProject {projects} onAdded={projectAdded} onClose={() => (addOpen = false)} />
     {/if}
     {#if setupAsk}
       <TrustSetup command={setupAsk.command} file={setupAsk.file} onChoose={setupAsk.resolve} />

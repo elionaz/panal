@@ -46,6 +46,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			s.projectsChanged()
 		}
 		return proj, err
+	case protocol.MethodProjectClone:
+		p, err := decode[protocol.ProjectCloneParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.projectClone(p)
 	case protocol.MethodProjectReorder:
 		p, err := decode[protocol.ProjectReorderParams](req.Params)
 		if err != nil {

@@ -22,6 +22,10 @@ export function CheckForUpdates() {
   return window['go']['main']['App']['CheckForUpdates']();
 }
 
+export function CloneProject(arg1, arg2) {
+  return window['go']['main']['App']['CloneProject'](arg1, arg2);
+}
+
 export function CloseBrowser(arg1) {
   return window['go']['main']['App']['CloseBrowser'](arg1);
 }
@@ -110,6 +114,10 @@ export function HistoryDetail(arg1) {
   return window['go']['main']['App']['HistoryDetail'](arg1);
 }
 
+export function HomeDir() {
+  return window['go']['main']['App']['HomeDir']();
+}
+
 export function Input(arg1, arg2) {
   return window['go']['main']['App']['Input'](arg1, arg2);
 }
@@ -184,6 +192,10 @@ export function OpenWorktree(arg1, arg2, arg3) {
 
 export function PickBrowserPage(arg1, arg2) {
   return window['go']['main']['App']['PickBrowserPage'](arg1, arg2);
+}
+
+export function PickCloneDir(arg1) {
+  return window['go']['main']['App']['PickCloneDir'](arg1);
 }
 
 export function ProfileCatalog() {

@@ -33,6 +33,7 @@ Usage:
   panal stop [--force]             stop the daemon; refuses while sessions are alive
                                       unless --force (which kills them)
   panal project add <dir> [--name N]
+  panal project clone <owner/repo|url> [dir] [--name N]
   panal project list [--json]
   panal project rm <id>
   panal project set <id|name> [--name N] [--color C|auto] [--icon E|none]
@@ -324,6 +325,27 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 			return err
 		}
 		p, err := c.ProjectAdd(ctx, dir, *name)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s\t%s\t%s\n", p.ID, p.Name, p.Path)
+		return nil
+	case "clone":
+		fs := flag.NewFlagSet("project clone", flag.ContinueOnError)
+		name := fs.String("name", "", "display name (defaults to the repository name)")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() < 1 || fs.NArg() > 2 {
+			return errors.New("usage: panal project clone <owner/repo|url> [dir] [--name N]")
+		}
+		// The repository goes in dir/<its name>; dir defaults to here.
+		dir, err := filepath.Abs(cmp.Or(fs.Arg(1), "."))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "cloning %s into %s…\n", fs.Arg(0), dir)
+		p, err := c.ProjectClone(ctx, protocol.ProjectCloneParams{Repo: fs.Arg(0), Dir: dir, Name: *name})
 		if err != nil {
 			return err
 		}

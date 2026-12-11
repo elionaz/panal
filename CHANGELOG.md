@@ -8,6 +8,13 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Start a project by cloning a repository**: **+ Project** now offers to open a folder or to
+  clone a repository (GitHub's `owner/repo` or any git URL) into the folder you choose, by default
+  next to your latest project. Also `panal project clone <owner/repo|url> [dir]`. git uses your
+  saved credentials or ssh keys and never stops to ask.
+
 ## [1.6.0] - 2026-12-10
 
 ### Added

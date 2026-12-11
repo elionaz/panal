@@ -20,6 +20,8 @@ export function BrowserStatus():Promise<protocol.BrowserStatus>;
 
 export function CheckForUpdates():Promise<void>;
 
+export function CloneProject(arg1:string,arg2:string):Promise<project.Project>;
+
 export function CloseBrowser(arg1:string):Promise<void>;
 
 export function CopyIntoWorktree(arg1:string,arg2:Array<string>,arg3:boolean):Promise<protocol.WorktreeCopyResult>;
@@ -64,6 +66,8 @@ export function HermesHooks(arg1:string):Promise<protocol.HermesStatus>;
 
 export function HistoryDetail(arg1:string):Promise<protocol.HistoryDetail>;
 
+export function HomeDir():Promise<string>;
+
 export function Input(arg1:string,arg2:string):Promise<void>;
 
 export function InputBase64(arg1:string,arg2:string):Promise<void>;
@@ -101,6 +105,8 @@ export function OpenNotificationSettings():Promise<void>;
 export function OpenWorktree(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function PickBrowserPage(arg1:string,arg2:string):Promise<void>;
+
+export function PickCloneDir(arg1:string):Promise<string>;
 
 export function ProfileCatalog():Promise<Array<protocol.CatalogInfo>>;
 
