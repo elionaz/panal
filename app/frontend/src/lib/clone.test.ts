@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { joinPath, repoFolder, suggestedCloneDir } from './clone'
+import { folderName, joinPath, repoFolder, suggestedCloneDir } from './clone'
 
 describe('repoFolder', () => {
   it('names the folder like the daemon', () => {
@@ -29,4 +29,11 @@ describe('suggestedCloneDir', () => {
     ).toBe('/Users/me/Dev')
   })
   it('joins', () => expect(joinPath('/Users/me/Dev/', 'panal')).toBe('/Users/me/Dev/panal'))
+})
+
+describe('folderName', () => {
+  it('takes one folder name', () => {
+    expect(folderName('  my-app ')).toBe('my-app')
+    for (const bad of ['', '.', '..', '-x', 'a/b', 'a\\b', 'a\nb']) expect(folderName(bad)).toBe('')
+  })
 })

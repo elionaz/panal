@@ -46,7 +46,10 @@ const (
 	MethodProjectAdd = "project.add"
 	// MethodProjectClone clones a git repository into a folder and adds
 	// it as a project.
-	MethodProjectClone  = "project.clone"
+	MethodProjectClone = "project.clone"
+	// MethodProjectCreate makes a new folder with a git repository (and,
+	// asked, its GitHub repository) and adds it as a project.
+	MethodProjectCreate = "project.create"
 	MethodProjectList   = "project.list"
 	MethodProjectRemove = "project.remove"
 	// MethodProjectReorder sets the project order (the sidebar's).
@@ -213,6 +216,24 @@ type ProjectCloneParams struct {
 	// Dir is the folder the repository's folder goes in (absolute).
 	Dir  string `json:"dir"`
 	Name string `json:"name,omitempty"`
+}
+
+// ProjectCreateParams makes Dir/Name a new repository (a README, a first
+// commit) and adds it as a project; GitHub also creates the repository on
+// GitHub (private unless Public) with gh, as origin, and pushes.
+type ProjectCreateParams struct {
+	Name   string `json:"name"`
+	Dir    string `json:"dir"`
+	GitHub bool   `json:"github,omitempty"`
+	Public bool   `json:"public,omitempty"`
+}
+
+// ProjectCreateResult is the new project; GitHubError says why its GitHub
+// repository was not made (the project exists anyway).
+type ProjectCreateResult struct {
+	Project     project.Project `json:"project"`
+	GitHubURL   string          `json:"githubUrl,omitempty"`
+	GitHubError string          `json:"githubError,omitempty"`
 }
 
 type ProjectRef struct {
