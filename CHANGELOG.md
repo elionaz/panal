@@ -10,6 +10,15 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Learnings from reviews**: a reviewer can propose rules for every agent of the project
+  (`panal review submit --learning`). Per project they wait for your approval (the default), are
+  kept at once, or are not asked for (`panal project set --learnings approve|auto|off`, or the
+  *Learnings* column in Settings › Agents › Pull request reviewer). Accept, edit, reject or remove
+  them in Settings or with `panal learnings`; the accepted ones become the project's *Learnings
+  from reviews* instructions topic, which every new session of the project receives.
+
+### Added
+
 - **Automatic pull request reviews**, per project (Settings › Agents › Pull request reviewer, or
   `panal project set <project> --review auto`): each open pull request of the project's agent
   sessions is reviewed by itself, with the reviewer agent you pick, and again after each push, up

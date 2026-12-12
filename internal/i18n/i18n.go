@@ -131,6 +131,12 @@ const (
 	ReviewNotifyMerged      = "review.notifyMerged"      // %d
 	ReviewNotifyQueued      = "review.notifyQueued"      // %d
 	ReviewNotifyMergeFailed = "review.notifyMergeFailed" // %d, %s: why
+	// Learnings (internal/daemon/learnings.go).
+	LearningNotifyPending    = "learning.notifyPending" // %d: how many
+	LearningNotifyAuto       = "learning.notifyAuto"    // %d: how many
+	LearningTopicTitle       = "learning.topicTitle"    // %s: project
+	LearningTopicDescription = "learning.topicDescription"
+	LearningTopicIntro       = "learning.topicIntro"
 
 	MenuPreferences  = "menu.preferences"
 	MenuCheckUpdates = "menu.checkUpdates"
@@ -184,6 +190,15 @@ var messages = map[string]map[Lang]string{
 	ReviewNotifyMerged:      {EN: "Pull request #%d was approved, its checks passed: merged", ES: "El pull request #%d fue aprobado y sus checks pasaron: mergeado"},
 	ReviewNotifyQueued:      {EN: "Pull request #%d was approved: the host queued its merge", ES: "El pull request #%d fue aprobado: el servidor encoló su merge"},
 	ReviewNotifyMergeFailed: {EN: "Could not merge pull request #%d: %s", ES: "No se pudo mergear el pull request #%d: %s"},
+	LearningNotifyPending: {EN: "The reviewer proposed %d learning(s) for the project's agents: accept or reject them in Settings › Agents",
+		ES: "El revisor propuso %d aprendizaje(s) para los agentes del proyecto: acéptalos o recházalos en Ajustes › Agentes"},
+	LearningNotifyAuto: {EN: "%d new learning(s) from the reviewer: new sessions of the project receive them",
+		ES: "%d aprendizaje(s) nuevo(s) del revisor: las sesiones nuevas del proyecto los reciben"},
+	LearningTopicTitle: {EN: "Learnings from reviews (%s)", ES: "Aprendizajes de las revisiones (%s)"},
+	LearningTopicDescription: {EN: "Kept by panal from its pull request reviews; manage them in Settings › Agents",
+		ES: "Los guarda panal de sus revisiones de pull requests; adminístralos en Ajustes › Agentes"},
+	LearningTopicIntro: {EN: "Lessons from earlier reviews of this project's pull requests. Follow them:",
+		ES: "Lecciones de revisiones anteriores de los pull requests de este proyecto. Síguelas:"},
 
 	MenuPreferences:  {EN: "Preferences…", ES: "Preferencias…"},
 	MenuCheckUpdates: {EN: "Check for Updates…", ES: "Buscar actualizaciones…"},

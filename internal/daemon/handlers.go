@@ -79,7 +79,7 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		proj, err := s.projects.Update(cur.ID, project.Patch{Name: p.Name, Color: p.Color, Icon: p.Icon, Messages: p.Messages, AutoApproveBots: p.AutoApproveBots,
-			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds})
+			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings})
 		if err != nil {
 			return nil, err
 		}
@@ -187,6 +187,18 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.reviewStart(p)
+	case protocol.MethodLearningList:
+		p, err := decode[protocol.LearningListParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.learningList(p)
+	case protocol.MethodLearningDecide:
+		p, err := decode[protocol.LearningDecideParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.learningDecide(p)
 	case protocol.MethodReviewList:
 		p, err := decode[protocol.ReviewListParams](req.Params)
 		if err != nil {

@@ -165,6 +165,11 @@ const (
 	MethodReviewStart  = "review.start"
 	MethodReviewSubmit = "review.submit"
 	MethodReviewList   = "review.list"
+
+	// Learnings reviewers proposed for every session of a project: the
+	// accepted ones become an instructions topic of the project.
+	MethodLearningList   = "learning.list"
+	MethodLearningDecide = "learning.decide"
 )
 
 // Origins: who asked for a session when it was not the user (an outside
@@ -329,6 +334,8 @@ type ProjectUpdateParams struct {
 	ReviewProfile   *string `json:"reviewProfile,omitempty"`
 	ReviewAutoMerge *bool   `json:"reviewAutoMerge,omitempty"`
 	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
+	// ReviewLearnings: approve | auto | off (project.Review.Learnings).
+	ReviewLearnings *string `json:"reviewLearnings,omitempty"`
 }
 
 // ProjectReorderParams moves project IDs to the front, in order.
@@ -993,6 +1000,9 @@ const (
 	EventLaunch = "launch.changed"
 	// EventReview: a review of ProjectID started or ended (review.list).
 	EventReview = "review.changed"
+	// EventLearnings: the learnings of ProjectID changed (learning.list);
+	// Raised: a new one waits for the user.
+	EventLearnings = "learning.changed"
 )
 
 // Event is pushed to events.subscribe streams.
@@ -1397,4 +1407,44 @@ type Review struct {
 	Warning   string    `json:"warning,omitempty"`
 	StartedAt time.Time `json:"startedAt"`
 	DoneAt    time.Time `json:"doneAt,omitzero"`
+}
+
+// Learning states.
+const (
+	LearningPending  = "pending"
+	LearningAccepted = "accepted"
+	LearningRejected = "rejected"
+)
+
+// Learning is a lesson a reviewer proposed for every agent of a project.
+type Learning struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Text      string `json:"text"`
+	// Proposed is the reviewer's wording when the user kept another one.
+	Proposed  string    `json:"proposed,omitempty"`
+	State     string    `json:"state"`            // Learning*
+	Number    int       `json:"number,omitempty"` // the pull request it came from
+	ReviewID  string    `json:"reviewId,omitempty"`
+	At        time.Time `json:"at"`
+	DecidedAt time.Time `json:"decidedAt,omitzero"`
+	// Dropped: accepted, but left out of the project's topic, which was
+	// full (the newest are kept).
+	Dropped bool `json:"dropped,omitempty"`
+}
+
+// LearningListParams: a project's learnings ("" for all), newest first;
+// State filters ("" for all).
+type LearningListParams struct {
+	ProjectID string `json:"projectId,omitempty"`
+	State     string `json:"state,omitempty"`
+}
+
+// LearningDecideParams accepts (with Text, an edited wording, when set),
+// rejects or, with Remove, forgets learning ID.
+type LearningDecideParams struct {
+	ID     string `json:"id"`
+	Accept bool   `json:"accept,omitempty"`
+	Text   string `json:"text,omitempty"`
+	Remove bool   `json:"remove,omitempty"`
 }

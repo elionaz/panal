@@ -713,6 +713,21 @@ func (c *Client) Reviews(ctx context.Context, projectID string) ([]protocol.Revi
 	return r, err
 }
 
+// Learnings lists the learnings reviewers proposed (project id or name,
+// "" for all; state "" for all), newest first.
+func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]protocol.Learning, error) {
+	var r []protocol.Learning
+	err := c.Call(ctx, protocol.MethodLearningList, protocol.LearningListParams{ProjectID: projectID, State: state}, &r)
+	return r, err
+}
+
+// LearningDecide accepts, rejects or removes a learning.
+func (c *Client) LearningDecide(ctx context.Context, p protocol.LearningDecideParams) (protocol.Learning, error) {
+	var r protocol.Learning
+	err := c.Call(ctx, protocol.MethodLearningDecide, p, &r)
+	return r, err
+}
+
 // MsgList lists messages (a session sees only its own).
 func (c *Client) MsgList(ctx context.Context, p protocol.MsgListParams) ([]mailbox.Message, error) {
 	var r protocol.MsgList

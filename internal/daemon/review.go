@@ -18,6 +18,7 @@ import (
 	"github.com/elionaz/panal/internal/gitx"
 	"github.com/elionaz/panal/internal/i18n"
 	"github.com/elionaz/panal/internal/mailbox"
+	"github.com/elionaz/panal/internal/project"
 	"github.com/elionaz/panal/internal/protocol"
 	"github.com/elionaz/panal/internal/session"
 	"github.com/elionaz/panal/internal/settings"
@@ -246,7 +247,7 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	info, err := s.spawnWith(protocol.SpawnParams{
 		ProjectID: projectID, ProfileID: prof, Mode: protocol.ModeWorktree,
 		Branch: fmt.Sprintf("review/pr-%d-r%d", pr.Number, rec.Round), Base: head, SkipSetup: true,
-		Prompt: reviewTask(rec.Review, base, prior),
+		Prompt: reviewTask(rec.Review, base, prior, s.learningsWanted(projectID)),
 	}, spawnExtra{origin: protocol.OriginReviewer, started: func(id string) {
 		// Before its process starts: its verdict can come at once.
 		wt := ""
@@ -299,7 +300,7 @@ func (s *Server) reviewHead(ctx context.Context, t forgeTarget, pr *forge.PR) (s
 func short(sha string) string { return sha[:min(len(sha), 7)] }
 
 // reviewTask is the reviewer's first task.
-func reviewTask(r protocol.Review, base string, prior []reviewRec) string {
+func reviewTask(r protocol.Review, base string, prior []reviewRec, learnings bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are reviewing pull request #%d %q (%s), branch %s into %s, at commit %s, checked out in this folder.\n\n",
 		r.Number, r.Title, r.URL, r.Branch, r.Base, r.HeadSHA)
@@ -319,13 +320,24 @@ func reviewTask(r protocol.Review, base string, prior []reviewRec) string {
 		b.WriteString(truncRunes(q.String(), reviewPriorMax))
 		b.WriteString("\n")
 	}
+	learn, learnHow := "", ""
+	if learnings {
+		learn = " [--learning \"<a lesson for every agent of this project>\"]..."
+		learnHow = "Add a --learning only for a general rule a future agent should follow in this project (not about this pull request alone); " +
+			"the user may keep it in the instructions every session of the project receives. "
+	}
 	b.WriteString("When you are done, report your verdict, once, with:\n\n" +
 		"  panal review submit --verdict approve|changes --summary \"<what you checked and what you found>\" " +
-		"[--finding \"<a change that must be made>\"]... [--learning \"<a lesson for every agent of this project>\"]...\n\n" +
+		"[--finding \"<a change that must be made>\"]..." + learn + "\n\n" +
 		"Use --verdict changes with one --finding per required change (file and line when it helps); approve when nothing must change. " +
-		"Add a --learning only for a general rule a future agent should follow in this project (not about this pull request alone). " +
-		"Write in the language of the pull request. This session is closed after the verdict.\n")
+		learnHow + "Write in the language of the pull request. This session is closed after the verdict.\n")
 	return b.String()
+}
+
+// learningsWanted: the project takes learnings from its reviewers.
+func (s *Server) learningsWanted(projectID string) bool {
+	proj, err := s.projects.Get(projectID)
+	return err == nil && proj.Review.LearningsMode() != project.LearningsOff
 }
 
 func oneLine(s string, n int) string {
@@ -432,6 +444,7 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 	}
 	s.publishReview(r.ProjectID)
 	if proj, err := s.projects.Get(r.ProjectID); err == nil {
+		s.reviewLearnings(proj, r)
 		key := i18n.ReviewNotifyApproved
 		if state == protocol.ReviewChanges {
 			key = i18n.ReviewNotifyChanges

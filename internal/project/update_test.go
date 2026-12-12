@@ -162,6 +162,15 @@ func TestUpdateReview(t *testing.T) {
 			t.Errorf("rounds %d accepted", bad)
 		}
 	}
+	if a.Review.LearningsMode() != LearningsApprove {
+		t.Fatalf("default learnings: %q", a.Review.LearningsMode())
+	}
+	if got, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("auto")}); err != nil || got.Review.LearningsMode() != LearningsAuto {
+		t.Fatalf("learnings auto: %+v, %v", got.Review, err)
+	}
+	if _, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("sometimes")}); err == nil {
+		t.Error("unknown learnings mode accepted")
+	}
 	// Kept across a reopen.
 	r2, err := Open(file)
 	if err != nil {

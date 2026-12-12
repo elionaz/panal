@@ -1028,6 +1028,27 @@ func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID string) (prot
 	return out, err
 }
 
+// Learnings lists the learnings reviewers proposed (projectID "" for all).
+func (a *App) Learnings(projectID string) ([]protocol.Learning, error) {
+	var out []protocol.Learning
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.Learnings(ctx, projectID, "")
+		return err
+	})
+	return nonNil(out), err
+}
+
+// LearningDecide accepts (text: an edited wording), rejects or removes
+// a learning.
+func (a *App) LearningDecide(id string, accept bool, text string, remove bool) (protocol.Learning, error) {
+	var out protocol.Learning
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.LearningDecide(ctx, protocol.LearningDecideParams{ID: id, Accept: accept, Text: text, Remove: remove})
+		return err
+	})
+	return out, err
+}
+
 // ForgeComments lists the comments and reviews of pull request number.
 func (a *App) ForgeComments(sessionID, worktreeID, branch string, number int) ([]forge.Comment, error) {
 	var out []forge.Comment

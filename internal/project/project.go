@@ -52,12 +52,30 @@ type Project struct {
 // pull request of its sessions, and again after each push, up to Rounds
 // times (0: DefaultReviewRounds) with ProfileID ("": the session's own
 // agent); AutoMerge merges one the reviewer approved once its checks
-// pass.
+// pass. Learnings is what happens to the lessons a reviewer proposes for
+// every session of the project: LearningsApprove ("" too) waits for the
+// user, LearningsAuto keeps them at once, LearningsOff asks for none.
 type Review struct {
 	Auto      bool   `json:"auto,omitempty"`
 	ProfileID string `json:"profileId,omitempty"`
 	AutoMerge bool   `json:"autoMerge,omitempty"`
 	Rounds    int    `json:"rounds,omitempty"`
+	Learnings string `json:"learnings,omitempty"`
+}
+
+// Review.Learnings values.
+const (
+	LearningsApprove = "approve"
+	LearningsAuto    = "auto"
+	LearningsOff     = "off"
+)
+
+// LearningsMode is r.Learnings or its default.
+func (r Review) LearningsMode() string {
+	if r.Learnings == "" {
+		return LearningsApprove
+	}
+	return r.Learnings
 }
 
 // Bounds of Review.Rounds.
@@ -107,6 +125,7 @@ type Patch struct {
 	ReviewProfile   *string
 	ReviewAutoMerge *bool
 	ReviewRounds    *int
+	ReviewLearnings *string
 }
 
 // ErrNotFound is returned for unknown project ids.
@@ -311,6 +330,13 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			return Project{}, fmt.Errorf("review rounds: %d is not between 1 and %d (0: the default, %d)", n, MaxReviewRounds, DefaultReviewRounds)
 		}
 		p.Review.Rounds = n
+	}
+	if patch.ReviewLearnings != nil {
+		m := strings.TrimSpace(*patch.ReviewLearnings)
+		if m != "" && m != LearningsApprove && m != LearningsAuto && m != LearningsOff {
+			return Project{}, fmt.Errorf("unknown learnings mode %q (approve, auto or off)", m)
+		}
+		p.Review.Learnings = m
 	}
 	prev := r.projects
 	r.projects = slices.Clone(prev)

@@ -338,6 +338,21 @@ func (s Store) Save(t Topic, oldSlug string) (Topic, error) {
 	return t, nil
 }
 
+// Put writes t under its own slug (created or replaced), for topics
+// panal keeps itself.
+func (s Store) Put(t Topic) error {
+	if !ValidSlug(t.Slug) {
+		return fmt.Errorf("invalid topic %q", t.Slug)
+	}
+	if err := Check(t); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return err
+	}
+	return atomicfile.Write(s.Path(t.Slug), Format(t), 0o600)
+}
+
 // Delete removes topic slug.
 func (s Store) Delete(slug string) error {
 	p := s.Path(slug)

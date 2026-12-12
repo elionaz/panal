@@ -105,6 +105,8 @@
   let historyStamp = $state(0)
   /** Bumped on review.changed: the shown pull request reloads its review. */
   let reviewStamp = $state(0)
+  /** Bumped on learning.changed: Settings reloads the learnings. */
+  let learnStamp = $state(0)
   /** Who wrote to whom lately (sidebar), the open project conversation and
    * its reload stamp, and messages.auto_deliver (projects that did not choose). */
   let msgActivity = $state<Record<string, MsgActivity>>({})
@@ -973,6 +975,9 @@
       case 'review.changed':
         reviewStamp++
         break
+      case 'learning.changed':
+        learnStamp++
+        break
       case 'message.changed':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, msgPending: ev.msgPending ?? 0, msgHold: ev.msgHold ?? '' } : s))
         msgStamps[ev.sessionId] = (msgStamps[ev.sessionId] ?? 0) + 1
@@ -1472,6 +1477,7 @@
     {#if settingsOpen}
       <Settings
         initialTab={settingsTab}
+        {learnStamp}
         {profiles}
         {projects}
         projectId={currentProjectId}
