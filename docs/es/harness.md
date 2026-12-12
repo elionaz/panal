@@ -18,7 +18,7 @@ invocación.
 | herramientas | el servidor MCP de panal (peers, mensajes, wait, estado, sesiones pasadas) y un Chrome propio por sesión | [mcp.md](mcp.md), [configuration.md](configuration.md#navegador-para-los-agentes) |
 | entorno | un worktree de git por sesión, archivos copiados y un comando de setup en él, un puerto por sesión | [worktrees.md](worktrees.md) |
 | varios agentes | mensajes entre sesiones, seguir el trabajo de una sesión con otro agente | [messages.md](messages.md), [worktrees.md](worktrees.md#continuar-con-otro-agente) |
-| revisión | el diff con notas en sus líneas que se envían al agente, y también los checks y comentarios del pull request | [worktrees.md](worktrees.md#notas-para-el-agente) |
+| revisión | el diff con notas en sus líneas que se envían al agente, y también los checks y comentarios del pull request; otro agente que revisa cada pull request, a mano o solo, y sus aprendizajes guardados como instrucciones | [worktrees.md](worktrees.md#notas-para-el-agente), [worktrees.md](worktrees.md#revisión-por-otro-agente) |
 | memoria | las sesiones pasadas se guardan y se pueden buscar, tú y los agentes | [configuration.md](configuration.md#sesiones-pasadas) |
 
 ## Instrucciones para todos los agentes
@@ -66,7 +66,10 @@ Un agente trabaja mejor cuando se entera de sus errores. En panal:
 - las notas que dejas en líneas de su diff le llegan como un solo mensaje, con archivo, línea y código;
 - los checks que fallan y los comentarios de revisión de un pull request se le pueden enviar desde
   **Cambios**;
-- otra sesión (un segundo agente que revisa el trabajo, por ejemplo) le puede escribir directamente.
+- otra sesión (un segundo agente que revisa el trabajo, por ejemplo) le puede escribir directamente;
+- un agente revisor puede revisar su pull request ([a mano o en cada push](worktrees.md#revisión-por-otro-agente)),
+  mandarle los cambios a hacer y proponer aprendizajes que, una vez guardados, recibe cada sesión
+  nueva del proyecto ([Aprendizajes](worktrees.md#aprendizajes)).
 
 Los checks que corren en cada cambio (tests, linters, tipos) son parte del harness de tu agente:
 sus hooks, o las instrucciones que le dicen qué comandos correr. panal arranca el agente con sus

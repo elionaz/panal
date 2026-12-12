@@ -15,6 +15,7 @@
 | worktree registry | `~/.panal/worktrees.json` | `/x/worktrees.json` |
 | sessions to restore and their scrollback | `~/.panal/sessions.json`, `~/.panal/scrollback/<id>.log` | `/x/…` |
 | messages between sessions | `~/.panal/messages.json` | `/x/messages.json` |
+| pull request reviews and the learnings reviewers proposed | `~/.panal/{reviews.json,learnings.json}` | `/x/…` |
 | past sessions | `~/.panal/history/<id>.{json,txt}` | `/x/history/…` |
 
 - Directories are created with `0700` permissions and the socket with `0600`.
@@ -370,6 +371,12 @@ A file without front matter loads always, in every project.
   the tab lists them.
 
 Changes apply to sessions started after saving.
+
+**Learnings from reviews.** A project whose reviewer proposes learnings gets a topic panal keeps
+itself, `learnings-<projectId>` (*Learnings from reviews*): `always`, only for that project, made of
+the learnings you accepted. Manage its lines in **Settings → Agents → Pull request reviewer** or with
+`panal learnings` (see [Learnings](worktrees.md#learnings)), not by editing the file: panal rewrites
+it when they change. Turning it off or moving it here is kept.
 
 ## Past sessions
 

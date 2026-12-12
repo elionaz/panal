@@ -358,7 +358,7 @@ una revisión en curso puede dar su veredicto. Desde la terminal: `panal review 
 
 ### Revisiones automáticas
 
-Por proyecto (**Ajustes › Agentes › Revisor de pull requests**, o `panal project set <proyecto>
+Por proyecto (**Ajustes → Agentes → Revisor de pull requests**, o `panal project set <proyecto>
 --review auto`), las revisiones pasan solas. Más o menos una vez por minuto panal mira el pull
 request de cada sesión de agente del proyecto (sin las shells ni los revisores). Un pull request
 abierto (no un borrador) cuyo último commit no tiene revisión recibe una, con el agente revisor
@@ -379,7 +379,7 @@ cuando se mergea un pull request (desde la app, o desde el daemon si la app est�
 
 Un revisor también puede proponer **aprendizajes**: reglas generales para todos los agentes del
 proyecto ("corre `go test ./...` antes del push"), no sobre un pull request en particular (`panal
-review submit --learning`). Por proyecto (**Ajustes › Agentes › Revisor de pull requests**, columna
+review submit --learning`). Por proyecto (**Ajustes → Agentes → Revisor de pull requests**, columna
 *Aprendizajes*, o `panal project set <proyecto> --learnings approve|auto|off`):
 
 - **Con aprobación** (por defecto): esperan en Ajustes, debajo de la tabla, donde los aceptas (tal
@@ -391,7 +391,7 @@ review submit --learning`). Por proyecto (**Ajustes › Agentes › Revisor de p
 Los aceptados forman el tema de instrucciones *Aprendizajes de las revisiones* del proyecto (se
 carga siempre, solo para ese proyecto), así que cada sesión **nueva** del proyecto los recibe como
 tus [instrucciones](configuration.md#instrucciones-para-los-agentes); las sesiones que ya están
-corriendo no se interrumpen. Puedes desactivar el tema en Ajustes › Instrucciones como cualquier
+corriendo no se interrumpen. Puedes desactivar el tema en Ajustes → Instrucciones como cualquier
 otro. Una lección propuesta otra vez (aunque la hayas rechazado) no se vuelve a pedir, y el tema
 guarda las más nuevas que caben en 6 KB (las demás siguen en la lista, marcadas como fuera).
 

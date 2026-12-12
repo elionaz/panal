@@ -349,7 +349,7 @@ review in progress can submit its verdict. From the terminal: `panal review star
 
 ### Automatic reviews
 
-Per project (**Settings › Agents › Pull request reviewer**, or `panal project set <project> --review
+Per project (**Settings → Agents → Pull request reviewer**, or `panal project set <project> --review
 auto`), reviews happen by themselves. About once a minute panal looks at the pull request of each
 agent session of the project (shells and reviewers left out). An open pull request (not a draft)
 whose latest commit has no review yet gets one, with the project's reviewer agent (or the
@@ -370,7 +370,7 @@ request is merged (from the app, or from the daemon while the app is closed).
 
 A reviewer can also propose **learnings**: general rules for every agent of the project ("run
 `go test ./...` before pushing"), not about one pull request (`panal review submit --learning`).
-Per project (**Settings › Agents › Pull request reviewer**, column *Learnings*, or `panal project
+Per project (**Settings → Agents → Pull request reviewer**, column *Learnings*, or `panal project
 set <project> --learnings approve|auto|off`):
 
 - **With approval** (the default): they wait in Settings below the table, where you accept them
@@ -382,7 +382,7 @@ set <project> --learnings approve|auto|off`):
 The accepted ones make up the project's instructions topic *Learnings from reviews* (loaded
 always, only for that project), so every **new** session of the project receives them like your
 own [standing instructions](configuration.md#standing-instructions-for-the-agents); sessions
-already running are not interrupted. You can turn the topic off in Settings › Instructions like any
+already running are not interrupted. You can turn the topic off in Settings → Instructions like any
 other. A lesson proposed again (even one you rejected) is not asked for again, and the topic keeps
 the newest that fit in 6 KB (the rest stay listed, marked as left out).
 
