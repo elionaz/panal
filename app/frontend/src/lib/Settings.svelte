@@ -3,6 +3,8 @@
   import { onMount } from 'svelte'
   import { installCommand } from './install'
   import { needsHermesCheck } from './hermes'
+  import { reviewAgents } from './forge'
+  import type { ProjectPatch } from './badge'
   import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import {
     api,
@@ -380,6 +382,18 @@
       grokAutoError = errorMessage(e)
     }
   }
+  /** Each project's pull request reviewer (project.Review). */
+  let reviewError = $state('')
+  async function setReview(id: string, patch: ProjectPatch) {
+    reviewError = ''
+    try {
+      await api.updateProject(id, patch)
+    } catch (e) {
+      reviewError = errorMessage(e)
+    }
+  }
+  const reviewers = $derived(reviewAgents(profiles))
+
   async function toggleGrokSkill() {
     grokSkill = grokSkill === null ? (await api.grokBot()).skill : null
   }
@@ -1456,6 +1470,63 @@
             {#if grokAutoError}<div class="error">{grokAutoError}</div>{/if}
           {/if}
         </div>
+        <div class="card reviewer">
+          <div class="card-title">{t('settings.reviewTitle')}</div>
+          <p class="hint">{t('settings.reviewInfo')}</p>
+          {#if projects.length}
+            <table class="review-table">
+              <thead>
+                <tr>
+                  <th>{t('settings.reviewProject')}</th>
+                  <th>{t('settings.reviewAuto')}</th>
+                  <th>{t('settings.reviewAgent')}</th>
+                  <th>{t('settings.reviewRounds')}</th>
+                  <th>{t('settings.reviewMerge')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each projects as p (p.id)}
+                  <tr>
+                    <td>{p.name}</td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={t('settings.reviewAuto')}
+                        checked={!!p.review?.auto}
+                        onchange={(e) => setReview(p.id, { reviewAuto: e.currentTarget.checked })}
+                      />
+                    </td>
+                    <td>
+                      <select value={p.review?.profileId ?? ''} onchange={(e) => setReview(p.id, { reviewProfile: e.currentTarget.value })}>
+                        <option value="">{t('settings.reviewSameAgent')}</option>
+                        {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={p.review?.rounds || 3}
+                        onchange={(e) => setReview(p.id, { reviewRounds: Math.min(10, Math.max(1, Number(e.currentTarget.value) || 3)) })}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={t('settings.reviewMerge')}
+                        checked={!!p.review?.autoMerge}
+                        onchange={(e) => setReview(p.id, { reviewAutoMerge: e.currentTarget.checked })}
+                      />
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <p class="hint">{t('settings.reviewHint')}</p>
+            {#if reviewError}<div class="error">{reviewError}</div>{/if}
+          {/if}
+        </div>
       </section>
     {:else if tab === 'notify'}
       <section class="pane narrow">
@@ -2326,6 +2397,30 @@
   }
   .grok-auto {
     margin-top: 12px;
+  }
+  .reviewer {
+    margin-top: 14px;
+  }
+  .reviewer .hint {
+    margin: 8px 0;
+  }
+  .review-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .review-table th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 4px 6px;
+  }
+  .review-table td {
+    padding: 4px 6px;
+    border-top: 1px solid var(--border);
+  }
+  .review-table input[type='number'] {
+    width: 52px;
   }
   .grok-auto .projects {
     padding-left: 0;

@@ -759,6 +759,24 @@ export namespace profile {
 
 export namespace project {
 	
+	export class Review {
+	    auto?: boolean;
+	    profileId?: string;
+	    autoMerge?: boolean;
+	    rounds?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Review(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.auto = source["auto"];
+	        this.profileId = source["profileId"];
+	        this.autoMerge = source["autoMerge"];
+	        this.rounds = source["rounds"];
+	    }
+	}
 	export class Project {
 	    id: string;
 	    name: string;
@@ -769,6 +787,7 @@ export namespace project {
 	    icon?: string;
 	    messages?: string;
 	    autoApproveBots?: boolean;
+	    review: Review;
 	
 	    static createFrom(source: any = {}) {
 	        return new Project(source);
@@ -784,6 +803,7 @@ export namespace project {
 	        this.icon = source["icon"];
 	        this.messages = source["messages"];
 	        this.autoApproveBots = source["autoApproveBots"];
+	        this.review = this.convertValues(source["review"], Review);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1523,6 +1543,10 @@ export namespace protocol {
 	    icon?: string;
 	    messages?: string;
 	    autoApproveBots?: boolean;
+	    reviewAuto?: boolean;
+	    reviewProfile?: string;
+	    reviewAutoMerge?: boolean;
+	    reviewRounds?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectUpdateParams(source);
@@ -1536,6 +1560,10 @@ export namespace protocol {
 	        this.icon = source["icon"];
 	        this.messages = source["messages"];
 	        this.autoApproveBots = source["autoApproveBots"];
+	        this.reviewAuto = source["reviewAuto"];
+	        this.reviewProfile = source["reviewProfile"];
+	        this.reviewAutoMerge = source["reviewAutoMerge"];
+	        this.reviewRounds = source["reviewRounds"];
 	    }
 	}
 	

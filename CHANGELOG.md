@@ -10,6 +10,16 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Automatic pull request reviews**, per project (Settings › Agents › Pull request reviewer, or
+  `panal project set <project> --review auto`): each open pull request of the project's agent
+  sessions is reviewed by itself, with the reviewer agent you pick, and again after each push, up
+  to a number of rounds (3 by default). **Merge when approved** (`--review-merge on`) merges a pull
+  request once the reviewer approved its latest commit and its checks pass, naming that commit so
+  the host refuses it if something was pushed since. panal notifies when a review ends, when the
+  rounds are used up and when it merges.
+
+### Added
+
 - **Review a pull request with another agent**: *Review…* next to an open pull request (or
   `panal review start <session>`) opens a reviewer session, with the agent you pick among your
   own, in a new worktree at the pull request's latest commit. It reports with `panal review

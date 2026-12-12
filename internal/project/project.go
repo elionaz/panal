@@ -43,6 +43,35 @@ type Project struct {
 	// in a new worktree and the project has room (the user sets it; a bot
 	// cannot).
 	AutoApproveBots bool `json:"autoApproveBots,omitempty"`
+	// Review: how its sessions' pull requests are reviewed by another
+	// agent (internal/daemon/review.go).
+	Review Review `json:"review,omitzero"`
+}
+
+// Review is a project's pull request reviewer: Auto reviews each open
+// pull request of its sessions, and again after each push, up to Rounds
+// times (0: DefaultReviewRounds) with ProfileID ("": the session's own
+// agent); AutoMerge merges one the reviewer approved once its checks
+// pass.
+type Review struct {
+	Auto      bool   `json:"auto,omitempty"`
+	ProfileID string `json:"profileId,omitempty"`
+	AutoMerge bool   `json:"autoMerge,omitempty"`
+	Rounds    int    `json:"rounds,omitempty"`
+}
+
+// Bounds of Review.Rounds.
+const (
+	DefaultReviewRounds = 3
+	MaxReviewRounds     = 10
+)
+
+// MaxRounds is r.Rounds or its default.
+func (r Review) MaxRounds() int {
+	if r.Rounds <= 0 {
+		return DefaultReviewRounds
+	}
+	return r.Rounds
 }
 
 // Project.Messages values.
@@ -73,6 +102,11 @@ type Patch struct {
 	Messages *string
 	// AutoApproveBots: see Project.AutoApproveBots.
 	AutoApproveBots *bool
+	// Review fields: see Project.Review.
+	ReviewAuto      *bool
+	ReviewProfile   *string
+	ReviewAutoMerge *bool
+	ReviewRounds    *int
 }
 
 // ErrNotFound is returned for unknown project ids.
@@ -261,6 +295,22 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	}
 	if patch.AutoApproveBots != nil {
 		p.AutoApproveBots = *patch.AutoApproveBots
+	}
+	if patch.ReviewAuto != nil {
+		p.Review.Auto = *patch.ReviewAuto
+	}
+	if patch.ReviewProfile != nil {
+		p.Review.ProfileID = strings.TrimSpace(*patch.ReviewProfile)
+	}
+	if patch.ReviewAutoMerge != nil {
+		p.Review.AutoMerge = *patch.ReviewAutoMerge
+	}
+	if patch.ReviewRounds != nil {
+		n := *patch.ReviewRounds
+		if n < 0 || n > MaxReviewRounds {
+			return Project{}, fmt.Errorf("review rounds: %d is not between 1 and %d (0: the default, %d)", n, MaxReviewRounds, DefaultReviewRounds)
+		}
+		p.Review.Rounds = n
 	}
 	prev := r.projects
 	r.projects = slices.Clone(prev)

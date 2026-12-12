@@ -78,18 +78,19 @@ type Notification struct {
 
 // Server is the daemon.
 type Server struct {
-	auto     autoDeliver
-	trust    *repoconfig.Trust // worktree setup commands the user allowed
-	browsers browserState      // each session's own Chrome (browser.go)
-	flist    forgeListCache    // forge.list answers (forgelist.go)
-	reviews  *reviewBook       // reviews of pull requests (review.go)
-	cfg      Config
-	sock     string
-	projects *project.Registry
-	profiles *profile.Store
-	detector *profile.Detector
-	bus      *bus
-	log      *slog.Logger
+	auto       autoDeliver
+	trust      *repoconfig.Trust // worktree setup commands the user allowed
+	browsers   browserState      // each session's own Chrome (browser.go)
+	flist      forgeListCache    // forge.list answers (forgelist.go)
+	reviews    *reviewBook       // reviews of pull requests (review.go)
+	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
+	cfg        Config
+	sock       string
+	projects   *project.Registry
+	profiles   *profile.Store
+	detector   *profile.Detector
+	bus        *bus
+	log        *slog.Logger
 
 	mu       sync.Mutex
 	sessions map[string]*session.Session
@@ -267,6 +268,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.restoreSessions()
 	go s.browserSweep()
 	go s.browserWatch(s.bg)
+	go s.reviewLoop()
 	s.persistStop, s.persistDone = make(chan struct{}), make(chan struct{})
 	go s.persistLoop(s.persistStop, s.persistDone)
 

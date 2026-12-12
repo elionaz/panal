@@ -141,3 +141,33 @@ func TestUpdateMessages(t *testing.T) {
 		t.Fatal("a name change reset the mode")
 	}
 }
+
+func TestUpdateReview(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "projects.json")
+	r, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := r.Add(t.TempDir(), "api")
+	if a.Review.MaxRounds() != DefaultReviewRounds {
+		t.Fatalf("default rounds: %d", a.Review.MaxRounds())
+	}
+	on, n := true, 5
+	got, err := r.Update(a.ID, Patch{ReviewAuto: &on, ReviewAutoMerge: &on, ReviewProfile: ptr(" codex "), ReviewRounds: &n})
+	if err != nil || got.Review != (Review{Auto: true, AutoMerge: true, ProfileID: "codex", Rounds: 5}) || got.Review.MaxRounds() != 5 {
+		t.Fatalf("review: %+v, %v", got.Review, err)
+	}
+	for _, bad := range []int{-1, MaxReviewRounds + 1} {
+		if _, err := r.Update(a.ID, Patch{ReviewRounds: &bad}); err == nil {
+			t.Errorf("rounds %d accepted", bad)
+		}
+	}
+	// Kept across a reopen.
+	r2, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := r2.Get(a.ID); p.Review.Rounds != 5 || !p.Review.Auto {
+		t.Fatalf("reopened: %+v", p.Review)
+	}
+}

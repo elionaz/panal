@@ -108,6 +108,11 @@ func (a *App) onDaemonEvent(e protocol.Event) {
 			a.notifyLaunch(e)
 		}
 		return
+	case protocol.EventReview:
+		if e.Raised {
+			a.notifyReview(e)
+		}
+		return
 	case protocol.EventSessionRemoved:
 		a.att.mu.Lock()
 		delete(a.att.unread, e.SessionID)
@@ -239,6 +244,24 @@ func (a *App) Ack(id string) error {
 		_, err := a.client.Ack(ctx, id)
 		return err
 	})
+}
+
+// notifyReview: a review ended, used up its rounds, or merged (the daemon
+// wrote the text); only while the window is not in front.
+func (a *App) notifyReview(e protocol.Event) {
+	st, err := settings.Load(a.paths.Settings())
+	if err != nil {
+		log.Printf("panal: settings: %v", err)
+	}
+	if a.desk.IsActive() || !st.Notify.ShouldNotify("review") || e.AttentionMessage == "" {
+		return
+	}
+	n := note{Kind: "review", Title: cmp.Or(e.ProjectName, "panal"), Body: e.AttentionMessage, Osascript: st.Notify.UsesOsascript()}
+	go func() {
+		if err := a.desk.Notify(n); err != nil {
+			log.Printf("panal: notify: %v", err)
+		}
+	}()
 }
 
 func launchKey(auto bool) string {

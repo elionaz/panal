@@ -323,6 +323,12 @@ type ProjectUpdateParams struct {
 	Messages *string `json:"messages,omitempty"`
 	// AutoApproveBots: see project.Project.AutoApproveBots.
 	AutoApproveBots *bool `json:"autoApproveBots,omitempty"`
+	// Review settings: see project.Project.Review (ReviewProfile "" is
+	// the session's own agent, ReviewRounds 0 the default).
+	ReviewAuto      *bool   `json:"reviewAuto,omitempty"`
+	ReviewProfile   *string `json:"reviewProfile,omitempty"`
+	ReviewAutoMerge *bool   `json:"reviewAutoMerge,omitempty"`
+	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
 }
 
 // ProjectReorderParams moves project IDs to the front, in order.

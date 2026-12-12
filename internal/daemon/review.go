@@ -351,6 +351,9 @@ func (s *Server) watchReviewer(id string, sess *session.Session) {
 	if ok && r.State == protocol.ReviewFailed && r.Error == "the reviewer ended without a verdict" {
 		s.log.Info("review failed", "id", id, "reason", r.Error)
 		s.publishReview(r.ProjectID)
+		if proj, err := s.projects.Get(r.ProjectID); err == nil {
+			s.reviewNotify(proj, i18n.ReviewNotifyFailed, r.Number, r.Round)
+		}
 	}
 }
 
@@ -428,6 +431,13 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 		r, _, _ = s.reviews.update(r.ID, func(r *reviewRec) { r.Warning = w })
 	}
 	s.publishReview(r.ProjectID)
+	if proj, err := s.projects.Get(r.ProjectID); err == nil {
+		key := i18n.ReviewNotifyApproved
+		if state == protocol.ReviewChanges {
+			key = i18n.ReviewNotifyChanges
+		}
+		s.reviewNotify(proj, key, r.Number, r.Round)
+	}
 	go s.closeReviewer(caller)
 	return r.Review, nil
 }

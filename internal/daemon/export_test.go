@@ -29,6 +29,14 @@ func SetReviewCloseDelay(d time.Duration) func() {
 	return func() { reviewCloseDelay.set(old) }
 }
 
+// SetReviewPoll shortens how often automatic reviews look at pull
+// requests; the returned func restores it.
+func SetReviewPoll(d time.Duration) func() {
+	old := reviewPoll.get()
+	reviewPoll.set(d)
+	return func() { reviewPoll.set(old) }
+}
+
 // AutoChainMax is the automatic-delivery chain limit.
 const AutoChainMax = autoChainMax
 

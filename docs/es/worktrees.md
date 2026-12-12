@@ -356,6 +356,25 @@ request, y las sesiones los abren con tu cuenta. Solo una sesión que panal abri
 una revisión en curso puede dar su veredicto. Desde la terminal: `panal review start [--agent P]
 <sessionId>` y `panal review list [proyecto]`.
 
+### Revisiones automáticas
+
+Por proyecto (**Ajustes › Agentes › Revisor de pull requests**, o `panal project set <proyecto>
+--review auto`), las revisiones pasan solas. Más o menos una vez por minuto panal mira el pull
+request de cada sesión de agente del proyecto (sin las shells ni los revisores). Un pull request
+abierto (no un borrador) cuyo último commit no tiene revisión recibe una, con el agente revisor
+del proyecto (o el de la sesión), cuando su sesión no está en medio de un turno. Después de que el
+agente sube los cambios pedidos, el commit nuevo recibe la siguiente ronda, hasta las rondas del
+proyecto (3 por defecto); después panal te avisa. Una revisión que no logra empezar o termina sin
+veredicto no se reintenta para el mismo commit.
+
+**Mergear si se aprueba** (`--review-merge on`): cuando el revisor aprobó el último commit del pull
+request y sus checks pasan, panal lo mergea en el servidor con el primer método que permite el
+repositorio y borra la rama allí. El merge nombra el commit aprobado
+(`gh pr merge --match-head-commit`, `glab mr merge --sha`), así que el servidor lo rechaza si se
+subió algo después. Con checks que fallan, conflictos o reglas que lo bloquean, panal no mergea y
+te avisa. Recibes una notificación cuando termina una revisión, cuando se acaban las rondas y
+cuando se mergea un pull request (desde la app, o desde el daemon si la app está cerrada).
+
 ## En la app
 
 - Menú **+** del proyecto: tras elegir el agente, *Misma carpeta* o *Worktree nuevo* (rama editable
