@@ -16,6 +16,7 @@
     type Instructions,
     type BrowserStatus,
     type HermesStatus,
+    type Learning,
     type Profile,
     type Project,
     type ProfileEntry,
@@ -49,11 +50,13 @@
     onClose: () => void
     /** The tab it opens on (default: General, the first). */
     initialTab?: Tab
+    /** Bumped on learning.changed: the learnings list reloads. */
+    learnStamp?: number
   }
 
   type Tab = 'general' | 'appearance' | 'agents' | 'instructions' | 'notify' | 'git'
 
-  let { profiles, onProfiles, onSettings, onInstall, onClose, projects = [], projectId = null, initialTab = 'general' }: Props = $props()
+  let { profiles, onProfiles, onSettings, onInstall, onClose, projects = [], projectId = null, initialTab = 'general', learnStamp = 0 }: Props = $props()
   /** The agent whose install command is being confirmed. */
   let installAsk = $state<string | null>(null)
 
@@ -393,6 +396,39 @@
     }
   }
   const reviewers = $derived(reviewAgents(profiles))
+
+  /** Lessons reviewers proposed (learning.*): pending ones to decide,
+   * accepted ones (they make up each project's learnings topic). */
+  let learnings = $state<Learning[]>([])
+  let learnLoaded = $state(false)
+  let editingLearning = $state<{ id: string; text: string } | null>(null)
+  async function loadLearnings() {
+    try {
+      learnings = await api.learnings()
+    } catch (e) {
+      reviewError = errorMessage(e)
+    }
+  }
+  let learnSeen = -1
+  $effect(() => {
+    if (tab === 'agents' && (!learnLoaded || learnStamp !== learnSeen)) {
+      learnLoaded = true
+      learnSeen = learnStamp
+      void loadLearnings()
+    }
+  })
+  async function decideLearning(id: string, accept: boolean, text = '', remove = false) {
+    reviewError = ''
+    try {
+      await api.learningDecide(id, accept, text, remove)
+      editingLearning = null
+    } catch (e) {
+      reviewError = errorMessage(e)
+    }
+    await loadLearnings()
+  }
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
+  const shownLearnings = $derived(learnings.filter((l) => l.state !== 'rejected'))
 
   async function toggleGrokSkill() {
     grokSkill = grokSkill === null ? (await api.grokBot()).skill : null
@@ -1482,6 +1518,7 @@
                   <th>{t('settings.reviewAgent')}</th>
                   <th>{t('settings.reviewRounds')}</th>
                   <th>{t('settings.reviewMerge')}</th>
+                  <th>{t('settings.reviewLearnings')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1519,11 +1556,44 @@
                         onchange={(e) => setReview(p.id, { reviewAutoMerge: e.currentTarget.checked })}
                       />
                     </td>
+                    <td>
+                      <select value={p.review?.learnings || 'approve'} onchange={(e) => setReview(p.id, { reviewLearnings: e.currentTarget.value })}>
+                        <option value="approve">{t('settings.learnApprove')}</option>
+                        <option value="auto">{t('settings.learnAuto')}</option>
+                        <option value="off">{t('settings.learnOff')}</option>
+                      </select>
+                    </td>
                   </tr>
                 {/each}
               </tbody>
             </table>
             <p class="hint">{t('settings.reviewHint')}</p>
+            <p class="hint">{t('settings.learnHint')}</p>
+            {#if shownLearnings.length}
+              <div class="card-title learn-title">{t('settings.learnTitle')}</div>
+              <ul class="learnings">
+                {#each shownLearnings as l (l.id)}
+                  <li class:pending={l.state === 'pending'}>
+                    <span class="learn-meta">{projectName(l.projectId)}{l.number ? ` · #${l.number}` : ''}</span>
+                    {#if editingLearning?.id === l.id}
+                      <input class="learn-edit" type="text" bind:value={editingLearning.text} />
+                      <button class="btn primary" onclick={() => editingLearning && decideLearning(l.id, true, editingLearning.text)}>{t('settings.learnSave')}</button>
+                      <button class="btn" onclick={() => (editingLearning = null)}>{t('settings.cancel')}</button>
+                    {:else}
+                      <span class="learn-text" title={l.dropped ? t('settings.learnDropped') : ''} class:dropped={l.dropped}>{l.text}</span>
+                      {#if l.state === 'pending'}
+                        <button class="btn primary" onclick={() => decideLearning(l.id, true)}>{t('settings.learnAccept')}</button>
+                        <button class="btn" onclick={() => (editingLearning = { id: l.id, text: l.text })}>{t('settings.learnEdit')}</button>
+                        <button class="btn" onclick={() => decideLearning(l.id, false)}>{t('settings.learnReject')}</button>
+                      {:else}
+                        <button class="btn" onclick={() => (editingLearning = { id: l.id, text: l.text })}>{t('settings.learnEdit')}</button>
+                        <button class="btn" onclick={() => decideLearning(l.id, false, '', true)}>{t('settings.learnRemove')}</button>
+                      {/if}
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
             {#if reviewError}<div class="error">{reviewError}</div>{/if}
           {/if}
         </div>
@@ -2421,6 +2491,41 @@
   }
   .review-table input[type='number'] {
     width: 52px;
+  }
+  .learn-title {
+    margin-top: 12px;
+  }
+  .learnings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .learnings li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px solid var(--border);
+  }
+  .learnings li.pending .learn-text {
+    font-weight: 500;
+  }
+  .learn-meta {
+    flex: none;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .learn-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .learn-text.dropped {
+    opacity: 0.55;
+  }
+  .learn-edit {
+    flex: 1;
+    min-width: 0;
   }
   .grok-auto .projects {
     padding-left: 0;

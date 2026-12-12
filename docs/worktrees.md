@@ -366,6 +366,26 @@ pushed since. With checks failing, conflicts or rules that block it, panal does 
 tells you. You get a notification when a review ends, when the rounds are used up and when a pull
 request is merged (from the app, or from the daemon while the app is closed).
 
+### Learnings
+
+A reviewer can also propose **learnings**: general rules for every agent of the project ("run
+`go test ./...` before pushing"), not about one pull request (`panal review submit --learning`).
+Per project (**Settings › Agents › Pull request reviewer**, column *Learnings*, or `panal project
+set <project> --learnings approve|auto|off`):
+
+- **With approval** (the default): they wait in Settings below the table, where you accept them
+  (as they are, or edited), reject them or later remove them; also `panal learnings` (the pending
+  ones), `panal learnings accept [--text T] <id>`, `reject <id>`, `rm <id>`.
+- **Automatic**: they are kept at once; you can still edit or remove them.
+- **Off**: the reviewer is not asked for any.
+
+The accepted ones make up the project's instructions topic *Learnings from reviews* (loaded
+always, only for that project), so every **new** session of the project receives them like your
+own [standing instructions](configuration.md#standing-instructions-for-the-agents); sessions
+already running are not interrupted. You can turn the topic off in Settings › Instructions like any
+other. A lesson proposed again (even one you rejected) is not asked for again, and the topic keeps
+the newest that fit in 6 KB (the rest stay listed, marked as left out).
+
 ## In the app
 
 - A project's **+** menu: after picking the agent, choose same folder or new worktree (an editable,

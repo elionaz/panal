@@ -23,6 +23,8 @@ export interface ProjectPatch {
   reviewProfile?: string
   reviewAutoMerge?: boolean
   reviewRounds?: number
+  /** Lessons the reviewer proposes: approve (the default), auto or off. */
+  reviewLearnings?: string
 }
 
 /** FNV-1a with a final mix (its low bits alone spread poorly): a small,

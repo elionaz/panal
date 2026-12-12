@@ -194,6 +194,9 @@ func (p Paths) Messages() string { return filepath.Join(p.RuntimeDir, "messages.
 // Reviews holds the reviews of pull requests (internal/daemon/review.go).
 func (p Paths) Reviews() string { return filepath.Join(p.RuntimeDir, "reviews.json") }
 
+// Learnings holds the lessons reviewers proposed (internal/daemon/learnings.go).
+func (p Paths) Learnings() string { return filepath.Join(p.RuntimeDir, "learnings.json") }
+
 // ScrollbackDir holds each persisted session's scrollback (<id>.log).
 func (p Paths) ScrollbackDir() string { return filepath.Join(p.RuntimeDir, "scrollback") }
 

@@ -84,6 +84,10 @@ export function Kill(arg1:string):Promise<protocol.SessionInfo>;
 
 export function Launches():Promise<Array<protocol.LaunchRequest>>;
 
+export function LearningDecide(arg1:string,arg2:boolean,arg3:string,arg4:boolean):Promise<protocol.Learning>;
+
+export function Learnings(arg1:string):Promise<Array<protocol.Learning>>;
+
 export function ListMessages(arg1:string,arg2:string):Promise<Array<mailbox.Message>>;
 
 export function ListProfiles():Promise<Array<profile.Profile>>;

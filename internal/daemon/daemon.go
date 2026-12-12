@@ -84,6 +84,7 @@ type Server struct {
 	flist      forgeListCache    // forge.list answers (forgelist.go)
 	reviews    *reviewBook       // reviews of pull requests (review.go)
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
+	learn      *learnBook        // learnings reviewers proposed (learnings.go)
 	cfg        Config
 	sock       string
 	projects   *project.Registry
@@ -220,6 +221,7 @@ func New(cfg Config) (*Server, error) {
 		stopped:  make(map[string]bool),
 		origins:  make(map[string]string),
 		reviews:  loadReviews(cfg.Paths.Reviews()),
+		learn:    loadLearnings(cfg.Paths.Learnings()),
 		contFrom: make(map[string][]string),
 		store:    store,
 		history:  history.New(cfg.Paths.HistoryDir()),

@@ -150,6 +150,14 @@ export function Launches() {
   return window['go']['main']['App']['Launches']();
 }
 
+export function LearningDecide(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['LearningDecide'](arg1, arg2, arg3, arg4);
+}
+
+export function Learnings(arg1) {
+  return window['go']['main']['App']['Learnings'](arg1);
+}
+
 export function ListMessages(arg1, arg2) {
   return window['go']['main']['App']['ListMessages'](arg1, arg2);
 }

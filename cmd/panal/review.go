@@ -109,3 +109,76 @@ func cmdReview(ctx context.Context, c *client.Client, args []string) error {
 }
 
 func short(sha string) string { return sha[:min(len(sha), 7)] }
+
+const learningsUsage = `usage: panal learnings [list] [--all] [--json] [project]
+       panal learnings accept [--text TEXT] <id> | reject <id> | rm <id>`
+
+// cmdLearnings: the lessons reviewers proposed for a project's agents.
+func cmdLearnings(ctx context.Context, c *client.Client, args []string) error {
+	sub := "list"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		switch args[0] {
+		case "list", "ls", "accept", "reject", "rm", "remove":
+			sub, args = args[0], args[1:]
+		}
+	}
+	switch sub {
+	case "list", "ls":
+		args, all := takeFlag(args, "--all")
+		args, asJSON := takeFlag(args, "--json")
+		if len(args) > 1 {
+			return errors.New(learningsUsage)
+		}
+		var proj string
+		if len(args) == 1 {
+			proj = args[0]
+		}
+		state := protocol.LearningPending
+		if all {
+			state = ""
+		}
+		ls, err := c.Learnings(ctx, proj, state)
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			return printJSON(ls)
+		}
+		if len(ls) == 0 && !all {
+			fmt.Println("no learnings waiting (--all for every state)")
+			return nil
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(w, "ID\tSTATE\tPR\tTEXT")
+		for _, l := range ls {
+			state := l.State
+			if l.Dropped {
+				state += " (left out: topic full)"
+			}
+			fmt.Fprintf(w, "%s\t%s\t#%d\t%s\n", l.ID, state, l.Number, l.Text)
+		}
+		return w.Flush()
+	case "accept":
+		fs := flag.NewFlagSet("learnings accept", flag.ContinueOnError)
+		text := fs.String("text", "", "keep it with this wording instead")
+		if err := parseInterspersed(fs, args); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New(learningsUsage)
+		}
+		l, err := c.LearningDecide(ctx, protocol.LearningDecideParams{ID: fs.Arg(0), Accept: true, Text: *text})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("accepted: %s\n", l.Text)
+		return nil
+	case "reject", "rm", "remove":
+		if len(args) != 1 {
+			return errors.New(learningsUsage)
+		}
+		_, err := c.LearningDecide(ctx, protocol.LearningDecideParams{ID: args[0], Remove: sub != "reject"})
+		return err
+	}
+	return errors.New(learningsUsage)
+}
