@@ -93,7 +93,10 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   al archivo), merge en el servidor y crear uno nuevo con título y descripción sugeridos. Usa tu
   propia sesión de `gh` / `glab`; panal no guarda tokens. *Revisar…* hace que otro de tus agentes
   lo revise en un worktree propio: su veredicto se publica en el pull request y los cambios que
-  pide vuelven a la sesión que lo hizo.
+  pide vuelven a la sesión que lo hizo. Por proyecto, panal puede hacerlo solo en cada pull request
+  y push, mergear los aprobados cuando pasan sus checks y guardar los aprendizajes del revisor (con
+  tu aprobación o automáticamente) como instrucciones para las próximas sesiones del proyecto
+  ([revisiones automáticas](docs/es/worktrees.md#revisiones-automáticas)).
 - **Mensajes entre sesiones**: los agentes de un proyecto pueden escribirse
   (`panal msg send`, `panal wait`); Claude Code recibe sus mensajes solo, los demás agentes
   los leen con `panal msg read`. Cada proyecto es **automático** (los mensajes llegan solos y

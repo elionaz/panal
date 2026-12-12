@@ -18,7 +18,7 @@ everything panal adds is passed per invocation.
 | tools | panal's MCP server (peers, messages, wait, status, past sessions) and a Chrome of its own per session | [mcp.md](mcp.md), [configuration.md](configuration.md#browser-for-agents) |
 | environment | a git worktree per session, files copied and a setup command run in it, a port per session | [worktrees.md](worktrees.md) |
 | several agents | messages between sessions, continuing a session's work with another agent | [messages.md](messages.md), [worktrees.md](worktrees.md#continue-with-another-agent) |
-| review | the diff with notes on its lines sent to the agent, the pull request's checks and comments sent too | [worktrees.md](worktrees.md#notes-for-the-agent) |
+| review | the diff with notes on its lines sent to the agent, the pull request's checks and comments sent too; another agent reviewing each pull request, by hand or by itself, and its learnings kept as instructions | [worktrees.md](worktrees.md#notes-for-the-agent), [worktrees.md](worktrees.md#review-by-another-agent) |
 | memory | past sessions kept and searchable, by you and by the agents | [configuration.md](configuration.md#past-sessions) |
 
 ## Instructions for every agent
@@ -64,7 +64,10 @@ An agent works best when it hears about its mistakes. In panal:
 
 - notes you leave on lines of its diff go to it as one message, with the file, line and code;
 - a pull request's failing checks and review comments can be sent to it from **Changes**;
-- another session (a second agent reviewing the work, for example) can message it directly.
+- another session (a second agent reviewing the work, for example) can message it directly;
+- a reviewer agent can review its pull request ([by hand or on every push](worktrees.md#review-by-another-agent)),
+  send it the changes to make, and propose learnings that, once kept, every new session of the
+  project receives ([Learnings](worktrees.md#learnings)).
 
 Checks that run on every change (tests, linters, type checks) belong in your agent's harness: its
 hooks, or the instructions that tell it which commands to run. panal starts the agent with its own

@@ -15,6 +15,7 @@
 | registro de worktrees | `~/.panal/worktrees.json` | `/x/worktrees.json` |
 | sesiones a restaurar y su scrollback | `~/.panal/sessions.json`, `~/.panal/scrollback/<id>.log` | `/x/…` |
 | mensajes entre sesiones | `~/.panal/messages.json` | `/x/messages.json` |
+| revisiones de pull requests y los aprendizajes que propusieron los revisores | `~/.panal/{reviews.json,learnings.json}` | `/x/…` |
 | sesiones pasadas | `~/.panal/history/<id>.{json,txt}` | `/x/history/…` |
 
 - Los directorios se crean con permisos `0700` y el socket con `0600`.
@@ -381,6 +382,12 @@ Un archivo sin encabezado se carga siempre, en todos los proyectos.
   hace; la pestaña los lista.
 
 Los cambios aplican a las sesiones que empiecen después de guardar.
+
+**Aprendizajes de las revisiones.** Un proyecto cuyo revisor propone aprendizajes tiene un tema que
+mantiene panal, `learnings-<projectId>` (*Aprendizajes de las revisiones*): `always`, solo para ese
+proyecto, con los aprendizajes que aceptaste. Sus líneas se manejan en **Ajustes → Agentes → Revisor
+de pull requests** o con `panal learnings` (ver [Aprendizajes](worktrees.md#aprendizajes)), no
+editando el archivo: panal lo reescribe cuando cambian. Si lo desactivas o lo mueves aquí, se respeta.
 
 ## Sesiones pasadas
 

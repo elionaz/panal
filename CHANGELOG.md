@@ -8,24 +8,7 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
-### Added
-
-- **Learnings from reviews**: a reviewer can propose rules for every agent of the project
-  (`panal review submit --learning`). Per project they wait for your approval (the default), are
-  kept at once, or are not asked for (`panal project set --learnings approve|auto|off`, or the
-  *Learnings* column in Settings › Agents › Pull request reviewer). Accept, edit, reject or remove
-  them in Settings or with `panal learnings`; the accepted ones become the project's *Learnings
-  from reviews* instructions topic, which every new session of the project receives.
-
-### Added
-
-- **Automatic pull request reviews**, per project (Settings › Agents › Pull request reviewer, or
-  `panal project set <project> --review auto`): each open pull request of the project's agent
-  sessions is reviewed by itself, with the reviewer agent you pick, and again after each push, up
-  to a number of rounds (3 by default). **Merge when approved** (`--review-merge on`) merges a pull
-  request once the reviewer approved its latest commit and its checks pass, naming that commit so
-  the host refuses it if something was pushed since. panal notifies when a review ends, when the
-  rounds are used up and when it merges.
+## [1.9.0] - 2026-12-12
 
 ### Added
 
@@ -36,6 +19,21 @@ within a major version; before it, minor releases could include breaking changes
   to the session that worked on the branch, then closes the reviewer and removes its worktree.
   Changes shows the latest verdict (*approved by the reviewer*, *changes asked*), and each new
   review of the same pull request is a new round that knows what the earlier ones asked for.
+
+- **Automatic pull request reviews**, per project (Settings → Agents → Pull request reviewer, or
+  `panal project set <project> --review auto`): each open pull request of the project's agent
+  sessions is reviewed by itself, with the reviewer agent you pick, and again after each push, up
+  to a number of rounds (3 by default). **Merge when approved** (`--review-merge on`) merges a pull
+  request once the reviewer approved its latest commit and its checks pass, naming that commit so
+  the host refuses it if something was pushed since. panal notifies when a review ends, when the
+  rounds are used up and when it merges.
+
+- **Learnings from reviews**: a reviewer can propose rules for every agent of the project
+  (`panal review submit --learning`). Per project they wait for your approval (the default), are
+  kept at once, or are not asked for (`panal project set --learnings approve|auto|off`, or the
+  *Learnings* column in Settings → Agents → Pull request reviewer). Accept, edit, reject or remove
+  them in Settings or with `panal learnings`; the accepted ones become the project's *Learnings
+  from reviews* instructions topic, which every new session of the project receives.
 
 ## [1.8.0] - 2026-12-10
 
@@ -862,7 +860,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/elionaz/panal/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/elionaz/panal/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/elionaz/panal/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/elionaz/panal/compare/v1.5.0...v1.6.0
