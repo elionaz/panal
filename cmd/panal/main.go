@@ -411,7 +411,7 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 	return fmt.Errorf("unknown project subcommand %q", args[0])
 }
 
-const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off]"
+const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off] [--review auto|off] [--review-agent P|session] [--review-merge on|off] [--review-rounds N]"
 
 // cmdProjectSet renames a project or changes its sidebar badge.
 func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
@@ -421,6 +421,10 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	icon := fs.String("icon", "", "an emoji shown instead of the initials, or none")
 	messages := fs.String("messages", "", "messages between its sessions: auto, manual or default (Settings)")
 	autoBots := fs.String("auto-approve-bots", "", "on: outside bots (Grok Bot) start agents in new worktrees without asking; off: they ask")
+	review := fs.String("review", "", "auto: another agent reviews each pull request of its sessions (and after each push); off: only when asked")
+	reviewAgent := fs.String("review-agent", "", "the reviewer's profile, or session (the session's own agent)")
+	reviewMerge := fs.String("review-merge", "", "on: merge a pull request the reviewer approved once its checks pass")
+	reviewRounds := fs.Int("review-rounds", 0, fmt.Sprintf("automatic reviews per pull request (1-%d; 0: %d)", project.MaxReviewRounds, project.DefaultReviewRounds))
 	if err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -447,12 +451,33 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 				visitErr = err
 			}
 			params.AutoApproveBots = &on
+		case "review":
+			on, err := onOff(strings.Replace(*review, "auto", "on", 1))
+			if err != nil {
+				visitErr = err
+			}
+			params.ReviewAuto = &on
+		case "review-agent":
+			v := *reviewAgent
+			if v == "session" {
+				v = ""
+			}
+			params.ReviewProfile = &v
+		case "review-merge":
+			on, err := onOff(*reviewMerge)
+			if err != nil {
+				visitErr = err
+			}
+			params.ReviewAutoMerge = &on
+		case "review-rounds":
+			params.ReviewRounds = reviewRounds
 		}
 	})
 	if visitErr != nil {
 		return visitErr
 	}
-	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil && params.AutoApproveBots == nil {
+	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil && params.AutoApproveBots == nil &&
+		params.ReviewAuto == nil && params.ReviewProfile == nil && params.ReviewAutoMerge == nil && params.ReviewRounds == nil {
 		return errors.New(projectSetUsage)
 	}
 	params.ID = fs.Arg(0) // an id or a name: the daemon resolves it
@@ -464,7 +489,15 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	if p.AutoApproveBots {
 		bots = "auto-approve"
 	}
-	fmt.Printf("%s\t%s\t%s\t%s\tmessages %s\tbots %s\n", p.ID, p.Name, cmp.Or(p.Color, "auto"), cmp.Or(p.Icon, "-"), cmp.Or(p.Messages, "default"), bots)
+	rv := "review on request"
+	if p.Review.Auto {
+		rv = fmt.Sprintf("review auto (%s, %d rounds", cmp.Or(p.Review.ProfileID, "session's agent"), p.Review.MaxRounds())
+		if p.Review.AutoMerge {
+			rv += ", merge when approved and green"
+		}
+		rv += ")"
+	}
+	fmt.Printf("%s\t%s\t%s\t%s\tmessages %s\tbots %s\t%s\n", p.ID, p.Name, cmp.Or(p.Color, "auto"), cmp.Or(p.Icon, "-"), cmp.Or(p.Messages, "default"), bots, rv)
 	return nil
 }
 

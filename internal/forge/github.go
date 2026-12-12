@@ -288,7 +288,7 @@ func (g *github) prHead(ctx context.Context, number int) (ghPR, error) {
 	return p, nil
 }
 
-func (g *github) Merge(ctx context.Context, number int, method, head string, deleteBranch bool) (MergeResult, error) {
+func (g *github) Merge(ctx context.Context, number int, method, head, sha string, deleteBranch bool) (MergeResult, error) {
 	var res MergeResult
 	flag, err := methodFlag(method)
 	if err != nil {
@@ -307,7 +307,11 @@ func (g *github) Merge(ctx context.Context, number int, method, head string, del
 	}
 	// Not --delete-branch: gh would also delete the local branch and check
 	// out the base in this folder, under the user's (or the agent's) feet.
-	if _, err := g.run(ctx, "pr", "merge", strconv.Itoa(number), "-R", g.repo(), flag); err != nil {
+	args := []string{"pr", "merge", strconv.Itoa(number), "-R", g.repo(), flag}
+	if sha != "" {
+		args = append(args, "--match-head-commit", sha)
+	}
+	if _, err := g.run(ctx, args...); err != nil {
 		return res, err
 	}
 	// A merge queue only enqueues it: deleting the branch then would close

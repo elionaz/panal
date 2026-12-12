@@ -120,6 +120,17 @@ const (
 	ReviewFooter        = "review.footer"     // %s: commit, %s: agent
 	ReviewTellAuthor    = "review.tellAuthor" // %d: number, %d: round, %s: url
 	ReviewTellAuthorEnd = "review.tellAuthorEnd"
+	// Notifications about reviews (%d: the pull request's number).
+	ReviewNotifyApproved    = "review.notifyApproved"    // %d, %d: round
+	ReviewNotifyChanges     = "review.notifyChanges"     // %d, %d: round
+	ReviewNotifyFailed      = "review.notifyFailed"      // %d, %d: round
+	ReviewNotifyLimit       = "review.notifyLimit"       // %d, %d: rounds
+	ReviewNotifyStartFailed = "review.notifyStartFailed" // %d, %s: why
+	ReviewNotifyChecks      = "review.notifyChecks"      // %d
+	ReviewNotifyBlocked     = "review.notifyBlocked"     // %d
+	ReviewNotifyMerged      = "review.notifyMerged"      // %d
+	ReviewNotifyQueued      = "review.notifyQueued"      // %d
+	ReviewNotifyMergeFailed = "review.notifyMergeFailed" // %d, %s: why
 
 	MenuPreferences  = "menu.preferences"
 	MenuCheckUpdates = "menu.checkUpdates"
@@ -160,6 +171,19 @@ var messages = map[string]map[Lang]string{
 		ES: "La revisión del pull request #%d (ronda %d, %s) pide estos cambios:"},
 	ReviewTellAuthorEnd: {EN: "Make them, commit and push to the same branch.",
 		ES: "Hazlos, haz commit y push a la misma rama."},
+	ReviewNotifyApproved: {EN: "The reviewer approved pull request #%d (round %d)", ES: "El revisor aprobó el pull request #%d (ronda %d)"},
+	ReviewNotifyChanges:  {EN: "The reviewer asked for changes in pull request #%d (round %d)", ES: "El revisor pidió cambios en el pull request #%d (ronda %d)"},
+	ReviewNotifyFailed:   {EN: "The review of pull request #%d (round %d) ended without a verdict", ES: "La revisión del pull request #%d (ronda %d) terminó sin veredicto"},
+	ReviewNotifyLimit: {EN: "Pull request #%d has new commits, but its %d automatic reviews are used up: review it yourself",
+		ES: "El pull request #%d tiene commits nuevos, pero ya usó sus %d revisiones automáticas: revísalo tú"},
+	ReviewNotifyStartFailed: {EN: "Could not start the review of pull request #%d: %s", ES: "No se pudo empezar la revisión del pull request #%d: %s"},
+	ReviewNotifyChecks: {EN: "Pull request #%d is approved but its checks fail: it is not merged",
+		ES: "El pull request #%d está aprobado pero sus checks fallan: no se mergea"},
+	ReviewNotifyBlocked: {EN: "Pull request #%d is approved but the host does not let it merge (conflicts or rules)",
+		ES: "El pull request #%d está aprobado pero el servidor no deja mergearlo (conflictos o reglas)"},
+	ReviewNotifyMerged:      {EN: "Pull request #%d was approved, its checks passed: merged", ES: "El pull request #%d fue aprobado y sus checks pasaron: mergeado"},
+	ReviewNotifyQueued:      {EN: "Pull request #%d was approved: the host queued its merge", ES: "El pull request #%d fue aprobado: el servidor encoló su merge"},
+	ReviewNotifyMergeFailed: {EN: "Could not merge pull request #%d: %s", ES: "No se pudo mergear el pull request #%d: %s"},
 
 	MenuPreferences:  {EN: "Preferences…", ES: "Preferencias…"},
 	MenuCheckUpdates: {EN: "Check for Updates…", ES: "Buscar actualizaciones…"},

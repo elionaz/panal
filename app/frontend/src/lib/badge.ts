@@ -16,6 +16,13 @@ export interface ProjectPatch {
   messages?: string
   /** An outside bot's launches start without asking (new worktree only). */
   autoApproveBots?: boolean
+  /** Pull request reviews (project.Review): automatic, the reviewer's
+   * agent ('' = the session's own), merge once approved and green, rounds
+   * (0 = the default). */
+  reviewAuto?: boolean
+  reviewProfile?: string
+  reviewAutoMerge?: boolean
+  reviewRounds?: number
 }
 
 /** FNV-1a with a final mix (its low bits alone spread poorly): a small,

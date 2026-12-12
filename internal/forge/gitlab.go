@@ -191,7 +191,7 @@ func (g *gitlab) MergeMethods(ctx context.Context) ([]string, error) {
 	return []string{"merge", "squash"}, nil
 }
 
-func (g *gitlab) Merge(ctx context.Context, number int, method, head string, deleteBranch bool) (MergeResult, error) {
+func (g *gitlab) Merge(ctx context.Context, number int, method, head, sha string, deleteBranch bool) (MergeResult, error) {
 	var res MergeResult
 	args := []string{"mr", "merge", strconv.Itoa(number), "-R", g.repo(), "--yes"}
 	switch method {
@@ -202,6 +202,9 @@ func (g *gitlab) Merge(ctx context.Context, number int, method, head string, del
 	case "merge":
 	default:
 		return res, fmt.Errorf("unknown merge method %q (squash, merge or rebase)", method)
+	}
+	if sha != "" {
+		args = append(args, "--sha", sha)
 	}
 	if deleteBranch {
 		// GitLab removes it when the merge actually happens.

@@ -149,14 +149,14 @@ func TestGitHubMergeAndCreate(t *testing.T) {
 		t.Fatalf("methods = %v, %v", ms, err)
 	}
 	// The branch was already deleted by the repository: not an error.
-	if r, err := fg.Merge(ctxT(t), 12, "squash", "feat/x", true); err != nil || !r.Merged || r.Warning != "" {
+	if r, err := fg.Merge(ctxT(t), 12, "squash", "feat/x", "", true); err != nil || !r.Merged || r.Warning != "" {
 		t.Fatalf("merge: %+v, %v", r, err)
 	}
-	if _, err := fg.Merge(ctxT(t), 12, "octopus", "feat/x", false); err == nil {
+	if _, err := fg.Merge(ctxT(t), 12, "octopus", "feat/x", "", false); err == nil {
 		t.Fatal("unknown method accepted")
 	}
 	// Not the branch the user saw: refused before merging anything.
-	if _, err := fg.Merge(ctxT(t), 12, "squash", "feat/other", true); code(err) != apierr.ForgeHeadMismatch {
+	if _, err := fg.Merge(ctxT(t), 12, "squash", "feat/other", "", true); code(err) != apierr.ForgeHeadMismatch {
 		t.Fatalf("other head: %v", err)
 	}
 	if err := fg.Create(ctxT(t), CreateParams{Head: "feat/x", Base: "main", Title: "Add x", Body: "- one\n- two", Draft: true}); err != nil {
@@ -193,7 +193,7 @@ func TestErrors(t *testing.T) {
 		{"pr merge", "!Pull request is not mergeable: the base branch policy prohibits the merge."},
 	})
 	fg, _ = For("https://github.com/a/b", t.TempDir(), f.path)
-	_, err := fg.Merge(ctxT(t), 1, "squash", "x", false)
+	_, err := fg.Merge(ctxT(t), 1, "squash", "x", "", false)
 	if code(err) != apierr.ForgeFailed || !strings.Contains(err.Error(), "not mergeable") {
 		t.Fatalf("merge refused: %v", err)
 	}
@@ -211,11 +211,11 @@ func TestGitHubForksAndQueues(t *testing.T) {
 	if pr, err := fg.Status(ctxT(t), "patch-1"); err != nil || pr != nil {
 		t.Fatalf("fork PR picked: %+v, %v", pr, err)
 	}
-	if _, err := fg.Merge(ctxT(t), 3, "squash", "patch-1", true); code(err) != apierr.ForgeHeadMismatch {
+	if _, err := fg.Merge(ctxT(t), 3, "squash", "patch-1", "", true); code(err) != apierr.ForgeHeadMismatch {
 		t.Fatalf("fork merge: %v", err)
 	}
 	// Still open after merging: queued, and the branch is kept.
-	r, err := fg.Merge(ctxT(t), 4, "squash", "patch-1", true)
+	r, err := fg.Merge(ctxT(t), 4, "squash", "patch-1", "", true)
 	if err != nil || r.Merged {
 		t.Fatalf("queued merge: %+v, %v", r, err)
 	}
@@ -258,10 +258,10 @@ func TestGitLab(t *testing.T) {
 		t.Fatalf("methods = %v, %v", ms, err)
 	}
 	// Still opened afterwards: glab scheduled it (auto-merge).
-	if r, err := fg.Merge(ctxT(t), 5, "squash", "feat/y", true); err != nil || r.Merged {
+	if r, err := fg.Merge(ctxT(t), 5, "squash", "feat/y", "", true); err != nil || r.Merged {
 		t.Fatalf("merge: %+v, %v", r, err)
 	}
-	if _, err := fg.Merge(ctxT(t), 5, "squash", "feat/other", true); code(err) != apierr.ForgeHeadMismatch {
+	if _, err := fg.Merge(ctxT(t), 5, "squash", "feat/other", "", true); code(err) != apierr.ForgeHeadMismatch {
 		t.Fatalf("other head: %v", err)
 	}
 	if err := fg.Create(ctxT(t), CreateParams{Head: "feat/y", Base: "main", Title: "Add y", Body: "b"}); err != nil {

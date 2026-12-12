@@ -135,8 +135,9 @@ type Forge interface {
 	// repository (not a fork's branch of the same name). deleteBranch
 	// removes the branch on the host once the merge is done, never the
 	// local one; a merge the host only queued (merge queue, GitLab's
-	// auto-merge) keeps it.
-	Merge(ctx context.Context, number int, method, head string, deleteBranch bool) (MergeResult, error)
+	// auto-merge) keeps it. A non-empty sha refuses the merge on the
+	// host unless the pull request's head is still that commit.
+	Merge(ctx context.Context, number int, method, head, sha string, deleteBranch bool) (MergeResult, error)
 	Create(ctx context.Context, p CreateParams) error
 	// Comment adds a conversation comment to the pull request.
 	Comment(ctx context.Context, number int, body string) error

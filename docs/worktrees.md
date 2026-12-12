@@ -347,6 +347,25 @@ the sessions open them with your account. Only a session panal started as the re
 review in progress can submit its verdict. From the terminal: `panal review start [--agent P]
 <sessionId>` and `panal review list [project]`.
 
+### Automatic reviews
+
+Per project (**Settings › Agents › Pull request reviewer**, or `panal project set <project> --review
+auto`), reviews happen by themselves. About once a minute panal looks at the pull request of each
+agent session of the project (shells and reviewers left out). An open pull request (not a draft)
+whose latest commit has no review yet gets one, with the project's reviewer agent (or the
+session's own), once its session is not in the middle of a turn. After the agent pushes the
+changes asked for, the new commit gets the next round, up to the project's rounds (3 by default);
+then panal tells you instead. A review that fails to start or ends without a verdict is not
+retried for the same commit.
+
+**Merge when approved** (`--review-merge on`): once the reviewer approved the pull request's latest
+commit and its checks pass, panal merges it on the host with the first method the repository
+allows, and deletes the branch there. The merge names the approved commit
+(`gh pr merge --match-head-commit`, `glab mr merge --sha`), so the host refuses it if anything was
+pushed since. With checks failing, conflicts or rules that block it, panal does not merge and
+tells you. You get a notification when a review ends, when the rounds are used up and when a pull
+request is merged (from the app, or from the daemon while the app is closed).
+
 ## In the app
 
 - A project's **+** menu: after picking the agent, choose same folder or new worktree (an editable,
