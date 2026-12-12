@@ -1,6 +1,6 @@
 // Pull requests on the code host (forge.status): what the PR block in
 // Changes shows. See internal/forge.
-import type { ForgeComment, ForgePR, ForgeStatus } from './api'
+import type { ForgeComment, ForgePR, ForgeStatus, Review } from './api'
 
 /** What the block shows: nothing, a hint to set up gh / glab, or the PR
  * (or the offer to create one). */
@@ -68,4 +68,18 @@ export function prBody(body: string, session: string | undefined, include: boole
   const own = body.trimEnd()
   if (!extra) return own
   return own ? `${own}\n\n${extra}` : extra
+}
+
+/** The latest panal review of a pull request as the PR block shows it:
+ * its state and whether it was about an older commit than the pull
+ * request's head now (a push came after it). */
+export function reviewView(r: Review | null | undefined, pr: ForgePR | null | undefined): { state: string; stale: boolean } | null {
+  if (!r || !pr || r.number !== pr.number) return null
+  const stale = r.state !== 'running' && !!pr.headSha && !!r.headSha && pr.headSha !== r.headSha
+  return { state: r.state, stale }
+}
+
+/** The agents that can review: installed, enabled, not a plain shell. */
+export function reviewAgents<P extends { id: string; enabled: boolean; installed: boolean }>(ps: P[]): P[] {
+  return ps.filter((p) => p.enabled && p.installed && p.id !== 'shell')
 }

@@ -123,6 +123,16 @@ const (
 	MsgOtherProject = "msg_other_project"
 	// MsgNotInSession: the call must come from inside a session (msg.take).
 	MsgNotInSession = "msg_not_in_session"
+
+	// Reviews of pull requests (review.*).
+	// ReviewNoPR: the branch has no open pull request. Data: {branch}.
+	ReviewNoPR = "review_no_pr"
+	// ReviewRunning: the pull request is already being reviewed. Data:
+	// {number, sessionId}.
+	ReviewRunning = "review_running"
+	// ReviewNotReviewer: review.submit from outside a reviewer session
+	// with a review in progress.
+	ReviewNotReviewer = "review_not_reviewer"
 	// MsgFromSession: only the user may do it, not a session (msg.deliver).
 	MsgFromSession = "msg_from_session"
 	// HistoryNotFound: no archived session with that id. Data: {id}.

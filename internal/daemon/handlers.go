@@ -180,6 +180,18 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.handoffNote(p.SessionID)
+	case protocol.MethodReviewStart:
+		p, err := decode[protocol.ReviewStartParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.reviewStart(p)
+	case protocol.MethodReviewList:
+		p, err := decode[protocol.ReviewListParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.reviewList(p)
 	case protocol.MethodLaunchList:
 		return s.launchList(), nil
 	case protocol.MethodLaunchDecide:
@@ -577,6 +589,9 @@ type spawnExtra struct {
 	args []string
 	// origin: who asked for it when not the user (launch.go).
 	origin string
+	// started, when set, learns the session's id before its process
+	// starts (a reviewer may report before spawn returns).
+	started func(id string)
 }
 
 func (s *Server) spawn(p protocol.SpawnParams) (protocol.SessionInfo, error) {
@@ -682,6 +697,9 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 	}
 	if extra.origin != "" {
 		s.setOrigin(id, extra.origin)
+	}
+	if extra.started != nil {
+		extra.started(id)
 	}
 
 	info, err := s.startSession(startSpec{

@@ -112,6 +112,15 @@ const (
 	NotifyLaunchAuto = "notify.launchAuto" // %s: the bot, %s: agent, %s: project
 	NotifyAttention  = "notify.attention"
 
+	// A review's comment on the pull request and its message to the
+	// session that worked on it (internal/daemon/review.go).
+	ReviewApproved      = "review.approved" // %d: round
+	ReviewChanges       = "review.changes"  // %d: round
+	ReviewFindings      = "review.findings"
+	ReviewFooter        = "review.footer"     // %s: commit, %s: agent
+	ReviewTellAuthor    = "review.tellAuthor" // %d: number, %d: round, %s: url
+	ReviewTellAuthorEnd = "review.tellAuthorEnd"
+
 	MenuPreferences  = "menu.preferences"
 	MenuCheckUpdates = "menu.checkUpdates"
 	// Shown by "Check for Updates…" when the in-app updater is off.
@@ -142,6 +151,15 @@ var messages = map[string]map[Lang]string{
 	NotifyLaunch:     {EN: "%s asks to start %s in %s: open panal to approve it", ES: "%s pide abrir %s en %s: abre panal para aprobarlo"},
 	NotifyLaunchAuto: {EN: "%s started %s in %s (approved by the project's setting)", ES: "%s abrió %s en %s (aprobado por el ajuste del proyecto)"},
 	NotifyAttention:  {EN: "Needs your attention", ES: "Necesita tu atención"},
+
+	ReviewApproved: {EN: "✅ panal review (round %d): approved", ES: "✅ Revisión de panal (ronda %d): aprobado"},
+	ReviewChanges:  {EN: "✋ panal review (round %d): changes requested", ES: "✋ Revisión de panal (ronda %d): se piden cambios"},
+	ReviewFindings: {EN: "To change", ES: "Por cambiar"},
+	ReviewFooter:   {EN: "Reviewed at %s by %s, an agent session panal started.", ES: "Revisado en %s por %s, una sesión de agente que abrió panal."},
+	ReviewTellAuthor: {EN: "The review of pull request #%d (round %d, %s) asks for these changes:",
+		ES: "La revisión del pull request #%d (ronda %d, %s) pide estos cambios:"},
+	ReviewTellAuthorEnd: {EN: "Make them, commit and push to the same branch.",
+		ES: "Hazlos, haz commit y push a la misma rama."},
 
 	MenuPreferences:  {EN: "Preferences…", ES: "Preferencias…"},
 	MenuCheckUpdates: {EN: "Check for Updates…", ES: "Buscar actualizaciones…"},

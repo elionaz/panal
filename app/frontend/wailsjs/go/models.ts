@@ -74,6 +74,7 @@ export namespace forge {
 	    url: string;
 	    base: string;
 	    head: string;
+	    headSha?: string;
 	    review?: string;
 	    conflicts?: boolean;
 	    blocked?: boolean;
@@ -91,6 +92,7 @@ export namespace forge {
 	        this.url = source["url"];
 	        this.base = source["base"];
 	        this.head = source["head"];
+	        this.headSha = source["headSha"];
 	        this.review = source["review"];
 	        this.conflicts = source["conflicts"];
 	        this.blocked = source["blocked"];
@@ -1049,6 +1051,80 @@ export namespace protocol {
 		}
 	}
 	
+	export class Review {
+	    id: string;
+	    projectId: string;
+	    number: number;
+	    title?: string;
+	    url?: string;
+	    branch: string;
+	    base?: string;
+	    headSha: string;
+	    round: number;
+	    author?: string;
+	    worktreeId?: string;
+	    reviewer?: string;
+	    profileId?: string;
+	    reviewerWorktree?: string;
+	    state: string;
+	    summary?: string;
+	    findings?: string[];
+	    learnings?: string[];
+	    error?: string;
+	    warning?: string;
+	    // Go type: time
+	    startedAt: any;
+	    // Go type: time
+	    doneAt: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Review(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.projectId = source["projectId"];
+	        this.number = source["number"];
+	        this.title = source["title"];
+	        this.url = source["url"];
+	        this.branch = source["branch"];
+	        this.base = source["base"];
+	        this.headSha = source["headSha"];
+	        this.round = source["round"];
+	        this.author = source["author"];
+	        this.worktreeId = source["worktreeId"];
+	        this.reviewer = source["reviewer"];
+	        this.profileId = source["profileId"];
+	        this.reviewerWorktree = source["reviewerWorktree"];
+	        this.state = source["state"];
+	        this.summary = source["summary"];
+	        this.findings = source["findings"];
+	        this.learnings = source["learnings"];
+	        this.error = source["error"];
+	        this.warning = source["warning"];
+	        this.startedAt = this.convertValues(source["startedAt"], null);
+	        this.doneAt = this.convertValues(source["doneAt"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ForgeStatus {
 	    unavailable?: string;
 	    message?: string;
@@ -1066,6 +1142,7 @@ export namespace protocol {
 	    session?: string;
 	    result?: string;
 	    warning?: string;
+	    review?: Review;
 	
 	    static createFrom(source: any = {}) {
 	        return new ForgeStatus(source);
@@ -1089,6 +1166,7 @@ export namespace protocol {
 	        this.session = source["session"];
 	        this.result = source["result"];
 	        this.warning = source["warning"];
+	        this.review = this.convertValues(source["review"], Review);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1460,6 +1538,7 @@ export namespace protocol {
 	        this.autoApproveBots = source["autoApproveBots"];
 	    }
 	}
+	
 	export class Progress {
 	    state: string;
 	    value: number;

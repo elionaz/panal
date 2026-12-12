@@ -4,8 +4,8 @@
   // through the user's own gh / glab login (internal/forge); without one it
   // shows how to set it up, and on the base branch it shows nothing.
   import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
-  import { api, errorMessage, type ForgeComment, type ForgeStatus } from './api'
-  import { canMerge, commentPlace, forgeView, hostName, isMerged, mergeWarnings, prBody, prRef } from './forge'
+  import { api, errorMessage, type ForgeComment, type ForgeStatus, type Profile } from './api'
+  import { canMerge, commentPlace, forgeView, hostName, isMerged, mergeWarnings, prBody, prRef, reviewAgents, reviewView } from './forge'
   import { hasKey, locale, t, type Params } from './i18n.svelte'
   import { checksMessage, commentsMessage } from './review'
 
@@ -67,11 +67,16 @@
   let withSession = $state(true)
   let busy = $state(false)
   let notice = $state('')
+  // Review by another agent session (review.start).
+  let reviewing = $state(false)
+  let agents = $state<Profile[]>([])
+  let agent = $state('')
 
   const view = $derived(forgeView(status))
   const pr = $derived(status?.pr ?? null)
   const host = $derived(hostName(status))
   const ref = $derived(pr ? prRef(status?.kind, pr.number) : '')
+  const rv = $derived(reviewView(status?.review, pr))
 
   $effect(() => {
     available = view === 'pr'
@@ -137,7 +142,7 @@
     if (targetChanged) {
       status = null
       comments = null
-      commentsOpen = merging = creating = false
+      commentsOpen = merging = creating = reviewing = false
       notice = ''
       seq++ // an answer for the previous target is not this one's
       inFlight = again = false
@@ -191,6 +196,35 @@
         if (onMerged) onMerged(msg)
         else notice = msg
       }
+    } catch (e) {
+      if (tgt === target()) onError(errorMessage(e))
+    } finally {
+      busy = false
+    }
+  }
+
+  async function openReview() {
+    merging = creating = false
+    reviewing = !reviewing
+    if (!reviewing) return
+    agent = ''
+    try {
+      agents = reviewAgents(await api.listProfiles())
+    } catch (e) {
+      onError(errorMessage(e))
+    }
+  }
+
+  async function doReview() {
+    busy = true
+    const tgt = target()
+    const r = ref
+    try {
+      await api.reviewStart(sessionId ?? '', worktreeId ?? '', branch, agent)
+      if (tgt !== target()) return
+      reviewing = false
+      notice = t('pr.reviewStarted', { ref: r })
+      void load()
     } catch (e) {
       if (tgt === target()) onError(errorMessage(e))
     } finally {
@@ -279,10 +313,24 @@
           </span>
         {/if}
         {#if pr.review}<span class="review rv-{pr.review}">{tv(`pr.review.${pr.review}`)}</span>{/if}
+        {#if rv && status.review}
+          <span
+            class="review panal pv-{rv.state}"
+            class:stale={rv.stale}
+            title={[status.review.summary, status.review.error, status.review.warning, rv.stale ? t('pr.panal.staleHint') : '']
+              .filter(Boolean)
+              .join('\n\n')}
+          >
+            {tv(`pr.panal.${rv.state}`, { round: status.review.round })}{rv.stale ? ` · ${t('pr.panal.stale')}` : ''}
+          </span>
+        {/if}
         {#if canSend && pr.checks.state === 'failing' && canMerge(pr)}
           <button class="btn" disabled={sending} onclick={() => pr && send(checksMessage(status?.kind, pr, t))}>{t('pr.sendChecks', { name: sendTo })}</button>
         {/if}
         <span class="spacer"></span>
+        {#if canMerge(pr)}
+          <button class="btn" disabled={busy || rv?.state === 'running'} title={t('pr.reviewHint')} onclick={openReview}>{t('pr.review')}</button>
+        {/if}
         <button class="btn" onclick={toggleComments}>
           {commentsOpen ? t('pr.hideComments') : comments ? t('pr.comments', { n: comments.length }) : t('pr.showComments')}
         </button>
@@ -290,6 +338,22 @@
           <button class="btn" disabled={busy} onclick={openMerge}>{t('pr.merge', { host })}</button>
         {/if}
         <button class="btn" onclick={() => BrowserOpenURL(pr.url)}>{t('pr.openOn', { host })}</button>
+      </div>
+    {/if}
+
+    {#if reviewing && pr}
+      <div class="form">
+        <p>{t('pr.reviewInfo', { ref })}</p>
+        <div class="row">
+          <select bind:value={agent}>
+            <option value="">{t('pr.reviewSameAgent')}</option>
+            {#each agents as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn primary" disabled={busy} onclick={doReview}>{t('pr.doReview')}</button>
+          <button class="btn" onclick={() => (reviewing = false)}>{t('pr.cancel')}</button>
+        </div>
       </div>
     {/if}
 
@@ -456,6 +520,22 @@
   .ck-pending,
   .rv-review_required {
     color: var(--amber);
+  }
+  .pv-approved {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .pv-changes,
+  .pv-failed {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+  }
+  .pv-running {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 14%, transparent);
+  }
+  .review.stale {
+    opacity: 0.6;
   }
   .btn {
     flex: none;

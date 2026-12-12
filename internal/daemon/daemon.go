@@ -82,6 +82,7 @@ type Server struct {
 	trust    *repoconfig.Trust // worktree setup commands the user allowed
 	browsers browserState      // each session's own Chrome (browser.go)
 	flist    forgeListCache    // forge.list answers (forgelist.go)
+	reviews  *reviewBook       // reviews of pull requests (review.go)
 	cfg      Config
 	sock     string
 	projects *project.Registry
@@ -217,6 +218,7 @@ func New(cfg Config) (*Server, error) {
 		ports:    make(map[string]sessPort),
 		stopped:  make(map[string]bool),
 		origins:  make(map[string]string),
+		reviews:  loadReviews(cfg.Paths.Reviews()),
 		contFrom: make(map[string][]string),
 		store:    store,
 		history:  history.New(cfg.Paths.HistoryDir()),
@@ -384,6 +386,13 @@ func (s *Server) serveConn(conn net.Conn) {
 		case protocol.MethodMsgPeers, protocol.MethodMsgSend, protocol.MethodMsgList, protocol.MethodMsgTake, protocol.MethodMsgDeliver, protocol.MethodMsgAck, protocol.MethodMsgRelease:
 			// Need the connection (the caller is who sends or reads).
 			result, err := s.handleMsg(conn, req)
+			if werr := writeResponse(conn, req.ID, result, err); werr != nil {
+				return
+			}
+			continue
+		case protocol.MethodReviewSubmit:
+			// Needs the connection (the caller is the reviewer).
+			result, err := s.handleReview(conn, req)
 			if werr := writeResponse(conn, req.ID, result, err); werr != nil {
 				return
 			}

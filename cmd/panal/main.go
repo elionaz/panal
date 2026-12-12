@@ -99,6 +99,11 @@ Usage:
                                       its DevTools URL; mcp: the browser MCP server bound to it)
   panal mcp                        panal's MCP server on stdio (what agent sessions get):
                                       peers, msg_send, msg_read, wait, session_status, history
+  panal review start [--agent P] <sessionId>   another agent reviews the session's pull
+                                      request in a worktree of its own
+  panal review submit --verdict approve|changes --summary TEXT [--finding T]... [--learning T]...
+                                      a reviewer's verdict (inside its session)
+  panal review list [--json] [project]   the latest reviews
   panal launch [list] [--json]     sessions an outside bot (Grok Bot) asked for, waiting
                                       for your approval (also in the app)
   panal launch approve|reject <id>
@@ -235,6 +240,8 @@ func run(args []string) error {
 		return cmdMcp(ctx, c, rest)
 	case "handoff":
 		return cmdHandoff(ctx, c, rest)
+	case "review":
+		return cmdReview(ctx, c, rest)
 	case "kill":
 		if len(rest) != 1 {
 			return errors.New("usage: panal kill <sessionId>")

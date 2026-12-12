@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ForgeComment, ForgePR, ForgeStatus } from './api'
-import { canMerge, commentPlace, forgeView, hostName, isMerged, mergeWarnings, prBody, prRef } from './forge'
+import type { ForgeComment, ForgePR, ForgeStatus, Review } from './api'
+import { canMerge, commentPlace, forgeView, hostName, isMerged, mergeWarnings, prBody, prRef, reviewAgents, reviewView } from './forge'
 
 const pr = (over: Partial<ForgePR> = {}): ForgePR =>
   ({
@@ -67,5 +67,30 @@ describe('prBody', () => {
     expect(prBody('text', '### Agent sessions', false)).toBe('text')
     expect(prBody('text', undefined, true)).toBe('text')
     expect(prBody('text', '  ', true)).toBe('text')
+  })
+})
+
+describe('reviewView', () => {
+  const rv = (over: Partial<Review> = {}): Review => ({ id: 'r', number: 12, state: 'approved', headSha: 'aaa', round: 1, ...over }) as Review
+  it('is the latest review of this pull request', () => {
+    expect(reviewView(rv(), pr({ headSha: 'aaa' }))).toEqual({ state: 'approved', stale: false })
+    expect(reviewView(rv({ number: 3 }), pr())).toBeNull()
+    expect(reviewView(null, pr())).toBeNull()
+  })
+  it('is stale once the pull request moved on', () => {
+    expect(reviewView(rv(), pr({ headSha: 'bbb' }))).toEqual({ state: 'approved', stale: true })
+    expect(reviewView(rv({ state: 'running' }), pr({ headSha: 'bbb' }))?.stale).toBe(false)
+  })
+})
+
+describe('reviewAgents', () => {
+  it('leaves out shells and agents that cannot run', () => {
+    const ps = [
+      { id: 'claude', enabled: true, installed: true },
+      { id: 'shell', enabled: true, installed: true },
+      { id: 'codex', enabled: true, installed: false },
+      { id: 'gemini', enabled: false, installed: true },
+    ]
+    expect(reviewAgents(ps).map((p) => p.id)).toEqual(['claude'])
   })
 })

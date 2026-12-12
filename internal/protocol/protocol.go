@@ -157,16 +157,31 @@ const (
 	// user (launch.list, launch.decide); see Origin.
 	MethodLaunchList   = "launch.list"
 	MethodLaunchDecide = "launch.decide"
+
+	// Reviews of a session's pull request by another agent session (the
+	// reviewer): review.start launches it, the reviewer reports its
+	// verdict with review.submit (from inside its session), review.list
+	// is the latest ones.
+	MethodReviewStart  = "review.start"
+	MethodReviewSubmit = "review.submit"
+	MethodReviewList   = "review.list"
 )
 
 // Origins: who asked for a session when it was not the user (an outside
 // bot driving the panal CLI; SessionInfo.Origin, LaunchRequest.Origin).
 const OriginGrokBot = "grokbot"
 
+// OriginReviewer: a session panal started to review a pull request
+// (review.start).
+const OriginReviewer = "reviewer"
+
 // OriginName is how the user knows an origin's bot.
 func OriginName(origin string) string {
-	if origin == OriginGrokBot {
+	switch origin {
+	case OriginGrokBot:
 		return "Grok Bot"
+	case OriginReviewer:
+		return "Reviewer"
 	}
 	return origin
 }
@@ -599,6 +614,8 @@ type ForgeStatus struct {
 	// Warning: a step after the action failed (deleting the branch,
 	// reading the new state); the action itself succeeded.
 	Warning string `json:"warning,omitempty"`
+	// Review is the latest review of PR (review.start), nil for none.
+	Review *Review `json:"review,omitempty"`
 }
 
 // ForgeCommentsParams lists the comments of pull request Number.
@@ -968,6 +985,8 @@ const (
 	// id, Source the bot (an origin), ProfileID and SessionName the agent
 	// and its name, ProjectName where.
 	EventLaunch = "launch.changed"
+	// EventReview: a review of ProjectID started or ended (review.list).
+	EventReview = "review.changed"
 )
 
 // Event is pushed to events.subscribe streams.
@@ -1305,4 +1324,71 @@ type HandoffParams struct {
 	Keep      bool   `json:"keep,omitempty"`
 	Cols      uint16 `json:"cols,omitempty"`
 	Rows      uint16 `json:"rows,omitempty"`
+}
+
+// ReviewStartParams: review the open pull request of a session's (or a
+// worktree's) branch, in a new worktree at its head, with ProfileID (""
+// = the agent of the session that worked on it).
+type ReviewStartParams struct {
+	ForgeRef
+	ProfileID string `json:"profileId,omitempty"`
+}
+
+// Review verdicts (ReviewSubmitParams.Verdict).
+const (
+	VerdictApprove = "approve"
+	VerdictChanges = "changes"
+)
+
+// ReviewSubmitParams is the reviewer's verdict on the pull request it was
+// started for: Summary goes in the comment on the pull request, Findings
+// (the changes asked for) to the session that worked on it too, and
+// Learnings are lessons worth telling every session of the project.
+type ReviewSubmitParams struct {
+	Verdict   string   `json:"verdict"`
+	Summary   string   `json:"summary"`
+	Findings  []string `json:"findings,omitempty"`
+	Learnings []string `json:"learnings,omitempty"`
+}
+
+// ReviewListParams: the reviews of a project ("" for all), newest first.
+type ReviewListParams struct {
+	ProjectID string `json:"projectId,omitempty"`
+}
+
+// Review states.
+const (
+	ReviewRunning  = "running"
+	ReviewApproved = "approved"
+	ReviewChanges  = "changes"
+	ReviewFailed   = "failed"
+)
+
+// Review is one review of a pull request: the reviewer session's verdict
+// on HeadSHA. Round counts the reviews of the same pull request.
+type Review struct {
+	ID         string   `json:"id"`
+	ProjectID  string   `json:"projectId"`
+	Number     int      `json:"number"`
+	Title      string   `json:"title,omitempty"`
+	URL        string   `json:"url,omitempty"`
+	Branch     string   `json:"branch"`
+	Base       string   `json:"base,omitempty"`
+	HeadSHA    string   `json:"headSha"`
+	Round      int      `json:"round"`
+	Author     string   `json:"author,omitempty"`     // the session that worked on it
+	WorktreeID string   `json:"worktreeId,omitempty"` // its worktree
+	Reviewer   string   `json:"reviewer,omitempty"`   // the reviewer session
+	ProfileID  string   `json:"profileId,omitempty"`  // the reviewer's agent
+	ReviewerWT string   `json:"reviewerWorktree,omitempty"`
+	State      string   `json:"state"` // Review*
+	Summary    string   `json:"summary,omitempty"`
+	Findings   []string `json:"findings,omitempty"`
+	Learnings  []string `json:"learnings,omitempty"`
+	// Error: why a failed review failed; Warning: a step after the verdict
+	// that did not work (the comment, the message).
+	Error     string    `json:"error,omitempty"`
+	Warning   string    `json:"warning,omitempty"`
+	StartedAt time.Time `json:"startedAt"`
+	DoneAt    time.Time `json:"doneAt,omitzero"`
 }

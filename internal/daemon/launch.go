@@ -261,7 +261,7 @@ func (s *Server) botSessions(projectID string) int {
 	s.mu.Unlock()
 	n := 0
 	for _, id := range ids {
-		if s.sessionOrigin(id) != "" {
+		if o := s.sessionOrigin(id); o != "" && o != protocol.OriginReviewer {
 			n++
 		}
 	}

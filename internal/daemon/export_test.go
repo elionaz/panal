@@ -21,6 +21,14 @@ func SetAutoTiming(delay, quiet, retry time.Duration) func() {
 	}
 }
 
+// SetReviewCloseDelay shortens how long a reviewer stays after its
+// verdict; the returned func restores it.
+func SetReviewCloseDelay(d time.Duration) func() {
+	old := reviewCloseDelay.get()
+	reviewCloseDelay.set(d)
+	return func() { reviewCloseDelay.set(old) }
+}
+
 // AutoChainMax is the automatic-delivery chain limit.
 const AutoChainMax = autoChainMax
 

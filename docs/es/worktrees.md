@@ -329,6 +329,33 @@ sondeo periódico. Las CLIs se buscan en el `PATH` del shell de login, como los 
 repositorio es aquel al que se sube la rama: si en un esquema con fork ese es tu fork, los pull
 requests se buscan (y se abren) ahí. Los comentarios se leen en páginas de 100, todos.
 
+### Revisión por otro agente
+
+*Revisar…*, junto a un pull request abierto, hace que otro agente lo revise, con los agentes que
+ya usas (un perfil: tu plan de Claude, Codex, opencode…, sin clave de API). Elige el agente (por
+defecto el mismo de la sesión) y panal abre una sesión **revisora** en un worktree nuevo en el
+último commit del pull request, con una primera tarea que escribe panal: mirar los cambios (`git
+diff <merge-base>...HEAD`), correr los checks si quiere e informar. El revisor nunca hace commit,
+push ni comentarios por su cuenta; termina con:
+
+```sh
+panal review submit --verdict approve|changes --summary "<qué revisó y qué encontró>" \
+  [--finding "<un cambio que hay que hacer>"]... [--learning "<una regla para este proyecto>"]...
+```
+
+Después panal publica el veredicto como comentario en el pull request (*✅ Revisión de panal
+(ronda N): aprobado* o *✋ … se piden cambios*, con los hallazgos), le manda los hallazgos como
+mensaje a la sesión que trabajó en la rama (si los mensajes están activados; los arregla y hace
+push), cierra al revisor y elimina su worktree. Cambios muestra el último veredicto junto al
+estado; cuando llegan commits nuevos se marca *commit anterior*. Una nueva revisión del mismo pull
+request es la siguiente ronda, y al revisor se le dice qué pidieron las anteriores. Una revisión a
+la vez por pull request; si el revisor termina sin veredicto, la revisión queda como fallida.
+
+"Aprobado" es una marca propia de panal: GitHub no deja que una cuenta apruebe su propio pull
+request, y las sesiones los abren con tu cuenta. Solo una sesión que panal abrió como revisora de
+una revisión en curso puede dar su veredicto. Desde la terminal: `panal review start [--agent P]
+<sessionId>` y `panal review list [proyecto]`.
+
 ## En la app
 
 - Menú **+** del proyecto: tras elegir el agente, *Misma carpeta* o *Worktree nuevo* (rama editable
