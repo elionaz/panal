@@ -21,7 +21,7 @@ func (g *github) Kind() string { return GitHub }
 func (g *github) Tool() string { return "gh" }
 func (g *github) repo() string { return g.remote.Path }
 
-const ghPRFields = "number,title,state,isDraft,url,baseRefName,headRefName,isCrossRepository,reviewDecision,mergeable,mergeStateStatus,statusCheckRollup"
+const ghPRFields = "number,title,state,isDraft,url,baseRefName,headRefName,headRefOid,isCrossRepository,reviewDecision,mergeable,mergeStateStatus,statusCheckRollup"
 
 type ghPR struct {
 	Number      int    `json:"number"`
@@ -31,6 +31,7 @@ type ghPR struct {
 	URL         string `json:"url"`
 	BaseRefName string `json:"baseRefName"`
 	HeadRefName string `json:"headRefName"`
+	HeadRefOid  string `json:"headRefOid"`
 	// IsCrossRepository: the head is a fork's branch (same name, someone
 	// else's pull request).
 	IsCrossRepository bool   `json:"isCrossRepository"`
@@ -48,7 +49,7 @@ type ghPR struct {
 }
 
 func (p ghPR) toPR() *PR {
-	pr := &PR{Number: p.Number, Title: p.Title, URL: p.URL, Base: p.BaseRefName, Head: p.HeadRefName,
+	pr := &PR{Number: p.Number, Title: p.Title, URL: p.URL, Base: p.BaseRefName, Head: p.HeadRefName, HeadSHA: p.HeadRefOid,
 		Conflicts: p.Mergeable == "CONFLICTING" || p.MergeStateStatus == "DIRTY",
 		Blocked:   p.MergeStateStatus == "BLOCKED"}
 	switch {
@@ -120,7 +121,7 @@ const (
 	ghAllLimit  = 300
 	// ghLightFields: enough to name and link a pull request that is not
 	// open (no checks, review or merge state, which cost the most).
-	ghLightFields = "number,title,state,isDraft,url,baseRefName,headRefName,isCrossRepository"
+	ghLightFields = "number,title,state,isDraft,url,baseRefName,headRefName,headRefOid,isCrossRepository"
 )
 
 // Statuses lists the repository's open pull requests (with checks) and
@@ -332,6 +333,11 @@ func (g *github) Create(ctx context.Context, p CreateParams) error {
 		args = append(args, "--draft")
 	}
 	_, err := g.run(ctx, args...)
+	return err
+}
+
+func (g *github) Comment(ctx context.Context, number int, body string) error {
+	_, err := g.run(ctx, "pr", "comment", strconv.Itoa(number), "-R", g.repo(), "--body", body)
 	return err
 }
 

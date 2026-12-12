@@ -56,7 +56,10 @@ type PR struct {
 	URL    string `json:"url"`
 	Base   string `json:"base"`
 	Head   string `json:"head"`
-	Review string `json:"review,omitempty"` // Review*
+	// HeadSHA is the commit the pull request's branch points to on the
+	// host (empty when the host did not say).
+	HeadSHA string `json:"headSha,omitempty"`
+	Review  string `json:"review,omitempty"` // Review*
 	// Conflicts: the host says it does not merge cleanly.
 	Conflicts bool `json:"conflicts,omitempty"`
 	// Blocked: the host refuses the merge for now (rules, approvals…).
@@ -135,6 +138,8 @@ type Forge interface {
 	// auto-merge) keeps it.
 	Merge(ctx context.Context, number int, method, head string, deleteBranch bool) (MergeResult, error)
 	Create(ctx context.Context, p CreateParams) error
+	// Comment adds a conversation comment to the pull request.
+	Comment(ctx context.Context, number int, body string) error
 }
 
 // For is the forge of the repository remote points to (remoteURL), run

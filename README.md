@@ -88,7 +88,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
 - **Pull requests on GitHub and GitLab** from the **Changes** tab, for worktrees and for the
   branch your main folder is on: state, checks and review, the comments (line comments jump to the
   file), merging on the host, and opening a new one with a suggested title and description. It
-  uses your own `gh` / `glab` login; panal stores no tokens.
+  uses your own `gh` / `glab` login; panal stores no tokens. *Review…* has another of your agents
+  review it in a worktree of its own: its verdict is posted on the pull request and the changes it
+  asks for go back to the session that made it.
 - **Messages between sessions**: the agents of a project can write to each other
   (`panal msg send`, `panal wait`); Claude Code gets its messages by itself, other agents
   read them with `panal msg read`. Each project is **automatic** (messages reach and wake their

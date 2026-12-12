@@ -691,6 +691,28 @@ func (c *Client) MsgSend(ctx context.Context, p protocol.MsgSendParams) ([]mailb
 	return r.Messages, err
 }
 
+// ReviewStart starts a review of the pull request of a session's branch.
+func (c *Client) ReviewStart(ctx context.Context, p protocol.ReviewStartParams) (protocol.Review, error) {
+	var r protocol.Review
+	err := c.Call(ctx, protocol.MethodReviewStart, p, &r)
+	return r, err
+}
+
+// ReviewSubmit reports a reviewer session's verdict (from inside it).
+func (c *Client) ReviewSubmit(ctx context.Context, p protocol.ReviewSubmitParams) (protocol.Review, error) {
+	var r protocol.Review
+	err := c.Call(ctx, protocol.MethodReviewSubmit, p, &r)
+	return r, err
+}
+
+// Reviews lists the reviews of a project (id or name; "" for all), newest
+// first.
+func (c *Client) Reviews(ctx context.Context, projectID string) ([]protocol.Review, error) {
+	var r []protocol.Review
+	err := c.Call(ctx, protocol.MethodReviewList, protocol.ReviewListParams{ProjectID: projectID}, &r)
+	return r, err
+}
+
 // MsgList lists messages (a session sees only its own).
 func (c *Client) MsgList(ctx context.Context, p protocol.MsgListParams) ([]mailbox.Message, error) {
 	var r protocol.MsgList

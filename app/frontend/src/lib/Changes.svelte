@@ -33,6 +33,8 @@
      * pull request block, which talks to the host (gitStamp changes on every
      * edited file). */
     prStamp?: string
+    /** Changes when a review starts or ends: the pull request block reloads. */
+    reviewStamp?: number
     /** Open the remove confirmation right away. */
     startRemove?: boolean
     onError: (msg: string) => void
@@ -45,7 +47,7 @@
     sendTo?: string
   }
 
-  let { sessionId, worktreeId, live = false, sharedWith = [], onMoveToWorktree, gitStamp, prStamp, startRemove = false, onError, onRemoved, onClose, sendTo = '' }: Props =
+  let { sessionId, worktreeId, live = false, sharedWith = [], onMoveToWorktree, gitStamp, prStamp, reviewStamp = 0, startRemove = false, onError, onRemoved, onClose, sendTo = '' }: Props =
     $props()
 
   const STYLE_KEY = 'panal.diffStyle'
@@ -638,7 +640,7 @@
       branch={prBranch}
       {sessionId}
       {worktreeId}
-      reloadKey={`${prStamp ?? diff.branch}|${diff.branch}|${refreshTick}`}
+      reloadKey={`${prStamp ?? diff.branch}|${diff.branch}|${refreshTick}|${reviewStamp}`}
       {onError}
       onSelectFile={(p) => {
         if (diff?.files.some((f) => f.path === p)) selectedPath = p

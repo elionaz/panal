@@ -148,6 +148,8 @@ export function ResumeAll():Promise<protocol.SessionBatch>;
 
 export function ResumeHistory(arg1:string,arg2:number,arg3:number):Promise<protocol.SessionInfo>;
 
+export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string):Promise<protocol.Review>;
+
 export function SaveInstruction(arg1:protocol.InstructionTopic,arg2:string,arg3:string):Promise<protocol.Instructions>;
 
 export function SaveProfile(arg1:profile.Entry):Promise<Array<profile.Profile>>;

@@ -191,6 +191,9 @@ func (p Paths) SessionKey() string { return filepath.Join(p.RuntimeDir, "session
 // Messages holds the messages between sessions (panal msg).
 func (p Paths) Messages() string { return filepath.Join(p.RuntimeDir, "messages.json") }
 
+// Reviews holds the reviews of pull requests (internal/daemon/review.go).
+func (p Paths) Reviews() string { return filepath.Join(p.RuntimeDir, "reviews.json") }
+
 // ScrollbackDir holds each persisted session's scrollback (<id>.log).
 func (p Paths) ScrollbackDir() string { return filepath.Join(p.RuntimeDir, "scrollback") }
 

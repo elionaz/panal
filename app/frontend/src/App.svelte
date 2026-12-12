@@ -103,6 +103,8 @@
   /** The past-sessions view; historyStamp bumps on history.changed. */
   let historyOpen = $state(false)
   let historyStamp = $state(0)
+  /** Bumped on review.changed: the shown pull request reloads its review. */
+  let reviewStamp = $state(0)
   /** Who wrote to whom lately (sidebar), the open project conversation and
    * its reload stamp, and messages.auto_deliver (projects that did not choose). */
   let msgActivity = $state<Record<string, MsgActivity>>({})
@@ -968,6 +970,9 @@
       case 'launch.changed':
         refreshLaunches()
         break
+      case 'review.changed':
+        reviewStamp++
+        break
       case 'message.changed':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, msgPending: ev.msgPending ?? 0, msgHold: ev.msgHold ?? '' } : s))
         msgStamps[ev.sessionId] = (msgStamps[ev.sessionId] ?? 0) + 1
@@ -1301,6 +1306,7 @@
                       : undefined}
                     gitStamp={selected.git ? `${selected.git.head ?? ''}|${selected.git.files}|${selected.git.uncommitted}|${selected.git.ahead}` : ''}
                     prStamp={selected.git ? `${selected.git.head ?? ''}|${selected.git.ahead}` : ''}
+                    {reviewStamp}
                     sendTo={selected.state !== 'exited' && !isShellSession(selected) ? sessionTitle(selected) : ''}
                     onError={showError}
                     onRemoved={() => {

@@ -321,6 +321,32 @@ no polling. The CLIs are found through the login shell's `PATH`, like the agents
 is the one the branch is pushed to: in a fork setup where that is your fork, pull requests are
 looked up (and opened) there. Comments are read in pages of 100, all of them.
 
+### Review by another agent
+
+*Review…* next to an open pull request has another agent review it, with the agents you already
+use (a profile: your Claude, Codex, opencode… plan, no API key). Pick the agent (by default the
+same one as the session) and panal opens a **reviewer** session in a new worktree at the pull
+request's latest commit, with a first task it writes: look at the changes (`git diff
+<merge-base>...HEAD`), run the checks if it wants, and report. The reviewer never commits, pushes
+or comments itself; it ends with:
+
+```sh
+panal review submit --verdict approve|changes --summary "<what it checked and found>"   [--finding "<a change that must be made>"]... [--learning "<a rule for this project>"]...
+```
+
+panal then posts the verdict as a comment on the pull request (*✅ panal review (round N):
+approved* or *✋ … changes requested*, with the findings), sends the findings to the session that
+worked on the branch as a message (when messages are on; it fixes them and pushes), closes the
+reviewer and removes its worktree. Changes shows the latest verdict next to the state; once new
+commits arrive it is marked *older commit*. A new review of the same pull request is the next
+round, and the reviewer is told what earlier rounds asked for. One review at a time per pull
+request; a reviewer that ends without a verdict marks the review failed.
+
+"Approved" is panal's own mark: GitHub does not let an account approve its own pull request, and
+the sessions open them with your account. Only a session panal started as the reviewer of a
+review in progress can submit its verdict. From the terminal: `panal review start [--agent P]
+<sessionId>` and `panal review list [project]`.
+
 ## In the app
 
 - A project's **+** menu: after picking the agent, choose same folder or new worktree (an editable,

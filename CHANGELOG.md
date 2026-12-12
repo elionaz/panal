@@ -8,6 +8,16 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Review a pull request with another agent**: *Review…* next to an open pull request (or
+  `panal review start <session>`) opens a reviewer session, with the agent you pick among your
+  own, in a new worktree at the pull request's latest commit. It reports with `panal review
+  submit`; panal posts the verdict as a comment on the pull request, sends the changes it asks for
+  to the session that worked on the branch, then closes the reviewer and removes its worktree.
+  Changes shows the latest verdict (*approved by the reviewer*, *changes asked*), and each new
+  review of the same pull request is a new round that knows what the earlier ones asked for.
+
 ## [1.8.0] - 2026-12-10
 
 ### Added

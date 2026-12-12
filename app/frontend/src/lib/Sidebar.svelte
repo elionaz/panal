@@ -2,7 +2,7 @@
   import { IS_MAC, keyLabel } from './platform'
   import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import { permHelp } from './permission'
-  import { originName } from './launch'
+  import { REVIEWER_ORIGIN, originName } from './launch'
   import {
     api,
     attentionLabel,
@@ -51,6 +51,14 @@
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
   import { clampSidebar, loadSidebarWidth, saveSidebarWidth, SIDEBAR_DEFAULT } from './sidebarwidth'
+
+  /** Who started a session that the user did not: a bot, or panal's reviewer. */
+  function originLabel(origin: string): string {
+    return origin === REVIEWER_ORIGIN ? t('session.reviewer') : originName(origin)
+  }
+  function originTitle(origin: string): string {
+    return origin === REVIEWER_ORIGIN ? t('session.reviewerHint') : t('session.fromBot', { who: originName(origin) })
+  }
 
   interface Props {
     projects: Project[]
@@ -338,7 +346,7 @@
   function tooltip(s: Session): string {
     let base = `${stateLabel(s)} · ${[s.cmd, displayArgs(s.args)].filter(Boolean).join(' ')} · ${s.cwd} · ${s.id}`
     if (permHelp(s.permission)) base = `${permHelp(s.permission)}\n${base}`
-    if (s.origin) base = `${t('session.fromBot', { who: originName(s.origin) })}\n${base}`
+    if (s.origin) base = `${originTitle(s.origin)}\n${base}`
     if (s.state === 'suspended') {
       const at = s.suspendedAt ? new Date(s.suspendedAt).toLocaleString() : ''
       base = `${t('sidebar.suspendedSince', { at })}\n${base}`
@@ -833,7 +841,7 @@
                       >
                     {/if}
                     {#if s.permission === 'bypass'}<span class="perm" title={permHelp(s.permission)}>⚠</span>{/if}
-                    {#if s.origin}<span class="origin" title={t('session.fromBot', { who: originName(s.origin) })}>{originName(s.origin)}</span>{/if}
+                    {#if s.origin}<span class="origin" title={originTitle(s.origin)}>{originLabel(s.origin)}</span>{/if}
                     {#if s.git && s.git.files > 0}
                       <span class="changes" title={changesTitle(s)}>{changesLabel(s.git)}</span>
                     {/if}

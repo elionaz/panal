@@ -50,6 +50,7 @@ export type PRResult = gitx.PRResult
 export type ForgeStatus = Omit<protocol.ForgeStatus, 'convertValues'>
 export type ForgePR = Omit<forge.PR, 'convertValues'>
 export type ForgeComment = Omit<forge.Comment, 'convertValues'>
+export type Review = Omit<protocol.Review, 'convertValues'>
 export type ForgeList = Omit<protocol.ForgeList, 'convertValues'>
 export type ForgeListItem = Omit<protocol.ForgeListItem, 'convertValues'>
 /** In-app updates (Sparkle). reason: '' (enabled) | unsupported | nobundle | nokey | error | starting. */
@@ -106,6 +107,7 @@ export interface DaemonEvent extends Live {
     | 'history.changed'
     | 'message.sent'
     | 'launch.changed'
+    | 'review.changed'
   sessionId: string
   /** The session's display name (session.renamed: the new one; absent: reset). */
   sessionName?: string
@@ -279,6 +281,8 @@ export const api = {
   /** branch: another branch the session worked on ('' = the one it is on). */
   forgeStatus: (sessionId: string, worktreeId: string, branch = ''): Promise<ForgeStatus> =>
     App.ForgeStatus(sessionId, worktreeId, branch),
+  reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string): Promise<Review> =>
+    App.ReviewStart(sessionId, worktreeId, branch, profileId),
   forgeComments: (sessionId: string, worktreeId: string, n: number, branch = ''): Promise<ForgeComment[]> =>
     App.ForgeComments(sessionId, worktreeId, branch, n),
   /** The pull requests of every branch the session's folder worked on. */

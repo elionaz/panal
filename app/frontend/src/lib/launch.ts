@@ -4,3 +4,6 @@
 export function originName(origin: string | undefined): string {
   return origin === 'grokbot' ? 'Grok Bot' : (origin ?? '')
 }
+
+/** A session panal started to review a pull request (review.start). */
+export const REVIEWER_ORIGIN = 'reviewer'

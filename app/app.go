@@ -1016,6 +1016,18 @@ func (a *App) ForgeStatus(sessionID, worktreeID, branch string) (protocol.ForgeS
 	return out, err
 }
 
+// ReviewStart has another agent session (profileID; "" = the session's
+// own agent) review the pull request of the branch.
+func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID string) (protocol.Review, error) {
+	var out protocol.Review
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ReviewStart(ctx, protocol.ReviewStartParams{
+			ForgeRef: protocol.ForgeRef{SessionID: sessionID, WorktreeID: worktreeID, Branch: branch}, ProfileID: profileID})
+		return err
+	})
+	return out, err
+}
+
 // ForgeComments lists the comments and reviews of pull request number.
 func (a *App) ForgeComments(sessionID, worktreeID, branch string, number int) ([]forge.Comment, error) {
 	var out []forge.Comment

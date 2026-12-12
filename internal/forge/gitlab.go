@@ -31,6 +31,7 @@ type glMR struct {
 	WebURL              string `json:"web_url"`
 	TargetBranch        string `json:"target_branch"`
 	SourceBranch        string `json:"source_branch"`
+	SHA                 string `json:"sha"`
 	SourceProjectID     int    `json:"source_project_id"`
 	TargetProjectID     int    `json:"target_project_id"`
 	HasConflicts        bool   `json:"has_conflicts"`
@@ -41,7 +42,7 @@ type glMR struct {
 }
 
 func (m glMR) toPR() *PR {
-	pr := &PR{Number: m.IID, Title: m.Title, URL: m.WebURL, Base: m.TargetBranch, Head: m.SourceBranch,
+	pr := &PR{Number: m.IID, Title: m.Title, URL: m.WebURL, Base: m.TargetBranch, Head: m.SourceBranch, HeadSHA: m.SHA,
 		Conflicts: m.HasConflicts || m.DetailedMergeStatus == "conflict"}
 	switch {
 	case m.State == "merged":
@@ -236,6 +237,11 @@ func (g *gitlab) Create(ctx context.Context, p CreateParams) error {
 		args = append(args, "--draft")
 	}
 	_, err := g.run(ctx, args...)
+	return err
+}
+
+func (g *gitlab) Comment(ctx context.Context, number int, body string) error {
+	_, err := g.run(ctx, "mr", "note", strconv.Itoa(number), "-R", g.repo(), "--message", body)
 	return err
 }
 
