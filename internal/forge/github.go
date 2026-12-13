@@ -46,6 +46,10 @@ type ghPR struct {
 		Conclusion string `json:"conclusion"` // CheckRun: SUCCESS | FAILURE | NEUTRAL | SKIPPED …
 		State      string `json:"state"`      // StatusContext: SUCCESS | FAILURE | ERROR | PENDING | EXPECTED
 	} `json:"statusCheckRollup"`
+	Author struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 func (p ghPR) toPR() *PR {
@@ -160,6 +164,50 @@ func (g *github) Statuses(ctx context.Context, branches []string) (map[string]*P
 	}
 	// A full open listing could hide an older open one: not complete then.
 	return out, len(all) < ghAllLimit && len(open) < ghOpenLimit, nil
+}
+
+// ghProjectFields: what a project's pull request list shows.
+const (
+	ghProjectFields = ghPRFields + ",author,updatedAt"
+	ghProjectLight  = ghLightFields + ",author,updatedAt"
+)
+
+func (p ghPR) toProjectPR() PR {
+	pr := *p.toPR()
+	pr.Author, pr.UpdatedAt, pr.Fork = p.Author.Login, p.UpdatedAt, p.IsCrossRepository
+	return pr
+}
+
+func (g *github) ListPRs(ctx context.Context, open bool, limit int) ([]PR, error) {
+	var prs []ghPR
+	var err error
+	if open {
+		prs, err = g.list(ctx, "open", limit, ghProjectFields)
+	} else {
+		// merged and closed: "closed" lists both.
+		prs, err = g.list(ctx, "closed", limit, ghProjectLight)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PR, 0, len(prs))
+	for _, p := range prs {
+		out = append(out, p.toProjectPR())
+	}
+	return out, nil
+}
+
+func (g *github) PR(ctx context.Context, number int) (*PR, error) {
+	out, err := g.run(ctx, "pr", "view", strconv.Itoa(number), "-R", g.repo(), "--json", ghProjectFields)
+	if err != nil {
+		return nil, err
+	}
+	var p ghPR
+	if err := json.Unmarshal(out, &p); err != nil {
+		return nil, fmt.Errorf("gh pr view: %w", err)
+	}
+	pr := p.toProjectPR()
+	return &pr, nil
 }
 
 func (g *github) list(ctx context.Context, state string, limit int, fields string) ([]ghPR, error) {

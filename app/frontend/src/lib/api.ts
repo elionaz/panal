@@ -52,6 +52,9 @@ export type ForgePR = Omit<forge.PR, 'convertValues'>
 export type ForgeComment = Omit<forge.Comment, 'convertValues'>
 export type Review = Omit<protocol.Review, 'convertValues'>
 export type Learning = Omit<protocol.Learning, 'convertValues'>
+export type ForgeProject = Omit<protocol.ForgeProject, 'convertValues'>
+export type ForgeProjectItem = Omit<protocol.ForgeProjectItem, 'convertValues'>
+export type ProjectReviewer = Omit<protocol.ProjectReviewer, 'convertValues'>
 export type ForgeList = Omit<protocol.ForgeList, 'convertValues'>
 export type ForgeListItem = Omit<protocol.ForgeListItem, 'convertValues'>
 /** In-app updates (Sparkle). reason: '' (enabled) | unsupported | nobundle | nokey | error | starting. */
@@ -110,6 +113,7 @@ export interface DaemonEvent extends Live {
     | 'launch.changed'
     | 'review.changed'
     | 'learning.changed'
+    | 'forge.project.changed'
   sessionId: string
   /** The session's display name (session.renamed: the new one; absent: reset). */
   sessionName?: string
@@ -132,6 +136,8 @@ export interface DaemonEvent extends Live {
   projectId?: string
   /** message.changed: messages waiting for sessionId. */
   msgPending?: number
+  /** forge.project.changed: open pull requests of projectId. */
+  prCount?: number
   /** message.changed: why they wait (SessionInfo.msgHold). */
   msgHold?: string
   /** message.sent: who wrote to whom (session ids or "user"), their names,
@@ -285,6 +291,8 @@ export const api = {
     App.ForgeStatus(sessionId, worktreeId, branch),
   learnings: (projectId = ''): Promise<Learning[]> => App.Learnings(projectId),
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
+  forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
+  reviewStartPR: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewStartPR(projectId, n, profileId),
   reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string): Promise<Review> =>
     App.ReviewStart(sessionId, worktreeId, branch, profileId),
   forgeComments: (sessionId: string, worktreeId: string, n: number, branch = ''): Promise<ForgeComment[]> =>

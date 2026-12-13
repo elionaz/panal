@@ -110,6 +110,7 @@ const (
 	// glab), for a session's or worktree's branch.
 	MethodForgeStatus   = "forge.status"
 	MethodForgeList     = "forge.list"
+	MethodForgeProject  = "forge.project"
 	MethodForgeComments = "forge.comments"
 	MethodForgeMerge    = "forge.merge"
 	MethodForgeCreate   = "forge.create"
@@ -566,6 +567,10 @@ type WorktreePRParams struct {
 type ForgeRef struct {
 	SessionID  string `json:"sessionId,omitempty"`
 	WorktreeID string `json:"worktreeId,omitempty"`
+	// ProjectID with Number: that pull request of the project's
+	// repository, whoever opened it (review.start).
+	ProjectID string `json:"projectId,omitempty"`
+	Number    int    `json:"number,omitempty"`
 	// Branch picks another branch the worktree worked on (one of its
 	// Branches); empty means the branch it is on now.
 	Branch string `json:"branch,omitempty"`
@@ -1003,6 +1008,9 @@ const (
 	EventLaunch = "launch.changed"
 	// EventReview: a review of ProjectID started or ended (review.list).
 	EventReview = "review.changed"
+	// EventForgeProject: the open pull requests of ProjectID changed
+	// (forge.project); PRCount is how many are open.
+	EventForgeProject = "forge.project.changed"
 	// EventLearnings: the learnings of ProjectID changed (learning.list);
 	// Raised: a new one waits for the user.
 	EventLearnings = "learning.changed"
@@ -1060,6 +1068,8 @@ type Event struct {
 	BrowserURL string `json:"browserUrl,omitempty"`
 	// Stopped (session.state to exited): panal ended it.
 	Stopped bool `json:"stopped,omitempty"`
+	// PRCount (forge.project.changed): open pull requests of ProjectID.
+	PRCount *int `json:"prCount,omitempty"`
 	// Live is filled in session.activity and session.state events.
 	Live
 }
@@ -1450,4 +1460,56 @@ type LearningDecideParams struct {
 	Accept bool   `json:"accept,omitempty"`
 	Text   string `json:"text,omitempty"`
 	Remove bool   `json:"remove,omitempty"`
+}
+
+// ForgeProjectParams asks for a project's pull requests; Refresh skips
+// the cached answer.
+type ForgeProjectParams struct {
+	ProjectID string `json:"projectId"`
+	Refresh   bool   `json:"refresh,omitempty"`
+}
+
+// ForgeProject is forge.project's result: the open pull requests of the
+// project's repository, whoever opened them, the latest merged or closed
+// ones, and its reviewer.
+type ForgeProject struct {
+	ProjectID string `json:"projectId"`
+	// Unavailable, Message, UnavailableData: as in ForgeStatus (no remote,
+	// no gh / glab, not logged in…); the lists are empty then.
+	Unavailable     string             `json:"unavailable,omitempty"`
+	Message         string             `json:"message,omitempty"`
+	UnavailableData any                `json:"unavailableData,omitempty"`
+	Kind            string             `json:"kind,omitempty"`
+	Tool            string             `json:"tool,omitempty"`
+	Open            []ForgeProjectItem `json:"open"`
+	Recent          []ForgeProjectItem `json:"recent"`
+	Reviewer        ProjectReviewer    `json:"reviewer"`
+	// At: when the host was asked (the answer may be cached).
+	At time.Time `json:"at"`
+}
+
+// ForgeProjectItem is one pull request of a project, with the panal
+// session whose branch it is (if any) and the reviewer's latest review.
+type ForgeProjectItem struct {
+	PR          forge.PR `json:"pr"`
+	SessionID   string   `json:"sessionId,omitempty"`
+	SessionName string   `json:"sessionName,omitempty"`
+	WorktreeID  string   `json:"worktreeId,omitempty"`
+	Review      *Review  `json:"review,omitempty"`
+}
+
+// ProjectReviewer is a project's reviewer as it applies (its own
+// settings, the general ones for the rest), what it is doing, and the
+// learnings waiting for the user.
+type ProjectReviewer struct {
+	Auto      bool   `json:"auto"`
+	Agent     string `json:"agent"`
+	Rounds    int    `json:"rounds"`
+	Merge     bool   `json:"merge"`
+	Learnings string `json:"learnings"`
+	// Own: the project sets some of them itself.
+	Own bool `json:"own,omitempty"`
+	// Running: reviews in progress.
+	Running          []Review `json:"running"`
+	PendingLearnings int      `json:"pendingLearnings"`
 }

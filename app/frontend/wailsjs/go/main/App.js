@@ -90,6 +90,10 @@ export function ForgeMerge(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
   return window['go']['main']['App']['ForgeMerge'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 }
 
+export function ForgeProject(arg1, arg2) {
+  return window['go']['main']['App']['ForgeProject'](arg1, arg2);
+}
+
 export function ForgeStatus(arg1, arg2, arg3) {
   return window['go']['main']['App']['ForgeStatus'](arg1, arg2, arg3);
 }
@@ -288,6 +292,10 @@ export function ResumeHistory(arg1, arg2, arg3) {
 
 export function ReviewStart(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ReviewStart'](arg1, arg2, arg3, arg4);
+}
+
+export function ReviewStartPR(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ReviewStartPR'](arg1, arg2, arg3);
 }
 
 export function SaveInstruction(arg1, arg2, arg3) {

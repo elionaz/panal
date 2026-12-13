@@ -187,6 +187,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.reviewStart(p)
+	case protocol.MethodForgeProject:
+		p, err := decode[protocol.ForgeProjectParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.forgeProject(p)
 	case protocol.MethodLearningList:
 		p, err := decode[protocol.LearningListParams](req.Params)
 		if err != nil {

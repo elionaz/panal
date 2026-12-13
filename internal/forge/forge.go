@@ -65,6 +65,11 @@ type PR struct {
 	// Blocked: the host refuses the merge for now (rules, approvals…).
 	Blocked bool   `json:"blocked,omitempty"`
 	Checks  Checks `json:"checks"`
+	// Author (login) and UpdatedAt: set by ProjectLister.
+	Author    string    `json:"author,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+	// Fork: the branch is in someone else's copy of the repository.
+	Fork bool `json:"fork,omitempty"`
 }
 
 // Checks summarises CI (GitHub checks and statuses, GitLab pipeline).
@@ -118,6 +123,15 @@ type CreateParams struct {
 // branch left out has none (else the caller asks Status for those).
 type Lister interface {
 	Statuses(ctx context.Context, branches []string) (prs map[string]*PR, complete bool, err error)
+}
+
+// ProjectLister is a Forge that lists the repository's pull requests,
+// whoever opened them: ListPRs those open (open: true, drafts too, with
+// checks and review) or the latest merged or closed ones, newest first;
+// PR is one by number.
+type ProjectLister interface {
+	ListPRs(ctx context.Context, open bool, limit int) ([]PR, error)
+	PR(ctx context.Context, number int) (*PR, error)
 }
 
 type Forge interface {

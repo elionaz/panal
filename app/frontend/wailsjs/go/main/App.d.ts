@@ -54,6 +54,8 @@ export function ForgeList(arg1:string,arg2:string,arg3:boolean):Promise<protocol
 
 export function ForgeMerge(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string,arg7:boolean):Promise<protocol.ForgeStatus>;
 
+export function ForgeProject(arg1:string,arg2:boolean):Promise<protocol.ForgeProject>;
+
 export function ForgeStatus(arg1:string,arg2:string,arg3:string):Promise<protocol.ForgeStatus>;
 
 export function GetSettings():Promise<settings.Settings>;
@@ -153,6 +155,8 @@ export function ResumeAll():Promise<protocol.SessionBatch>;
 export function ResumeHistory(arg1:string,arg2:number,arg3:number):Promise<protocol.SessionInfo>;
 
 export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string):Promise<protocol.Review>;
+
+export function ReviewStartPR(arg1:string,arg2:number,arg3:string):Promise<protocol.Review>;
 
 export function SaveInstruction(arg1:protocol.InstructionTopic,arg2:string,arg3:string):Promise<protocol.Instructions>;
 

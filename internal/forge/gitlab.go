@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -39,6 +40,54 @@ type glMR struct {
 	HeadPipeline        *struct {
 		Status string `json:"status"`
 	} `json:"head_pipeline"`
+	Author struct {
+		Username string `json:"username"`
+	} `json:"author"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (m glMR) toProjectPR() PR {
+	pr := *m.toPR()
+	pr.Author, pr.UpdatedAt, pr.Fork = m.Author.Username, m.UpdatedAt, m.SourceProjectID != m.TargetProjectID
+	return pr
+}
+
+// ListPRs: the list leaves out pipelines and merge details (one call per
+// merge request would be needed); the open ones show what it has.
+func (g *gitlab) ListPRs(ctx context.Context, open bool, limit int) ([]PR, error) {
+	var out []PR
+	states := []string{"opened"}
+	if !open {
+		states = []string{"merged", "closed"}
+	}
+	for _, st := range states {
+		q := url.Values{"state": {st}, "order_by": {"updated_at"}, "sort": {"desc"}, "per_page": {strconv.Itoa(limit)}}
+		b, err := g.api(ctx, g.project()+"/merge_requests?"+q.Encode())
+		if err != nil {
+			return nil, err
+		}
+		var mrs []glMR
+		if err := json.Unmarshal(b, &mrs); err != nil {
+			return nil, fmt.Errorf("glab api merge_requests: %w", err)
+		}
+		for _, m := range mrs {
+			out = append(out, m.toProjectPR())
+		}
+	}
+	if !open {
+		slices.SortFunc(out, func(a, b PR) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+		out = out[:min(len(out), limit)]
+	}
+	return out, nil
+}
+
+func (g *gitlab) PR(ctx context.Context, number int) (*PR, error) {
+	m, err := g.mr(ctx, number)
+	if err != nil {
+		return nil, err
+	}
+	pr := m.toProjectPR()
+	return &pr, nil
 }
 
 func (m glMR) toPR() *PR {

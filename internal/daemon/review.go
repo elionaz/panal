@@ -142,6 +142,12 @@ func (s *Server) reviewList(p protocol.ReviewListParams) ([]protocol.Review, err
 
 // refProject is the project of a forge.* reference.
 func (s *Server) refProject(ref protocol.ForgeRef) string {
+	if ref.ProjectID != "" {
+		if proj, err := s.projects.Get(ref.ProjectID); err == nil {
+			return proj.ID
+		}
+		return ""
+	}
 	if ref.WorktreeID != "" {
 		if rec, err := s.wts.Get(ref.WorktreeID); err == nil {
 			return rec.ProjectID
@@ -168,17 +174,35 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	if p.SessionID != "" && s.sessionOrigin(p.SessionID) == protocol.OriginReviewer {
 		return protocol.Review{}, errors.New("this session is a reviewer: review the session that worked on the branch")
 	}
-	t, err := s.forgeTarget(ctx, p.ForgeRef)
+	proj, err := s.projects.Get(projectID)
 	if err != nil {
 		return protocol.Review{}, err
 	}
-	f, err := s.forgeFor(t)
-	if err != nil {
-		return protocol.Review{}, err
-	}
-	pr, err := f.Status(ctx, t.branch)
-	if err != nil {
-		return protocol.Review{}, err
+	var t forgeTarget
+	var pr *forge.PR
+	author := p.SessionID
+	if p.ProjectID != "" {
+		// A pull request of the project's repository, whoever opened it.
+		if p.Number <= 0 {
+			return protocol.Review{}, errors.New("missing the pull request's number")
+		}
+		if t, _, pr, err = s.projectPRTarget(ctx, proj, p.Number); err != nil {
+			return protocol.Review{}, err
+		}
+		if o, ok := s.branchOwners(projectID)[pr.Head]; ok {
+			author, t.g.WorktreeID = o.sessionID, o.worktreeID
+		}
+	} else {
+		if t, err = s.forgeTarget(ctx, p.ForgeRef); err != nil {
+			return protocol.Review{}, err
+		}
+		f, err := s.forgeFor(t)
+		if err != nil {
+			return protocol.Review{}, err
+		}
+		if pr, err = f.Status(ctx, t.branch); err != nil {
+			return protocol.Review{}, err
+		}
 	}
 	if pr == nil || (pr.State != forge.StateOpen && pr.State != forge.StateDraft) {
 		return protocol.Review{}, apierr.New(apierr.ReviewNoPR, map[string]any{"branch": t.branch},
@@ -200,8 +224,7 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	}
 
 	// Who worked on it, and with which agent the reviewer runs by default.
-	author := p.SessionID
-	if author == "" {
+	if author == "" && p.ProjectID == "" {
 		if ids := s.sessionsIn(t.g); len(ids) > 0 {
 			slices.Sort(ids)
 			author = ids[0]
@@ -212,6 +235,9 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 		if sess, err := s.lookup(author); err == nil {
 			prof = sess.ProfileID
 		}
+	}
+	if prof == "" {
+		prof = s.reviewConfig(proj).Agent
 	}
 	if prof == "" {
 		return protocol.Review{}, errors.New("choose the agent that reviews it")
@@ -432,7 +458,9 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 	if err := s.reviewComment(r); err != nil {
 		warns = append(warns, "comment on the pull request: "+err.Error())
 	}
-	if state == protocol.ReviewChanges {
+	// A pull request no session worked on (someone else's): the comment
+	// is all.
+	if state == protocol.ReviewChanges && (r.Author != "" || r.WorktreeID != "") {
 		if err := s.reviewTellAuthor(caller, r); err != nil {
 			warns = append(warns, "tell the session: "+err.Error())
 		}

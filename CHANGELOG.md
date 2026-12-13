@@ -10,6 +10,13 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Pull requests of the project**: a PR button with the number of open ones in each project's
+  header in the sidebar opens every open pull request of the repository, whoever opened it, with
+  checks, review, the reviewer's verdict and the panal session that works on it, plus the latest
+  merged or closed. At the top, the project's reviewer: what it is doing, its agent and rounds,
+  quick switches and the learnings waiting for you. **Review…** works on any of them (not forks);
+  one no session works on only gets the comment.
+
 - **General reviewer settings that every project inherits**: the *General* row in Settings →
   Agents → Pull request reviewer (or `panal review defaults`, `review:` in `settings.yaml`) sets
   automatic reviews, the reviewer agent, rounds, merge when approved and learnings for every

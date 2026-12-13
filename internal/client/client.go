@@ -713,6 +713,14 @@ func (c *Client) Reviews(ctx context.Context, projectID string) ([]protocol.Revi
 	return r, err
 }
 
+// ForgeProject lists a project's pull requests (whoever opened them) and
+// its reviewer.
+func (c *Client) ForgeProject(ctx context.Context, projectID string, refresh bool) (protocol.ForgeProject, error) {
+	var r protocol.ForgeProject
+	err := c.Call(ctx, protocol.MethodForgeProject, protocol.ForgeProjectParams{ProjectID: projectID, Refresh: refresh}, &r)
+	return r, err
+}
+
 // Learnings lists the learnings reviewers proposed (project id or name,
 // "" for all; state "" for all), newest first.
 func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]protocol.Learning, error) {

@@ -13,6 +13,7 @@
   import Settings from './lib/Settings.svelte'
   import History from './lib/History.svelte'
   import Conversation from './lib/Conversation.svelte'
+  import PullRequests from './lib/PullRequests.svelte'
   import { pruneActivity, recordSent, type MsgActivity } from './lib/msgactivity'
   import Sidebar from './lib/Sidebar.svelte'
   import ProjectBadge from './lib/ProjectBadge.svelte'
@@ -111,6 +112,11 @@
    * its reload stamp, and messages.auto_deliver (projects that did not choose). */
   let msgActivity = $state<Record<string, MsgActivity>>({})
   let convoProject = $state<string | null>(null)
+  /** The open project pull requests view, its reload stamp, and each
+   * project's open pull requests (forge.project.changed). */
+  let prsProject = $state<string | null>(null)
+  let prsStamp = $state(0)
+  let prCounts = $state<Record<string, number>>({})
   let convoStamp = $state(0)
   let defaultAutoMessages = $state(true)
   const msgWaiting = $derived.by(() => {
@@ -770,6 +776,7 @@
       if (settingsOpen) closeSettings()
       if (historyOpen) closeHistory()
       convoProject = null // what fn opens takes the conversation's place
+      prsProject = null
       return fn(...args)
     }
   }
@@ -974,9 +981,15 @@
         break
       case 'review.changed':
         reviewStamp++
+        if (ev.projectId && ev.projectId === prsProject) prsStamp++
         break
       case 'learning.changed':
         learnStamp++
+        if (ev.projectId && ev.projectId === prsProject) prsStamp++
+        break
+      case 'forge.project.changed':
+        if (ev.projectId && ev.prCount !== undefined) prCounts = { ...prCounts, [ev.projectId]: ev.prCount }
+        if (ev.projectId && ev.projectId === prsProject) prsStamp++
         break
       case 'message.changed':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, msgPending: ev.msgPending ?? 0, msgHold: ev.msgHold ?? '' } : s))
@@ -1040,7 +1053,7 @@
       bumpFont(sc.delta)
       return
     }
-    if (settingsOpen || historyOpen || convoProject) return
+    if (settingsOpen || historyOpen || convoProject || prsProject) return
     const covered = gridOpen || !!orphanView
     switch (sc.kind) {
       case 'grid':
@@ -1201,6 +1214,12 @@
       historyOpen = false
       convoProject = id
       convoStamp++
+    })}
+    {prCounts}
+    onOpenPRs={leavingSettings((id: string) => {
+      historyOpen = false
+      prsProject = id
+      prsStamp++
     })}
     onOpenGrid={leavingSettings(openGrid)}
     overviewOpen={gridOpen && !gridProjectId}
@@ -1458,6 +1477,30 @@
           }}
           onClose={() => {
             convoProject = null
+            terms.focus()
+          }}
+        />
+      {/if}
+    {/if}
+
+    {#if prsProject && !settingsOpen && !historyOpen}
+      {@const pp = projects.find((p) => p.id === prsProject)}
+      {#if pp}
+        <PullRequests
+          project={pp}
+          {profiles}
+          stamp={prsStamp}
+          onUpdateProject={(patch) => updateProject(pp.id, patch)}
+          onSelect={(id) => {
+            prsProject = null
+            if (sessions.some((s) => s.id === id)) select(id)
+          }}
+          onOpenSettings={() => {
+            prsProject = null
+            openSettings('agents')
+          }}
+          onClose={() => {
+            prsProject = null
             terms.focus()
           }}
         />
