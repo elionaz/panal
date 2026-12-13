@@ -25,6 +25,8 @@ export interface ProjectPatch {
   reviewRounds?: number
   /** Lessons the reviewer proposes: approve (the default), auto or off. */
   reviewLearnings?: string
+  /** Reviewer settings that go back to the general ones. */
+  reviewReset?: string[]
 }
 
 /** FNV-1a with a final mix (its low bits alone spread poorly): a small,

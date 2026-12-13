@@ -70,7 +70,7 @@ func cleanLearning(s string) string {
 
 // reviewLearnings records the learnings of review r as the project says.
 func (s *Server) reviewLearnings(proj project.Project, r reviewRec) {
-	mode := proj.Review.LearningsMode()
+	mode := s.reviewConfig(proj).Learnings
 	if mode == project.LearningsOff || len(r.Learnings) == 0 {
 		return
 	}

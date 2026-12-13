@@ -349,12 +349,19 @@ review in progress can submit its verdict. From the terminal: `panal review star
 
 ### Automatic reviews
 
-Per project (**Settings → Agents → Pull request reviewer**, or `panal project set <project> --review
-auto`), reviews happen by themselves. About once a minute panal looks at the pull request of each
+In **Settings → Agents → Pull request reviewer**, the **General** row is what every project follows,
+and each project can change any column of its own (*General (…)* in a column follows the general
+value; ↺ takes the project back to all of them). From the CLI: `panal review defaults --auto on
+--agent claude …` sets the general ones, `panal project set <project> --review auto|off|default`
+(and `--review-agent`, `--review-rounds`, `--review-merge`, `--learnings`, each with `default`) a
+project's own. In `settings.yaml` they are the `review:` block (see
+[configuration.md](configuration.md#settingsyaml)).
+
+With automatic reviews on, they happen by themselves. About once a minute panal looks at the pull request of each
 agent session of the project (shells and reviewers left out). An open pull request (not a draft)
 whose latest commit has no review yet gets one, with the project's reviewer agent (or the
 session's own), once its session is not in the middle of a turn. After the agent pushes the
-changes asked for, the new commit gets the next round, up to the project's rounds (3 by default);
+changes asked for, the new commit gets the next round, up to the rounds (3 by default);
 then panal tells you instead. A review that fails to start or ends without a verdict is not
 retried for the same commit.
 

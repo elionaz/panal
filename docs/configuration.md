@@ -170,6 +170,11 @@ Every key is optional; missing ones take the default value.
 | `history.enabled` | `true` | keep ended agent sessions, searchable; see [Past sessions](#past-sessions) |
 | `history.keep` | `300` | how many ended sessions are kept (1–5000); the oldest go first |
 | `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs), and codex sessions their plan limits; see [Usage and plan limits](#usage-and-plan-limits) |
+| `review.auto` | `false` | another agent reviews each open pull request of the agent sessions by itself, and again after each push; see [worktrees.md](worktrees.md#automatic-reviews) |
+| `review.agent` | `""` | the reviewer's profile; empty: the session's own agent |
+| `review.rounds` | `3` | automatic reviews per pull request (1–10) |
+| `review.merge` | `false` | merge a pull request the reviewer approved once its checks pass |
+| `review.learnings` | `approve` | the lessons reviewers propose: `approve` (you decide), `auto` (kept at once) or `off` |
 
 ```yaml
 version: 1

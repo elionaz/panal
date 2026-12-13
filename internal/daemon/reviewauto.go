@@ -66,10 +66,17 @@ func (s *Server) reviewLoop() {
 	}
 }
 
+// reviewConfig is the reviewer proj gets: its own settings, the general
+// ones (settings.yaml review:) for the rest.
+func (s *Server) reviewConfig(proj project.Project) settings.Review {
+	st, _ := settings.Load(s.cfg.Paths.Settings())
+	return proj.Review.Resolve(st.Review)
+}
+
 // reviewTick looks at the projects with automatic reviews or merges.
 func (s *Server) reviewTick() {
 	for _, proj := range s.projects.List() {
-		if !proj.Review.Auto && !proj.Review.AutoMerge {
+		if cfg := s.reviewConfig(proj); !cfg.Auto && !cfg.Merge {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(s.bg, reviewAutoTO)
@@ -118,23 +125,24 @@ func (s *Server) reviewFolder(ctx context.Context, proj project.Project, sess *s
 		return // drafts wait until they are ready
 	}
 	key := proj.ID + "#" + strconv.Itoa(pr.Number)
+	cfg := s.reviewConfig(proj)
 	latest := s.latestReview(proj.ID, pr.Number)
 	if latest != nil && latest.State == protocol.ReviewRunning {
 		return
 	}
 	if latest != nil && latest.HeadSHA == pr.HeadSHA {
-		if proj.Review.AutoMerge && latest.State == protocol.ReviewApproved {
+		if cfg.Merge && latest.State == protocol.ReviewApproved {
 			s.reviewMerge(ctx, proj, t, f, pr, key)
 		}
 		return // reviewed at this commit (approved, changes or failed)
 	}
-	if !proj.Review.Auto {
+	if !cfg.Auto {
 		return
 	}
 	if sess.State() == status.Running {
 		return // maybe pushing more: next time
 	}
-	if rounds := s.reviewRounds(proj.ID, pr.Number); rounds >= proj.Review.MaxRounds() {
+	if rounds := s.reviewRounds(proj.ID, pr.Number); rounds >= cfg.Rounds {
 		if s.reviewAuto.once(key, "limit", pr.HeadSHA) {
 			s.log.Info("review: rounds used up", "project", proj.Name, "pr", pr.Number, "rounds", rounds)
 			s.reviewNotify(proj, i18n.ReviewNotifyLimit, pr.Number, rounds)
@@ -144,7 +152,7 @@ func (s *Server) reviewFolder(ctx context.Context, proj project.Project, sess *s
 	if !s.reviewAuto.once(key, "start", pr.HeadSHA) {
 		return // tried at this commit already (it failed to start)
 	}
-	if _, err := s.reviewStart(protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: sess.ID}, ProfileID: proj.Review.ProfileID}); err != nil {
+	if _, err := s.reviewStart(protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: sess.ID}, ProfileID: cfg.Agent}); err != nil {
 		s.log.Warn("review: automatic start", "project", proj.Name, "pr", pr.Number, "err", err)
 		s.reviewNotify(proj, i18n.ReviewNotifyStartFailed, pr.Number, err.Error())
 	}

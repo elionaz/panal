@@ -174,6 +174,11 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `history.enabled` | `true` | guardar las sesiones de agente que terminan, para buscarlas; ver [Sesiones pasadas](#sesiones-pasadas) |
 | `history.keep` | `300` | cuántas sesiones terminadas se guardan (1–5000); las más viejas se van primero |
 | `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo), y las de codex los límites de su plan; ver [Uso y límites del plan](#uso-y-límites-del-plan) |
+| `review.auto` | `false` | otro agente revisa solo cada pull request abierto de las sesiones de agente, y otra vez después de cada push; ver [worktrees.md](worktrees.md#revisiones-automáticas) |
+| `review.agent` | `""` | el perfil del revisor; vacío: el agente de la sesión |
+| `review.rounds` | `3` | revisiones automáticas por pull request (1–10) |
+| `review.merge` | `false` | mergear un pull request que el revisor aprobó cuando sus checks pasan |
+| `review.learnings` | `approve` | las lecciones que proponen los revisores: `approve` (tú decides), `auto` (se guardan al instante) u `off` |
 
 ```yaml
 version: 1

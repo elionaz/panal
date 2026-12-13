@@ -8,6 +8,14 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **General reviewer settings that every project inherits**: the *General* row in Settings →
+  Agents → Pull request reviewer (or `panal review defaults`, `review:` in `settings.yaml`) sets
+  automatic reviews, the reviewer agent, rounds, merge when approved and learnings for every
+  project; each project can change any of them on its own and go back with ↺ (or `panal project
+  set --review… default`).
+
 ### Changed
 
 - **The overview shows every project's active sessions**: the ▦ button in the sidebar header (and

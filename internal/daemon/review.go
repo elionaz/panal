@@ -337,7 +337,7 @@ func reviewTask(r protocol.Review, base string, prior []reviewRec, learnings boo
 // learningsWanted: the project takes learnings from its reviewers.
 func (s *Server) learningsWanted(projectID string) bool {
 	proj, err := s.projects.Get(projectID)
-	return err == nil && proj.Review.LearningsMode() != project.LearningsOff
+	return err == nil && s.reviewConfig(proj).Learnings != project.LearningsOff
 }
 
 func oneLine(s string, n int) string {
