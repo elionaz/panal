@@ -7,13 +7,15 @@
   import { api, changesLabel, needsAttention, sessionTitle, type DaemonEvent, type Project, type Session } from './api'
   import { activityText, progressOf, stateLabel, timerInfo } from './activity'
   import { t } from './i18n.svelte'
+  import { overviewSessions } from './overview'
   import ProgressBar from './ProgressBar.svelte'
   import ProjectBadge from './ProjectBadge.svelte'
 
   interface Props {
     projects: Project[]
     sessions: Session[]
-    /** Project shown when "all projects" is off. */
+    /** Project shown when "all projects" is off; null shows the live
+     *  sessions of every project. */
     projectId: string | null
     selectedId: string | null
     now: number
@@ -31,9 +33,7 @@
   let tails = $state<Record<string, string[]>>({})
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
-  const shown = $derived(
-    allProjects || !projectId ? sessions : sessions.filter((s) => s.projectId === projectId),
-  )
+  const shown = $derived(overviewSessions(sessions, projectId, allProjects))
   const title = $derived(allProjects || !projectId ? t('grid.allSessions') : projectName(projectId))
 
   // Tail refresh: sessions with news are marked dirty and fetched at most
@@ -102,10 +102,12 @@
   <header class="head">
     <span class="title">{title}</span>
     <span class="count">{t('grid.count', { n: shown.length })}</span>
-    <label class="toggle">
-      <input type="checkbox" bind:checked={allProjects} />
-      {t('grid.allProjects')}
-    </label>
+    {#if projectId}
+      <label class="toggle">
+        <input type="checkbox" bind:checked={allProjects} />
+        {t('grid.allProjects')}
+      </label>
+    {/if}
     <button class="close" title={t('grid.close')} onclick={onClose}>×</button>
   </header>
 
