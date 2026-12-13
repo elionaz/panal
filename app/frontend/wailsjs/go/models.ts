@@ -547,6 +547,7 @@ export namespace main {
 	    mcp?: settings.MCP;
 	    history?: settings.History;
 	    usage?: settings.Usage;
+	    review?: settings.Review;
 	
 	    static createFrom(source: any = {}) {
 	        return new SettingsPatch(source);
@@ -565,6 +566,7 @@ export namespace main {
 	        this.mcp = this.convertValues(source["mcp"], settings.MCP);
 	        this.history = this.convertValues(source["history"], settings.History);
 	        this.usage = this.convertValues(source["usage"], settings.Usage);
+	        this.review = this.convertValues(source["review"], settings.Review);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1600,6 +1602,7 @@ export namespace protocol {
 	    reviewAutoMerge?: boolean;
 	    reviewRounds?: number;
 	    reviewLearnings?: string;
+	    reviewReset?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectUpdateParams(source);
@@ -1618,6 +1621,7 @@ export namespace protocol {
 	        this.reviewAutoMerge = source["reviewAutoMerge"];
 	        this.reviewRounds = source["reviewRounds"];
 	        this.reviewLearnings = source["reviewLearnings"];
+	        this.reviewReset = source["reviewReset"];
 	    }
 	}
 	
@@ -2168,6 +2172,26 @@ export namespace settings {
 	        this.fallback = source["fallback"];
 	    }
 	}
+	export class Review {
+	    auto: boolean;
+	    agent: string;
+	    rounds: number;
+	    merge: boolean;
+	    learnings: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Review(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.auto = source["auto"];
+	        this.agent = source["agent"];
+	        this.rounds = source["rounds"];
+	        this.merge = source["merge"];
+	        this.learnings = source["learnings"];
+	    }
+	}
 	export class Sessions {
 	    restore: string;
 	
@@ -2238,6 +2262,7 @@ export namespace settings {
 	    mcp: MCP;
 	    history: History;
 	    usage: Usage;
+	    review: Review;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -2256,6 +2281,7 @@ export namespace settings {
 	        this.mcp = this.convertValues(source["mcp"], MCP);
 	        this.history = this.convertValues(source["history"], History);
 	        this.usage = this.convertValues(source["usage"], Usage);
+	        this.review = this.convertValues(source["review"], Review);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

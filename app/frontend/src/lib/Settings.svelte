@@ -5,6 +5,16 @@
   import { needsHermesCheck } from './hermes'
   import { reviewAgents } from './forge'
   import type { ProjectPatch } from './badge'
+  import {
+    ALL_REVIEW_FIELDS,
+    GENERAL,
+    hasOwnReview,
+    ownValue,
+    resolveReview,
+    reviewDefaults,
+    reviewPatch,
+    type ReviewDefaults,
+  } from './reviewcfg'
   import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import {
     api,
@@ -396,6 +406,29 @@
     }
   }
   const reviewers = $derived(reviewAgents(profiles))
+  /** The reviewer's general settings (settings.yaml review:), which a
+   * project follows field by field unless it sets its own. */
+  let reviewDef = $state<ReviewDefaults>(reviewDefaults(null))
+  const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  const LEARN_MODES = ['approve', 'auto', 'off']
+  async function saveReviewDefaults(patch: Partial<ReviewDefaults>) {
+    reviewError = ''
+    const prev = reviewDef
+    reviewDef = { ...reviewDef, ...patch }
+    try {
+      // The section is saved whole.
+      const s = await api.saveSettings({ review: reviewDef })
+      reviewDef = reviewDefaults(s.review)
+      onSettings?.(s)
+    } catch (e) {
+      reviewDef = prev
+      reviewError = errorMessage(e)
+    }
+  }
+  const onOffLabel = (on: boolean) => (on ? t('settings.reviewYes') : t('settings.reviewNo'))
+  const agentLabel = (id: string) => (id ? (reviewers.find((a) => a.id === id)?.name ?? id) : t('settings.reviewSameAgent'))
+  const learnLabel = (m: string) =>
+    m === 'auto' ? t('settings.learnAuto') : m === 'off' ? t('settings.learnOff') : t('settings.learnApprove')
 
   /** Lessons reviewers proposed (learning.*): pending ones to decide,
    * accepted ones (they make up each project's learnings topic). */
@@ -850,6 +883,7 @@
     mcpOn = s.mcp?.enabled ?? true
     usageOn = s.usage?.enabled ?? true
     historyCfg = s.history ?? { enabled: true, keep: 300 }
+    reviewDef = reviewDefaults(s.review)
     setAppearance(s.ui?.appearance)
     setTermPrefs(s.terminal)
     fontFamily = termPrefs().fontFamily
@@ -1509,64 +1543,101 @@
         <div class="card reviewer">
           <div class="card-title">{t('settings.reviewTitle')}</div>
           <p class="hint">{t('settings.reviewInfo')}</p>
-          {#if projects.length}
-            <table class="review-table">
-              <thead>
+          <table class="review-table">
+            <thead>
+              <tr>
+                <th>{t('settings.reviewProject')}</th>
+                <th>{t('settings.reviewAuto')}</th>
+                <th>{t('settings.reviewAgent')}</th>
+                <th>{t('settings.reviewRounds')}</th>
+                <th>{t('settings.reviewMerge')}</th>
+                <th>{t('settings.reviewLearnings')}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="general">
+                <td title={t('settings.reviewGeneralTitle')}>{t('settings.reviewGeneralRow')}</td>
+                <td>
+                  <input type="checkbox" aria-label={t('settings.reviewAuto')} checked={reviewDef.auto}
+                    onchange={(e) => saveReviewDefaults({ auto: e.currentTarget.checked })} />
+                </td>
+                <td>
+                  <select value={reviewDef.agent} onchange={(e) => saveReviewDefaults({ agent: e.currentTarget.value })}>
+                    <option value="">{t('settings.reviewSameAgent')}</option>
+                    {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+                  </select>
+                </td>
+                <td>
+                  <select value={String(reviewDef.rounds)} onchange={(e) => saveReviewDefaults({ rounds: Number(e.currentTarget.value) })}>
+                    {#each ROUNDS as n (n)}<option value={String(n)}>{n}</option>{/each}
+                  </select>
+                </td>
+                <td>
+                  <input type="checkbox" aria-label={t('settings.reviewMerge')} checked={reviewDef.merge}
+                    onchange={(e) => saveReviewDefaults({ merge: e.currentTarget.checked })} />
+                </td>
+                <td>
+                  <select value={reviewDef.learnings} onchange={(e) => saveReviewDefaults({ learnings: e.currentTarget.value })}>
+                    {#each LEARN_MODES as m (m)}<option value={m}>{learnLabel(m)}</option>{/each}
+                  </select>
+                </td>
+                <td></td>
+              </tr>
+              {#each projects as p (p.id)}
+                {@const eff = resolveReview(p.review, reviewDef)}
                 <tr>
-                  <th>{t('settings.reviewProject')}</th>
-                  <th>{t('settings.reviewAuto')}</th>
-                  <th>{t('settings.reviewAgent')}</th>
-                  <th>{t('settings.reviewRounds')}</th>
-                  <th>{t('settings.reviewMerge')}</th>
-                  <th>{t('settings.reviewLearnings')}</th>
+                  <td>{p.name}</td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'auto') !== GENERAL} value={ownValue(p.review, 'auto')}
+                      onchange={(e) => setReview(p.id, reviewPatch('auto', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: onOffLabel(reviewDef.auto) })}</option>
+                      <option value="on">{onOffLabel(true)}</option>
+                      <option value="off">{onOffLabel(false)}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'agent') !== GENERAL} value={ownValue(p.review, 'agent')}
+                      onchange={(e) => setReview(p.id, reviewPatch('agent', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: agentLabel(reviewDef.agent) })}</option>
+                      <option value="">{t('settings.reviewSameAgent')}</option>
+                      {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'rounds') !== GENERAL} value={ownValue(p.review, 'rounds')}
+                      onchange={(e) => setReview(p.id, reviewPatch('rounds', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: String(reviewDef.rounds) })}</option>
+                      {#each ROUNDS as n (n)}<option value={String(n)}>{n}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'merge') !== GENERAL} value={ownValue(p.review, 'merge')}
+                      onchange={(e) => setReview(p.id, reviewPatch('merge', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: onOffLabel(reviewDef.merge) })}</option>
+                      <option value="on">{onOffLabel(true)}</option>
+                      <option value="off">{onOffLabel(false)}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'learnings') !== GENERAL} value={ownValue(p.review, 'learnings')}
+                      onchange={(e) => setReview(p.id, reviewPatch('learnings', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: learnLabel(reviewDef.learnings) })}</option>
+                      {#each LEARN_MODES as m (m)}<option value={m}>{learnLabel(m)}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    {#if hasOwnReview(p.review)}
+                      <button class="icon reset" title={t('settings.reviewReset')} aria-label={t('settings.reviewReset')}
+                        onclick={() => setReview(p.id, { reviewReset: ALL_REVIEW_FIELDS })}>↺</button>
+                    {:else}
+                      <span class="eff" title={t('settings.reviewFollows')}>{eff.auto ? '●' : '○'}</span>
+                    {/if}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {#each projects as p (p.id)}
-                  <tr>
-                    <td>{p.name}</td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t('settings.reviewAuto')}
-                        checked={!!p.review?.auto}
-                        onchange={(e) => setReview(p.id, { reviewAuto: e.currentTarget.checked })}
-                      />
-                    </td>
-                    <td>
-                      <select value={p.review?.profileId ?? ''} onchange={(e) => setReview(p.id, { reviewProfile: e.currentTarget.value })}>
-                        <option value="">{t('settings.reviewSameAgent')}</option>
-                        {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min="1"
-                        max="10"
-                        value={p.review?.rounds || 3}
-                        onchange={(e) => setReview(p.id, { reviewRounds: Math.min(10, Math.max(1, Number(e.currentTarget.value) || 3)) })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t('settings.reviewMerge')}
-                        checked={!!p.review?.autoMerge}
-                        onchange={(e) => setReview(p.id, { reviewAutoMerge: e.currentTarget.checked })}
-                      />
-                    </td>
-                    <td>
-                      <select value={p.review?.learnings || 'approve'} onchange={(e) => setReview(p.id, { reviewLearnings: e.currentTarget.value })}>
-                        <option value="approve">{t('settings.learnApprove')}</option>
-                        <option value="auto">{t('settings.learnAuto')}</option>
-                        <option value="off">{t('settings.learnOff')}</option>
-                      </select>
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+              {/each}
+            </tbody>
+          </table>
             <p class="hint">{t('settings.reviewHint')}</p>
             <p class="hint">{t('settings.learnHint')}</p>
             {#if shownLearnings.length}
@@ -1595,7 +1666,6 @@
               </ul>
             {/if}
             {#if reviewError}<div class="error">{reviewError}</div>{/if}
-          {/if}
         </div>
       </section>
     {:else if tab === 'notify'}
@@ -2489,8 +2559,16 @@
     padding: 4px 6px;
     border-top: 1px solid var(--border);
   }
-  .review-table input[type='number'] {
-    width: 52px;
+  .review-table tr.general td {
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  .review-table select.own {
+    border-color: var(--accent);
+  }
+  .review-table .eff {
+    color: var(--muted);
+    font-size: 10px;
   }
   .learn-title {
     margin-top: 12px;

@@ -462,6 +462,7 @@ type SettingsPatch struct {
 	MCP      *settings.MCP      `json:"mcp,omitempty"`
 	History  *settings.History  `json:"history,omitempty"`
 	Usage    *settings.Usage    `json:"usage,omitempty"`
+	Review   *settings.Review   `json:"review,omitempty"`
 }
 
 func (a *App) SaveSettings(s SettingsPatch) (settings.Settings, error) {

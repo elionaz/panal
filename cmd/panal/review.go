@@ -12,11 +12,13 @@ import (
 
 	"github.com/elionaz/panal/internal/client"
 	"github.com/elionaz/panal/internal/protocol"
+	"github.com/elionaz/panal/internal/settings"
 )
 
 const reviewUsage = `usage: panal review start [--agent PROFILE] <sessionId>
        panal review submit --verdict approve|changes --summary TEXT|--summary-file FILE|- [--finding TEXT]... [--learning TEXT]...
-       panal review list [--json] [project]`
+       panal review list [--json] [project]
+       panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off] [--learnings approve|auto|off]`
 
 // many is a repeatable string flag.
 type many []string
@@ -45,6 +47,8 @@ func cmdReview(ctx context.Context, c *client.Client, args []string) error {
 		}
 		fmt.Printf("reviewing #%d (round %d) at %s in session %s\n", r.Number, r.Round, short(r.HeadSHA), r.Reviewer)
 		return nil
+	case "defaults":
+		return reviewDefaults(ctx, c, rest)
 	case "submit":
 		fs := flag.NewFlagSet("review submit", flag.ContinueOnError)
 		verdict := fs.String("verdict", "", "approve | changes")
@@ -181,4 +185,69 @@ func cmdLearnings(ctx context.Context, c *client.Client, args []string) error {
 		return err
 	}
 	return errors.New(learningsUsage)
+}
+
+// reviewDefaults shows or changes the reviewer's general settings, which
+// every project follows unless it sets its own (panal project set).
+func reviewDefaults(ctx context.Context, c *client.Client, args []string) error {
+	fs := flag.NewFlagSet("review defaults", flag.ContinueOnError)
+	_ = fs.String("auto", "", "on: review each pull request of the agent sessions by itself")
+	agent := fs.String("agent", "", "the reviewer's profile, or session (the session's own agent)")
+	rounds := fs.Int("rounds", 0, fmt.Sprintf("automatic reviews per pull request (1-%d)", settings.MaxReviewRounds))
+	_ = fs.String("merge", "", "on: merge a pull request the reviewer approved once its checks pass")
+	learnings := fs.String("learnings", "", "approve, auto or off")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New(reviewUsage)
+	}
+	st, err := c.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	r, changed := st.Review, false
+	var bad error
+	fs.Visit(func(f *flag.Flag) {
+		changed = true
+		switch f.Name {
+		case "auto", "merge":
+			on, err := onOff(f.Value.String())
+			if err != nil {
+				bad = err
+			}
+			if f.Name == "auto" {
+				r.Auto = on
+			} else {
+				r.Merge = on
+			}
+		case "agent":
+			r.Agent = *agent
+			if r.Agent == "session" {
+				r.Agent = ""
+			}
+		case "rounds":
+			if *rounds < 1 || *rounds > settings.MaxReviewRounds {
+				bad = fmt.Errorf("--rounds: between 1 and %d", settings.MaxReviewRounds)
+			}
+			r.Rounds = *rounds
+		case "learnings":
+			if !settings.ValidLearnings(*learnings) {
+				bad = fmt.Errorf("--learnings: approve, auto or off")
+			}
+			r.Learnings = *learnings
+		}
+	})
+	if bad != nil {
+		return bad
+	}
+	if changed {
+		var out settings.Settings
+		if err := c.Call(ctx, protocol.MethodSettingsSave, map[string]any{"review": r}, &out); err != nil {
+			return err
+		}
+		r = out.Review
+	}
+	fmt.Println("general: " + reviewSummary(r))
+	return nil
 }
