@@ -336,6 +336,9 @@ type ProjectUpdateParams struct {
 	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
 	// ReviewLearnings: approve | auto | off (project.Review.Learnings).
 	ReviewLearnings *string `json:"reviewLearnings,omitempty"`
+	// ReviewReset: reviewer settings that go back to the general ones
+	// (auto, agent, merge, rounds, learnings).
+	ReviewReset []string `json:"reviewReset,omitempty"`
 }
 
 // ProjectReorderParams moves project IDs to the front, in order.

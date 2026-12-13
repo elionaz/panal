@@ -358,13 +358,20 @@ una revisión en curso puede dar su veredicto. Desde la terminal: `panal review 
 
 ### Revisiones automáticas
 
-Por proyecto (**Ajustes → Agentes → Revisor de pull requests**, o `panal project set <proyecto>
---review auto`), las revisiones pasan solas. Más o menos una vez por minuto panal mira el pull
+En **Ajustes → Agentes → Revisor de pull requests**, la fila **General** es lo que siguen todos los
+proyectos, y cada proyecto puede cambiar cualquier columna (*General (…)* en una columna sigue el
+valor general; ↺ devuelve el proyecto a todos ellos). Desde la CLI: `panal review defaults --auto on
+--agent claude …` define los generales, `panal project set <proyecto> --review auto|off|default` (y
+`--review-agent`, `--review-rounds`, `--review-merge`, `--learnings`, cada uno con `default`) los
+propios de un proyecto. En `settings.yaml` son el bloque `review:` (ver
+[configuration.md](configuration.md#settingsyaml)).
+
+Con las revisiones automáticas encendidas, pasan solas. Más o menos una vez por minuto panal mira el pull
 request de cada sesión de agente del proyecto (sin las shells ni los revisores). Un pull request
 abierto (no un borrador) cuyo último commit no tiene revisión recibe una, con el agente revisor
 del proyecto (o el de la sesión), cuando su sesión no está en medio de un turno. Después de que el
-agente sube los cambios pedidos, el commit nuevo recibe la siguiente ronda, hasta las rondas del
-proyecto (3 por defecto); después panal te avisa. Una revisión que no logra empezar o termina sin
+agente sube los cambios pedidos, el commit nuevo recibe la siguiente ronda, hasta las rondas (3
+por defecto); después panal te avisa. Una revisión que no logra empezar o termina sin
 veredicto no se reintenta para el mismo commit.
 
 **Mergear si se aprueba** (`--review-merge on`): cuando el revisor aprobó el último commit del pull

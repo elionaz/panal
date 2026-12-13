@@ -141,3 +141,93 @@ func TestReviewAutomatic(t *testing.T) {
 		t.Fatalf("%d merges:\n%s", n, b)
 	}
 }
+
+// TestReviewGeneralDefaults: a project without reviewer settings of its
+// own follows the general ones (settings.yaml review:); one that turned
+// automatic reviews off is left alone until it goes back to them.
+func TestReviewGeneralDefaults(t *testing.T) {
+	cli := panalCLI(t)
+	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
+	defer daemon.SetReviewPoll(50 * time.Millisecond)()
+	c, p, stop := startDaemon(t)
+	defer stop()
+	ctx := ctxT(t)
+	if err := os.WriteFile(p.Settings(), []byte("ui:\n  language: en\nreview:\n  auto: true\n  agent: approver\n  rounds: 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	approve := cli + " review submit --verdict approve --summary 'all good'; sleep 30"
+	if err := os.WriteFile(p.Profiles(), []byte(testProfiles+`- id: approver
+  cmd: /usr/bin/env
+  args: ["sh", "-c", "`+approve+`"]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+
+	// Two projects on the same repository (a clone), quiet listed first:
+	// each look reaches it before app.
+	repo := tempRepo(t)
+	gitT(t, repo, "remote", "add", "origin", "https://github.com/acme/app.git")
+	gitT(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitT(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	clone := filepath.Join(t.TempDir(), "clone")
+	gitT(t, repo, "clone", "-q", repo, clone)
+	gitT(t, clone, "remote", "set-url", "origin", "https://github.com/acme/app.git")
+	quiet, err := c.ProjectAdd(ctx, clone, "quiet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if _, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: quiet.ID, ReviewAuto: &off}); err != nil {
+		t.Fatal(err)
+	}
+	app, err := c.ProjectAdd(ctx, repo, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spawn := func(projectID string) protocol.SessionInfo {
+		t.Helper()
+		s, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: projectID, ProfileID: "cat", Mode: protocol.ModeWorktree, Branch: "feat/x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Notify(ctx, s.ID, "idle"); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	a, q := spawn(app.ID), spawn(quiet.ID)
+	// The same commit on both branches.
+	os.WriteFile(filepath.Join(a.WorktreePath, "a.txt"), []byte("two\n"), 0o644)
+	gitT(t, a.WorktreePath, "commit", "-q", "-am", "two")
+	head := strings.TrimSpace(gitT(t, a.WorktreePath, "rev-parse", "HEAD"))
+	gitT(t, q.WorktreePath, "fetch", "-q", a.WorktreePath, "feat/x")
+	gitT(t, q.WorktreePath, "reset", "-q", "--hard", head)
+	os.WriteFile(dir+"/head", []byte(head), 0o644)
+	os.WriteFile(dir+"/checks", []byte("COMPLETED"), 0o644)
+	autoGH(t, dir)
+
+	reviews := func(projectID string) []protocol.Review {
+		t.Helper()
+		rs, err := c.Reviews(ctx, projectID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rs
+	}
+	waitFor(t, "app's review, from the general settings", func() bool {
+		rs := reviews(app.ID)
+		return len(rs) == 1 && rs[0].State == protocol.ReviewApproved
+	})
+	if rs := reviews(quiet.ID); len(rs) != 0 {
+		t.Fatalf("quiet (automatic off) reviewed: %+v", rs)
+	}
+	// Back to the general settings: reviewed too.
+	if _, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: quiet.ID, ReviewReset: []string{"auto"}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "quiet's review", func() bool {
+		rs := reviews(quiet.ID)
+		return len(rs) == 1 && rs[0].State == protocol.ReviewApproved
+	})
+}

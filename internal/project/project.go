@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/elionaz/panal/internal/settings"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -48,48 +50,60 @@ type Project struct {
 	Review Review `json:"review,omitzero"`
 }
 
-// Review is a project's pull request reviewer: Auto reviews each open
-// pull request of its sessions, and again after each push, up to Rounds
-// times (0: DefaultReviewRounds) with ProfileID ("": the session's own
-// agent); AutoMerge merges one the reviewer approved once its checks
-// pass. Learnings is what happens to the lessons a reviewer proposes for
-// every session of the project: LearningsApprove ("" too) waits for the
-// user, LearningsAuto keeps them at once, LearningsOff asks for none.
+// Review is what a project sets of the pull request reviewer itself;
+// each unset field (nil, 0, "") follows the general settings
+// (settings.Review, see Resolve). ProfileID set to "" is the session's
+// own agent.
 type Review struct {
-	Auto      bool   `json:"auto,omitempty"`
-	ProfileID string `json:"profileId,omitempty"`
-	AutoMerge bool   `json:"autoMerge,omitempty"`
-	Rounds    int    `json:"rounds,omitempty"`
-	Learnings string `json:"learnings,omitempty"`
+	Auto      *bool   `json:"auto,omitempty"`
+	ProfileID *string `json:"profileId,omitempty"`
+	AutoMerge *bool   `json:"autoMerge,omitempty"`
+	Rounds    int     `json:"rounds,omitempty"`
+	Learnings string  `json:"learnings,omitempty"`
 }
 
 // Review.Learnings values.
 const (
-	LearningsApprove = "approve"
-	LearningsAuto    = "auto"
-	LearningsOff     = "off"
+	LearningsApprove = settings.LearningsApprove
+	LearningsAuto    = settings.LearningsAuto
+	LearningsOff     = settings.LearningsOff
 )
-
-// LearningsMode is r.Learnings or its default.
-func (r Review) LearningsMode() string {
-	if r.Learnings == "" {
-		return LearningsApprove
-	}
-	return r.Learnings
-}
 
 // Bounds of Review.Rounds.
 const (
-	DefaultReviewRounds = 3
-	MaxReviewRounds     = 10
+	DefaultReviewRounds = settings.DefaultReviewRounds
+	MaxReviewRounds     = settings.MaxReviewRounds
 )
 
-// MaxRounds is r.Rounds or its default.
-func (r Review) MaxRounds() int {
-	if r.Rounds <= 0 {
-		return DefaultReviewRounds
+// Review fields, as Patch.ReviewReset names them.
+const (
+	ReviewFieldAuto      = "auto"
+	ReviewFieldAgent     = "agent"
+	ReviewFieldMerge     = "merge"
+	ReviewFieldRounds    = "rounds"
+	ReviewFieldLearnings = "learnings"
+)
+
+// Resolve is the reviewer a project gets: its own fields, the general
+// ones (def) for the rest.
+func (r Review) Resolve(def settings.Review) settings.Review {
+	out := def
+	if r.Auto != nil {
+		out.Auto = *r.Auto
 	}
-	return r.Rounds
+	if r.ProfileID != nil {
+		out.Agent = *r.ProfileID
+	}
+	if r.AutoMerge != nil {
+		out.Merge = *r.AutoMerge
+	}
+	if r.Rounds > 0 {
+		out.Rounds = r.Rounds
+	}
+	if r.Learnings != "" {
+		out.Learnings = r.Learnings
+	}
+	return out
 }
 
 // Project.Messages values.
@@ -126,6 +140,9 @@ type Patch struct {
 	ReviewAutoMerge *bool
 	ReviewRounds    *int
 	ReviewLearnings *string
+	// ReviewReset: Review fields (ReviewField*) that go back to the
+	// general settings; applied before the fields above.
+	ReviewReset []string
 }
 
 // ErrNotFound is returned for unknown project ids.
@@ -315,25 +332,41 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	if patch.AutoApproveBots != nil {
 		p.AutoApproveBots = *patch.AutoApproveBots
 	}
+	for _, f := range patch.ReviewReset {
+		switch f {
+		case ReviewFieldAuto:
+			p.Review.Auto = nil
+		case ReviewFieldAgent:
+			p.Review.ProfileID = nil
+		case ReviewFieldMerge:
+			p.Review.AutoMerge = nil
+		case ReviewFieldRounds:
+			p.Review.Rounds = 0
+		case ReviewFieldLearnings:
+			p.Review.Learnings = ""
+		default:
+			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, merge, rounds or learnings)", f)
+		}
+	}
 	if patch.ReviewAuto != nil {
-		p.Review.Auto = *patch.ReviewAuto
+		p.Review.Auto = new(*patch.ReviewAuto)
 	}
 	if patch.ReviewProfile != nil {
-		p.Review.ProfileID = strings.TrimSpace(*patch.ReviewProfile)
+		p.Review.ProfileID = new(strings.TrimSpace(*patch.ReviewProfile))
 	}
 	if patch.ReviewAutoMerge != nil {
-		p.Review.AutoMerge = *patch.ReviewAutoMerge
+		p.Review.AutoMerge = new(*patch.ReviewAutoMerge)
 	}
 	if patch.ReviewRounds != nil {
 		n := *patch.ReviewRounds
 		if n < 0 || n > MaxReviewRounds {
-			return Project{}, fmt.Errorf("review rounds: %d is not between 1 and %d (0: the default, %d)", n, MaxReviewRounds, DefaultReviewRounds)
+			return Project{}, fmt.Errorf("review rounds: %d is not between 1 and %d (0: the general setting)", n, MaxReviewRounds)
 		}
 		p.Review.Rounds = n
 	}
 	if patch.ReviewLearnings != nil {
 		m := strings.TrimSpace(*patch.ReviewLearnings)
-		if m != "" && m != LearningsApprove && m != LearningsAuto && m != LearningsOff {
+		if m != "" && !settings.ValidLearnings(m) {
 			return Project{}, fmt.Errorf("unknown learnings mode %q (approve, auto or off)", m)
 		}
 		p.Review.Learnings = m

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/elionaz/panal/internal/apierr"
+	"github.com/elionaz/panal/internal/settings"
 )
 
 func ptr(s string) *string { return &s }
@@ -149,34 +150,56 @@ func TestUpdateReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := r.Add(t.TempDir(), "api")
-	if a.Review.MaxRounds() != DefaultReviewRounds {
-		t.Fatalf("default rounds: %d", a.Review.MaxRounds())
+	def := settings.Review{Auto: true, Agent: "claude", Rounds: 4, Merge: false, Learnings: LearningsApprove}
+	// Nothing of its own: the general settings.
+	if got := a.Review.Resolve(def); got != def {
+		t.Fatalf("inherited: %+v", got)
 	}
-	on, n := true, 5
-	got, err := r.Update(a.ID, Patch{ReviewAuto: &on, ReviewAutoMerge: &on, ReviewProfile: ptr(" codex "), ReviewRounds: &n})
-	if err != nil || got.Review != (Review{Auto: true, AutoMerge: true, ProfileID: "codex", Rounds: 5}) || got.Review.MaxRounds() != 5 {
-		t.Fatalf("review: %+v, %v", got.Review, err)
+	off, on, n := false, true, 5
+	got, err := r.Update(a.ID, Patch{ReviewAuto: &off, ReviewAutoMerge: &on, ReviewProfile: ptr(" codex "), ReviewRounds: &n})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := settings.Review{Auto: false, Agent: "codex", Rounds: 5, Merge: true, Learnings: LearningsApprove}
+	if res := got.Review.Resolve(def); res != want {
+		t.Fatalf("own settings: %+v", res)
+	}
+	// "session" (the session's own agent) is a setting of its own, not inheriting.
+	if got, err = r.Update(a.ID, Patch{ReviewProfile: ptr("")}); err != nil || got.Review.Resolve(def).Agent != "" {
+		t.Fatalf("session's agent: %+v, %v", got.Review, err)
 	}
 	for _, bad := range []int{-1, MaxReviewRounds + 1} {
 		if _, err := r.Update(a.ID, Patch{ReviewRounds: &bad}); err == nil {
 			t.Errorf("rounds %d accepted", bad)
 		}
 	}
-	if a.Review.LearningsMode() != LearningsApprove {
-		t.Fatalf("default learnings: %q", a.Review.LearningsMode())
-	}
-	if got, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("auto")}); err != nil || got.Review.LearningsMode() != LearningsAuto {
+	if got, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("auto")}); err != nil || got.Review.Resolve(def).Learnings != LearningsAuto {
 		t.Fatalf("learnings auto: %+v, %v", got.Review, err)
 	}
 	if _, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("sometimes")}); err == nil {
 		t.Error("unknown learnings mode accepted")
+	}
+	if _, err := r.Update(a.ID, Patch{ReviewReset: []string{"colour"}}); err == nil {
+		t.Error("unknown field reset")
 	}
 	// Kept across a reopen.
 	r2, err := Open(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := r2.Get(a.ID); p.Review.Rounds != 5 || !p.Review.Auto {
+	if p, _ := r2.Get(a.ID); p.Review.Rounds != 5 || p.Review.Auto == nil || *p.Review.Auto {
 		t.Fatalf("reopened: %+v", p.Review)
+	}
+	// Back to the general settings, some fields, then the rest.
+	got, err = r2.Update(a.ID, Patch{ReviewReset: []string{ReviewFieldAuto, ReviewFieldRounds}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := got.Review.Resolve(def); !res.Auto || res.Rounds != 4 || !res.Merge {
+		t.Fatalf("partly reset: %+v", res)
+	}
+	got, err = r2.Update(a.ID, Patch{ReviewReset: []string{ReviewFieldAgent, ReviewFieldMerge, ReviewFieldLearnings}})
+	if err != nil || got.Review != (Review{}) {
+		t.Fatalf("reset: %+v, %v", got.Review, err)
 	}
 }

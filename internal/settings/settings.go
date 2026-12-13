@@ -270,6 +270,51 @@ type History struct {
 	Keep int `json:"keep"`
 }
 
+// Review is the pull request reviewer's general settings, which every
+// project follows unless it sets its own (project.Review): Auto reviews
+// each open pull request of the project's agent sessions, again after
+// each push, up to Rounds times, with Agent (a profile id; "": the
+// session's own agent); Merge merges one the reviewer approved once its
+// checks pass; Learnings (Learnings*) is what happens to the lessons a
+// reviewer proposes.
+type Review struct {
+	Auto      bool   `json:"auto"`
+	Agent     string `json:"agent"`
+	Rounds    int    `json:"rounds"`
+	Merge     bool   `json:"merge"`
+	Learnings string `json:"learnings"`
+}
+
+// Review.Learnings values: approve waits for the user, auto keeps them
+// at once, off asks the reviewer for none.
+const (
+	LearningsApprove = "approve"
+	LearningsAuto    = "auto"
+	LearningsOff     = "off"
+)
+
+// Bounds of Review.Rounds.
+const (
+	DefaultReviewRounds = 3
+	MaxReviewRounds     = 10
+)
+
+// ValidLearnings reports whether m is a Learnings* value.
+func ValidLearnings(m string) bool {
+	return m == LearningsApprove || m == LearningsAuto || m == LearningsOff
+}
+
+func normReview(r Review) Review {
+	r.Agent = strings.TrimSpace(r.Agent)
+	if r.Rounds < 1 || r.Rounds > MaxReviewRounds {
+		r.Rounds = DefaultReviewRounds
+	}
+	if r.Learnings = strings.TrimSpace(r.Learnings); !ValidLearnings(r.Learnings) {
+		r.Learnings = LearningsApprove
+	}
+	return r
+}
+
 // DefaultHistoryKeep is history.keep when unset.
 const DefaultHistoryKeep = 300
 
@@ -286,6 +331,15 @@ type Settings struct {
 	MCP      MCP      `json:"mcp"`
 	History  History  `json:"history"`
 	Usage    Usage    `json:"usage"`
+	Review   Review   `json:"review"`
+}
+
+type fileReview struct {
+	Auto      *bool   `yaml:"auto"`
+	Agent     *string `yaml:"agent"`
+	Rounds    *int    `yaml:"rounds"`
+	Merge     *bool   `yaml:"merge"`
+	Learnings *string `yaml:"learnings"`
 }
 
 type fileHistory struct {
@@ -368,6 +422,7 @@ type file struct {
 	MCP      fileMCP      `yaml:"mcp"`
 	History  fileHistory  `yaml:"history"`
 	Usage    fileUsage    `yaml:"usage"`
+	Review   fileReview   `yaml:"review"`
 }
 
 const header = "# panal settings (see README)\n"
@@ -418,6 +473,12 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"history", "enabled"}, b(s.History.Enabled), "!!bool")
 	setKey(root, []string{"history", "keep"}, strconv.Itoa(normKeep(s.History.Keep)), "!!int")
 	setKey(root, []string{"usage", "enabled"}, b(s.Usage.Enabled), "!!bool")
+	rv := normReview(s.Review)
+	setKey(root, []string{"review", "auto"}, b(rv.Auto), "!!bool")
+	setKey(root, []string{"review", "agent"}, rv.Agent, "!!str")
+	setKey(root, []string{"review", "rounds"}, strconv.Itoa(rv.Rounds), "!!int")
+	setKey(root, []string{"review", "merge"}, b(rv.Merge), "!!bool")
+	setKey(root, []string{"review", "learnings"}, rv.Learnings, "!!str")
 	term := normTerminal(s.Terminal)
 	setKey(root, []string{"terminal", "font_family"}, term.FontFamily, "!!str")
 	setKey(root, []string{"terminal", "font_size"}, strconv.Itoa(term.FontSize), "!!int")
@@ -492,6 +553,7 @@ func Defaults() Settings {
 		MCP:      MCP{Enabled: true},
 		History:  History{Enabled: true, Keep: DefaultHistoryKeep},
 		Usage:    Usage{Enabled: true},
+		Review:   Review{Rounds: DefaultReviewRounds, Learnings: LearningsApprove},
 	}
 }
 
@@ -543,6 +605,18 @@ func Parse(data []byte) (Settings, error) {
 	set(&s.MCP.Enabled, f.MCP.Enabled)
 	set(&s.History.Enabled, f.History.Enabled)
 	set(&s.Usage.Enabled, f.Usage.Enabled)
+	set(&s.Review.Auto, f.Review.Auto)
+	set(&s.Review.Merge, f.Review.Merge)
+	if f.Review.Agent != nil {
+		s.Review.Agent = *f.Review.Agent
+	}
+	if f.Review.Rounds != nil {
+		s.Review.Rounds = *f.Review.Rounds
+	}
+	if f.Review.Learnings != nil {
+		s.Review.Learnings = *f.Review.Learnings
+	}
+	s.Review = normReview(s.Review)
 	if f.History.Keep != nil {
 		s.History.Keep = normKeep(*f.History.Keep)
 	}
