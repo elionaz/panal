@@ -202,7 +202,7 @@ export const en = {
   'sidebar.expand': 'Expand',
   'sidebar.collapse': 'Collapse',
   'sidebar.needAttention': { one: '{n} session needs your attention', other: '{n} sessions need your attention' },
-  'sidebar.projectOverview': 'Project overview (⌘0)',
+  'sidebar.projectOverview': 'Project overview',
   'sidebar.customizeProject': 'Customize project (right-click)',
   'project.customize': 'Customize project',
   'project.name': 'Project name',
@@ -361,11 +361,11 @@ export const en = {
   'git.no_commits': 'the repository has no commits yet',
 
   // Grid overview.
-  'grid.allSessions': 'All sessions',
+  'grid.allSessions': 'Active sessions',
   'grid.count': { one: '{n} session', other: '{n} sessions' },
   'grid.allProjects': 'all projects',
   'grid.close': 'Close (Esc / ⌘0)',
-  'grid.empty': 'No sessions.',
+  'grid.empty': 'No active sessions.',
   'grid.emptyProject': 'No sessions in this project.',
 
   // Changes view.

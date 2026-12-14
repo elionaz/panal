@@ -355,8 +355,10 @@ of the terminal pane. It never raises attention.
 
 ### Overview (⌘0)
 
-The ▦ button in the sidebar header (or each project's) opens a grid with the current project's
-sessions (with a toggle to show all projects): profile, state, attention, activity, timers,
+The ▦ button in the sidebar header (or ⌘0) opens a grid with the active sessions of every project
+(exited ones are left out), each card naming its project. A project's own ▦ button shows only that
+project's sessions, exited ones included, with a toggle to show every project's active sessions.
+Each card shows the profile, state, attention, activity, timers,
 progress, branch and the last 8 lines of output as plain text (RPC `session.tail`, refreshed when
 events arrive and at most every 1.5 s per session). Clicking a card opens the session; Esc or ⌘0
 closes the overview.
