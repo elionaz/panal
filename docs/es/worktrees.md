@@ -356,6 +356,21 @@ request, y las sesiones los abren con tu cuenta. Solo una sesión que panal abri
 una revisión en curso puede dar su veredicto. Desde la terminal: `panal review start [--agent P]
 <sessionId>` y `panal review list [proyecto]`.
 
+### Pull requests del proyecto
+
+El botón PR en la cabecera de un proyecto en la barra lateral (con la cantidad de abiertos) abre los
+**pull requests** del proyecto: todos los abiertos de su repositorio, sin importar quién los abrió
+(sus agentes, tú u otras personas), y después los mergeados o cerrados hace poco. Cada uno muestra
+sus checks, la revisión del servidor, el último veredicto del revisor, quién lo abrió, su rama y,
+si una sesión de panal trabaja en esa rama, un enlace a la sesión. **Revisar…** hace que uno de tus
+agentes revise cualquiera que no venga de un fork: si ninguna sesión trabaja en él, el veredicto
+solo se publica como comentario. Arriba está el revisor del proyecto: qué está haciendo (a pedido,
+automático, revisando #N), su agente y rondas, interruptores de revisiones automáticas y mergear si
+se aprueba para este proyecto (↺ vuelve a los ajustes generales) y los aprendizajes que esperan tu
+decisión. La lista se le pide al servidor como mucho una vez por minuto (↻ vuelve a preguntar);
+mientras el proyecto tiene sesiones de agente abiertas, panal mantiene al día el contador de la
+barra lateral. Por el socket, `forge.project`.
+
 ### Revisiones automáticas
 
 En **Ajustes → Agentes → Revisor de pull requests**, la fila **General** es lo que siguen todos los

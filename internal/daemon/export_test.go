@@ -101,3 +101,10 @@ func SetMaxAutoBotSessions(n int) func() {
 	maxAutoBotSessions = n
 	return func() { maxAutoBotSessions = prev }
 }
+
+// SetProjectPRPoll sets how often projects' pull requests are asked for.
+func SetProjectPRPoll(d time.Duration) func() {
+	old := projPRPoll.get()
+	projPRPoll.set(d)
+	return func() { projPRPoll.set(old) }
+}

@@ -24,6 +24,7 @@
   import { activityText, progressOf, shortTimer, stateLabel } from './activity'
   import { hasKey, t } from './i18n.svelte'
   import GridIcon from './GridIcon.svelte'
+  import PRIcon from './PRIcon.svelte'
   import ProgressBar from './ProgressBar.svelte'
   import ProjectBadge from './ProjectBadge.svelte'
   import ProjectCustomize from './ProjectCustomize.svelte'
@@ -106,6 +107,10 @@
     msgWaiting?: Record<string, number>
     /** Opens a project's conversation. */
     onOpenConversation?: (projectId: string) => void
+    /** Open pull requests per project (forge.project.changed), and opening
+     * the project's pull requests view. */
+    prCounts?: Record<string, number>
+    onOpenPRs?: (projectId: string) => void
     /** Opens the grid overview (focused on a project when given). */
     onOpenGrid: (projectId?: string) => void
     /** The overview of every project is open (its row is highlighted). */
@@ -144,6 +149,8 @@
     defaultAutoMessages = true,
     msgWaiting = {},
     onOpenConversation,
+    prCounts = {},
+    onOpenPRs,
     onOpenGrid,
     now,
     worktrees,
@@ -604,6 +611,19 @@
                 e.stopPropagation()
                 void onUpdateProject(p.id, { messages: auto ? 'manual' : 'auto' })
               }}>{auto ? '⇄' : '⏸'}</button
+            >
+          {/if}
+          {#if onOpenPRs}
+            <button
+              class="prs-btn"
+              class:has={!!prCounts[p.id]}
+              title={t('sidebar.pullRequests', { n: prCounts[p.id] ?? 0 })}
+              aria-label={t('sidebar.pullRequests', { n: prCounts[p.id] ?? 0 })}
+              onclick={(e) => {
+                e.stopPropagation()
+                onOpenPRs(p.id)
+              }}
+              ><PRIcon size={11} />{#if prCounts[p.id]}<span>{prCounts[p.id]}</span>{/if}</button
             >
           {/if}
           {#if onOpenConversation && (list.length >= 2 || msgWaiting[p.id])}
@@ -1850,6 +1870,25 @@
   }
   .msg-mode:hover {
     background: var(--hover-strong);
+  }
+  .prs-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 9.5px;
+    line-height: 14px;
+    padding: 0 3px;
+    border-radius: 5px;
+    color: var(--muted);
+    opacity: 0.55;
+  }
+  .prs-btn:hover,
+  .prs-btn.has {
+    opacity: 1;
+  }
+  .prs-btn.has {
+    color: var(--green);
   }
   .convo {
     flex: none;

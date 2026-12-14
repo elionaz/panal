@@ -85,6 +85,7 @@ type Server struct {
 	reviews    *reviewBook       // reviews of pull requests (review.go)
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
+	pprs       projPRCache       // projects' pull requests (projectprs.go)
 	cfg        Config
 	sock       string
 	projects   *project.Registry
@@ -271,6 +272,7 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.browserSweep()
 	go s.browserWatch(s.bg)
 	go s.reviewLoop()
+	go s.projectPRLoop()
 	s.persistStop, s.persistDone = make(chan struct{}), make(chan struct{})
 	go s.persistLoop(s.persistStop, s.persistDone)
 

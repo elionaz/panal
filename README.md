@@ -93,7 +93,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
   asks for go back to the session that made it. Per project, panal can do it by itself on every
   pull request and push, merge the approved ones once their checks pass, and keep the reviewer's
   learnings (with your approval or automatically) as instructions for the project's next sessions
-  ([automatic reviews](docs/worktrees.md#automatic-reviews)).
+  ([automatic reviews](docs/worktrees.md#automatic-reviews)). The PR button in a project's header
+  lists every open pull request of its repository, whoever opened it, with its reviewer at the top
+  ([pull requests of the project](docs/worktrees.md#pull-requests-of-the-project)).
 - **Messages between sessions**: the agents of a project can write to each other
   (`panal msg send`, `panal wait`); Claude Code gets its messages by itself, other agents
   read them with `panal msg read`. Each project is **automatic** (messages reach and wake their

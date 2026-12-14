@@ -347,6 +347,20 @@ the sessions open them with your account. Only a session panal started as the re
 review in progress can submit its verdict. From the terminal: `panal review start [--agent P]
 <sessionId>` and `panal review list [project]`.
 
+### Pull requests of the project
+
+The PR button in a project's header in the sidebar (with the number of open ones) opens the
+project's **pull requests**: every open one of its repository, whoever opened it (its agents, you,
+other people), then those merged or closed lately. Each shows its checks, the host's review, the
+reviewer's latest verdict, who opened it, its branch and, when a panal session works on that
+branch, a link to the session. **Review…** has one of your agents review any of them that is not
+from a fork: for one no session works on, the verdict is only posted as a comment. At the top, the
+project's reviewer: what it is doing (on request, automatic, reviewing #N), its agent and rounds,
+switches for automatic reviews and merge when approved for this project (↺ goes back to the general
+settings), and the learnings waiting for you. The list is asked of the host at most once a minute
+(↻ asks again); while the project has agent sessions open, panal keeps the count in the sidebar
+current. Over the socket, `forge.project`.
+
 ### Automatic reviews
 
 In **Settings → Agents → Pull request reviewer**, the **General** row is what every project follows,

@@ -323,6 +323,16 @@ func (s *Server) forgeCreate(p protocol.ForgeCreateParams) (protocol.ForgeStatus
 // forgeChanged refreshes what a push or a merge on the host may change:
 // the git info of the sessions on that branch, and the worktree list.
 func (s *Server) forgeChanged(t forgeTarget) {
+	for _, id := range s.sessionsIn(t.g) {
+		if sess, err := s.lookup(id); err == nil {
+			s.projectPRForget(sess.ProjectID)
+		}
+	}
+	if t.g.WorktreeID != "" {
+		if rec, err := s.wts.Get(t.g.WorktreeID); err == nil {
+			s.projectPRForget(rec.ProjectID)
+		}
+	}
 	if t.g.WorktreeID != "" {
 		s.addBranch(t.g.WorktreeID, t.branch)
 		s.forgeListForget(t.g.WorktreeID)

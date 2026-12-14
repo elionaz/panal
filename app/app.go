@@ -1029,6 +1029,29 @@ func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID string) (prot
 	return out, err
 }
 
+// ReviewStartPR reviews pull request number of a project's repository,
+// whoever opened it.
+func (a *App) ReviewStartPR(projectID string, number int, profileID string) (protocol.Review, error) {
+	var out protocol.Review
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ReviewStart(ctx, protocol.ReviewStartParams{
+			ForgeRef: protocol.ForgeRef{ProjectID: projectID, Number: number}, ProfileID: profileID})
+		return err
+	})
+	return out, err
+}
+
+// ForgeProject lists a project's pull requests (whoever opened them)
+// and its reviewer.
+func (a *App) ForgeProject(projectID string, refresh bool) (protocol.ForgeProject, error) {
+	var out protocol.ForgeProject
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ForgeProject(ctx, projectID, refresh)
+		return err
+	})
+	return out, err
+}
+
 // Learnings lists the learnings reviewers proposed (projectID "" for all).
 func (a *App) Learnings(projectID string) ([]protocol.Learning, error) {
 	var out []protocol.Learning

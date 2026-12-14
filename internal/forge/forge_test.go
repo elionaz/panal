@@ -334,3 +334,60 @@ func TestGitHubStatusesIncomplete(t *testing.T) {
 		t.Fatalf("prs %v complete %v err %v", prs, complete, err)
 	}
 }
+
+// A project's pull requests: the open ones with who opened them and
+// forks marked, the merged or closed ones, and one by number.
+func TestGitHubProjectPRs(t *testing.T) {
+	open := `[{"number":12,"title":"Add x","state":"OPEN","url":"u12","baseRefName":"main","headRefName":"feat/x","author":{"login":"me"},"updatedAt":"2026-12-13T10:00:00Z"},
+ {"number":13,"title":"fork","state":"OPEN","isDraft":true,"url":"u13","baseRefName":"main","headRefName":"main","isCrossRepository":true,"author":{"login":"bob"}}]`
+	closed := `[{"number":9,"title":"Y","state":"MERGED","url":"u9","baseRefName":"main","headRefName":"feat/y"}]`
+	one := `{"number":12,"title":"Add x","state":"OPEN","url":"u12","baseRefName":"main","headRefName":"feat/x","headRefOid":"abc","author":{"login":"me"}}`
+	f := newFake(t, "gh", [][2]string{{"--state open", open}, {"--state closed", closed}, {"pr view 12", one}})
+	fg, _ := For("https://github.com/acme/app", t.TempDir(), f.path)
+	l, ok := fg.(ProjectLister)
+	if !ok {
+		t.Fatal("github is a ProjectLister")
+	}
+	prs, err := l.ListPRs(ctxT(t), true, 50)
+	if err != nil || len(prs) != 2 {
+		t.Fatalf("open: %+v, %v", prs, err)
+	}
+	if p := prs[0]; p.Author != "me" || p.Fork || p.UpdatedAt.IsZero() || p.State != StateOpen {
+		t.Fatalf("#12 = %+v", p)
+	}
+	if p := prs[1]; !p.Fork || p.Author != "bob" || p.State != StateDraft {
+		t.Fatalf("#13 = %+v", p)
+	}
+	if prs, err := l.ListPRs(ctxT(t), false, 10); err != nil || len(prs) != 1 || prs[0].State != StateMerged {
+		t.Fatalf("closed: %+v, %v", prs, err)
+	}
+	if p, err := l.PR(ctxT(t), 12); err != nil || p.HeadSHA != "abc" || p.Head != "feat/x" {
+		t.Fatalf("pr 12: %+v, %v", p, err)
+	}
+	if calls := strings.Join(f.calls(), "\n"); !strings.Contains(calls, "author,updatedAt") {
+		t.Fatalf("calls = %s", calls)
+	}
+}
+
+func TestGitLabProjectPRs(t *testing.T) {
+	f := newFake(t, "glab", [][2]string{
+		{"state=opened", `[{"iid":5,"title":"Add y","state":"opened","source_project_id":1,"target_project_id":1,"source_branch":"feat/y","target_branch":"main","author":{"username":"ana"},"updated_at":"2026-12-13T10:00:00Z"},
+		   {"iid":6,"title":"fork","state":"opened","source_project_id":2,"target_project_id":1,"source_branch":"main","target_branch":"main"}]`},
+		{"state=merged", `[{"iid":3,"title":"Old","state":"merged","source_project_id":1,"target_project_id":1,"updated_at":"2026-12-01T10:00:00Z"}]`},
+		{"state=closed", `[{"iid":2,"title":"No","state":"closed","source_project_id":1,"target_project_id":1,"updated_at":"2026-12-05T10:00:00Z"}]`},
+	})
+	fg, err := For("git@gitlab.example.org:team/proj.git", t.TempDir(), f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := fg.(ProjectLister)
+	prs, err := l.ListPRs(ctxT(t), true, 50)
+	if err != nil || len(prs) != 2 || prs[0].Author != "ana" || prs[0].Fork || !prs[1].Fork {
+		t.Fatalf("open: %+v, %v", prs, err)
+	}
+	// Merged and closed together, newest first.
+	prs, err = l.ListPRs(ctxT(t), false, 10)
+	if err != nil || len(prs) != 2 || prs[0].Number != 2 || prs[1].Number != 3 {
+		t.Fatalf("closed: %+v, %v", prs, err)
+	}
+}

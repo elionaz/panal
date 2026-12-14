@@ -79,6 +79,10 @@ export namespace forge {
 	    conflicts?: boolean;
 	    blocked?: boolean;
 	    checks: Checks;
+	    author?: string;
+	    // Go type: time
+	    updatedAt: any;
+	    fork?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PR(source);
@@ -97,6 +101,9 @@ export namespace forge {
 	        this.conflicts = source["conflicts"];
 	        this.blocked = source["blocked"];
 	        this.checks = this.convertValues(source["checks"], Checks);
+	        this.author = source["author"];
+	        this.updatedAt = this.convertValues(source["updatedAt"], null);
+	        this.fork = source["fork"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1075,6 +1082,50 @@ export namespace protocol {
 		}
 	}
 	
+	export class ProjectReviewer {
+	    auto: boolean;
+	    agent: string;
+	    rounds: number;
+	    merge: boolean;
+	    learnings: string;
+	    own?: boolean;
+	    running: Review[];
+	    pendingLearnings: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectReviewer(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.auto = source["auto"];
+	        this.agent = source["agent"];
+	        this.rounds = source["rounds"];
+	        this.merge = source["merge"];
+	        this.learnings = source["learnings"];
+	        this.own = source["own"];
+	        this.running = this.convertValues(source["running"], Review);
+	        this.pendingLearnings = source["pendingLearnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Review {
 	    id: string;
 	    projectId: string;
@@ -1149,6 +1200,94 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	export class ForgeProjectItem {
+	    pr: forge.PR;
+	    sessionId?: string;
+	    sessionName?: string;
+	    worktreeId?: string;
+	    review?: Review;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeProjectItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pr = this.convertValues(source["pr"], forge.PR);
+	        this.sessionId = source["sessionId"];
+	        this.sessionName = source["sessionName"];
+	        this.worktreeId = source["worktreeId"];
+	        this.review = this.convertValues(source["review"], Review);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ForgeProject {
+	    projectId: string;
+	    unavailable?: string;
+	    message?: string;
+	    unavailableData?: any;
+	    kind?: string;
+	    tool?: string;
+	    open: ForgeProjectItem[];
+	    recent: ForgeProjectItem[];
+	    reviewer: ProjectReviewer;
+	    // Go type: time
+	    at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeProject(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.unavailable = source["unavailable"];
+	        this.message = source["message"];
+	        this.unavailableData = source["unavailableData"];
+	        this.kind = source["kind"];
+	        this.tool = source["tool"];
+	        this.open = this.convertValues(source["open"], ForgeProjectItem);
+	        this.recent = this.convertValues(source["recent"], ForgeProjectItem);
+	        this.reviewer = this.convertValues(source["reviewer"], ProjectReviewer);
+	        this.at = this.convertValues(source["at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class ForgeStatus {
 	    unavailable?: string;
 	    message?: string;
@@ -1590,6 +1729,7 @@ export namespace protocol {
 	        this.errorCode = source["errorCode"];
 	    }
 	}
+	
 	export class ProjectUpdateParams {
 	    id: string;
 	    name?: string;
