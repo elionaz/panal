@@ -16,6 +16,12 @@ within a major version; before it, minor releases could include breaking changes
   project; each project can change any of them on its own and go back with ↺ (or `panal project
   set --review… default`).
 
+### Changed
+
+- **The overview shows every project's active sessions**: the ▦ button in the sidebar header (and
+  ⌘0) now shows the sessions still alive in all your projects, each card naming its project,
+  instead of only the current project's. A project's own ▦ button still shows just that project.
+
 ## [1.9.0] - 2026-12-12
 
 ### Added

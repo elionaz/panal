@@ -119,7 +119,7 @@
     return out
   })
   let gridOpen = $state(false)
-  /** Project the grid shows (null: the current one). */
+  /** Project the grid shows (null: the live sessions of every project). */
   let gridProjectId = $state<string | null>(null)
   /** Ticks every second for the elapsed timers. */
   let now = $state(Date.now())
@@ -712,7 +712,7 @@
 
   function selectProject(id: string) {
     currentProjectId = id
-    if (gridOpen) gridProjectId = id // the grid follows the project
+    if (gridOpen && gridProjectId) gridProjectId = id // a project's grid follows the project
     if (selected?.projectId === id) return
     const f = focusedLeaf(ensureLayout(id)).session
     const first = f ?? sessions.find((s) => s.projectId === id)?.id
@@ -1417,7 +1417,7 @@
       <Grid
         {projects}
         {sessions}
-        projectId={gridProjectId ?? currentProjectId}
+        projectId={gridProjectId}
         {selectedId}
         {now}
         onOpen={openFromGrid}

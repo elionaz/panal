@@ -181,7 +181,7 @@ export const es: Dict = {
   'sidebar.expand': 'Expandir',
   'sidebar.collapse': 'Contraer',
   'sidebar.needAttention': { one: '{n} sesión necesita tu atención', other: '{n} sesiones necesitan tu atención' },
-  'sidebar.projectOverview': 'Vista general del proyecto (⌘0)',
+  'sidebar.projectOverview': 'Vista general del proyecto',
   'sidebar.customizeProject': 'Personalizar proyecto (clic derecho)',
   'project.customize': 'Personalizar proyecto',
   'project.name': 'Nombre del proyecto',
@@ -339,11 +339,11 @@ export const es: Dict = {
   'git.not_a_repo': 'no es un repositorio git',
   'git.no_commits': 'el repositorio no tiene commits todavía',
 
-  'grid.allSessions': 'Todas las sesiones',
+  'grid.allSessions': 'Sesiones activas',
   'grid.count': { one: '{n} sesión', other: '{n} sesiones' },
   'grid.allProjects': 'todos los proyectos',
   'grid.close': 'Cerrar (Esc / ⌘0)',
-  'grid.empty': 'Sin sesiones.',
+  'grid.empty': 'No hay sesiones activas.',
   'grid.emptyProject': 'Sin sesiones en este proyecto.',
 
   'changes.copied': 'Copiado: {branch}',
