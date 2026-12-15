@@ -90,6 +90,7 @@ type Server struct {
 	// reviewSent: per review id, what keeps its commit statuses in order
 	// (*statusLock).
 	reviewSent sync.Map
+	fixStart   sync.Map // "<project>#<number>" of fixes starting (reviewfix.go)
 	cfg        Config
 	sock       string
 	projects   *project.Registry

@@ -373,7 +373,7 @@ type ProjectUpdateParams struct {
 	ReviewFix        *string `json:"reviewFix,omitempty"`
 	ReviewFixProfile *string `json:"reviewFixProfile,omitempty"`
 	// ReviewReset: reviewer settings that go back to the general ones
-	// (auto, agent, merge, rounds, learnings).
+	// (auto, agent, model, merge, rounds, learnings, fix, fixAgent).
 	ReviewReset []string `json:"reviewReset,omitempty"`
 }
 
