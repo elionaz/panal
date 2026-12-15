@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/elionaz/panal/internal/apierr"
@@ -33,6 +34,12 @@ func (s *Server) reviewFix(p protocol.ReviewFixParams) (protocol.Review, error) 
 	if err != nil {
 		return protocol.Review{}, err
 	}
+	// One start at a time per pull request (automatic and asked for).
+	key := proj.ID + "#" + strconv.Itoa(p.Number)
+	if _, busy := s.fixStart.LoadOrStore(key, true); busy {
+		return protocol.Review{}, fmt.Errorf("pull request #%d is already being fixed", p.Number)
+	}
+	defer s.fixStart.Delete(key)
 	latest := s.latestReview(proj.ID, "", p.Number)
 	if latest == nil || latest.State != protocol.ReviewChanges {
 		return protocol.Review{}, fmt.Errorf("the latest review of pull request #%d asked for no changes", p.Number)
@@ -50,7 +57,7 @@ func (s *Server) reviewFix(p protocol.ReviewFixParams) (protocol.Review, error) 
 		return protocol.Review{}, fmt.Errorf("pull request #%d is not open", p.Number)
 	}
 	o := s.branchOwners(proj.ID, "")[pr.Head]
-	if o.sessionID != "" && s.sessionLive(o.sessionID) {
+	if s.ownerLive(o) {
 		return protocol.Review{}, fmt.Errorf("a session works on %s: the reviewer's changes go to it", pr.Head)
 	}
 	head, err := s.reviewHead(ctx, t, pr)
@@ -110,6 +117,12 @@ func (s *Server) fixProfile(proj project.Project, asked string, o branchOwner, r
 		}
 	}
 	return cmp.Or(cfg.Agent, r.ProfileID)
+}
+
+// ownerLive: a session runs on the branch, or in the worktree that had it
+// (on another branch now: the reviewer's changes go to it all the same).
+func (s *Server) ownerLive(o branchOwner) bool {
+	return o.sessionID != "" && s.sessionLive(o.sessionID) || o.worktreeID != "" && s.liveSessionIn(o.worktreeID) != ""
 }
 
 // sessionLive: id is a session that runs (not ended, not suspended).

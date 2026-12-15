@@ -329,7 +329,7 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 		it.Fixing = it.Review != nil && it.Review.Fixer != "" && s.sessionLive(it.Review.Fixer)
 		if o, ok := owners[rp.repo][rp.pr.Head]; ok && !rp.pr.Fork {
 			it.SessionID, it.SessionName, it.WorktreeID = o.sessionID, o.name, o.worktreeID
-			it.SessionLive = o.sessionID != "" && s.sessionLive(o.sessionID)
+			it.SessionLive = s.ownerLive(o)
 		}
 		return it
 	}

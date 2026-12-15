@@ -86,6 +86,7 @@ type Server struct {
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
+	fixStart   sync.Map          // "<project>#<number>" of fixes starting (reviewfix.go)
 	cfg        Config
 	sock       string
 	projects   *project.Registry
