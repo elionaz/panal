@@ -16,11 +16,11 @@ import (
 	"github.com/elionaz/panal/internal/settings"
 )
 
-const reviewUsage = `usage: panal review start [--agent PROFILE] <sessionId>
+const reviewUsage = `usage: panal review start [--agent PROFILE] [--model M] <sessionId>
        panal review submit --verdict approve|changes --summary TEXT|--summary-file FILE|- [--finding TEXT]... [--learning TEXT]...
        panal review list [--json] [project]
        panal review fix [--agent PROFILE] <project> <number>
-       panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author]`
+       panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author]`
 
 // many is a repeatable string flag.
 type many []string
@@ -37,13 +37,14 @@ func cmdReview(ctx context.Context, c *client.Client, args []string) error {
 	case "start":
 		fs := flag.NewFlagSet("review start", flag.ContinueOnError)
 		agent := fs.String("agent", "", "the reviewer's profile (default: the session's own agent)")
+		model := fs.String("model", "", "the reviewer's model (default: the agent's own)")
 		if err := parseInterspersed(fs, rest); err != nil {
 			return err
 		}
 		if fs.NArg() != 1 {
 			return errors.New(reviewUsage)
 		}
-		r, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: fs.Arg(0)}, ProfileID: *agent})
+		r, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: fs.Arg(0)}, ProfileID: *agent, Model: *model})
 		if err != nil {
 			return err
 		}
@@ -214,6 +215,7 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 	fs := flag.NewFlagSet("review defaults", flag.ContinueOnError)
 	_ = fs.String("auto", "", "on: review each pull request of the agent sessions by itself")
 	agent := fs.String("agent", "", "the reviewer's profile, or session (the session's own agent)")
+	model := fs.String("model", "", "the reviewer's model (panal models <profile> lists them), or default (the agent's own)")
 	rounds := fs.Int("rounds", 0, fmt.Sprintf("automatic reviews per pull request (1-%d)", settings.MaxReviewRounds))
 	_ = fs.String("merge", "", "on: merge a pull request the reviewer approved once its checks pass")
 	learnings := fs.String("learnings", "", "approve, auto or off")
@@ -245,9 +247,18 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 				r.Merge = on
 			}
 		case "agent":
+			prev := r.Agent
 			r.Agent = *agent
 			if r.Agent == "session" {
 				r.Agent = ""
+			}
+			if r.Agent != prev {
+				r.Model = "" // the old agent's (--model, visited after, sets another)
+			}
+		case "model":
+			r.Model = *model
+			if r.Model == "default" {
+				r.Model = ""
 			}
 		case "rounds":
 			if *rounds < 1 || *rounds > settings.MaxReviewRounds {

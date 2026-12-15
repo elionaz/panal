@@ -81,6 +81,18 @@ from before 0.4.0 are just the list, and are still read). Each entry has a requi
 | `idle_seconds` | seconds without output before going idle (overrides the daemon's value, 3 s) |
 | `attention_patterns` | regular expressions (Go syntax) over recent output with ANSI stripped; a match marks the session as waiting for your reply |
 | `resume_args` | arguments appended (after `args`) when a session of this profile is resumed after a daemon restart and there is no agent session id to resume; e.g. `["--continue"]`. The catalog sets it for opencode and Cursor CLI (`--continue`) and Hermes (`-c`): the project's last session. claude, codex, gemini, opencode, Cursor CLI and Hermes resume by id (with their integration) and only use it as a fallback. Not shown in the app's editor (saving from the app keeps it) |
+| `model_flag` | the flag that passes a chosen model, e.g. `--model` or `-m` (`none`: the agent takes no model). The catalog sets it for Claude Code, Gemini CLI, Cursor CLI, Copilot CLI, Aider and Qwen Code (`--model`) and codex and Hermes (`-m`); opencode gets the model in its inline config instead. Without it, no model can be chosen. Not shown in the app's editor (saving from the app keeps it) |
+| `models_cmd` | arguments to `cmd` that print the agent's models, one per line as `id` or `id - Name` (headers and lines with spaces are skipped); e.g. `[models]`. The catalog uses `opencode models` and `cursor-agent models`, codex's own models cache (`$CODEX_HOME/models_cache.json`) and Claude Code's aliases (`fable`, `opus`, `sonnet`, `haiku`). Without a list the model is typed. Not shown in the app's editor |
+
+### Models
+
+The model picker (a new session's **+** → agent → *Model*, and the pull request reviewer) asks the
+agent itself for its models when it opens, run directly (no shell) with a 10-second limit, and
+keeps the answer 10 minutes (↻, or `panal models --refresh <profile>`, asks again). New models
+show up without updating panal. The first option is always the agent's default: no flag at all. A
+model is one argument: it can't start with `-`, hold spaces or control characters, or be longer
+than 200 characters. The chosen model goes on the command line after `args` (`--model sonnet`)
+and is asked for again when the session is resumed.
 
 ### Merge rules
 
@@ -172,6 +184,7 @@ Every key is optional; missing ones take the default value.
 | `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs), and codex sessions their plan limits; see [Usage and plan limits](#usage-and-plan-limits) |
 | `review.auto` | `false` | another agent reviews each open pull request of the agent sessions by itself, and again after each push; see [worktrees.md](worktrees.md#automatic-reviews) |
 | `review.agent` | `""` | the reviewer's profile; empty: the session's own agent |
+| `review.model` | `""` | the reviewer agent's model ([models](#models)); empty: the agent's default. It goes with `review.agent`: a project with an agent of its own uses that agent's default unless it sets a model too |
 | `review.rounds` | `3` | automatic reviews per pull request (1–10) |
 | `review.merge` | `false` | merge a pull request the reviewer approved once its checks pass |
 | `review.learnings` | `approve` | the lessons reviewers propose: `approve` (you decide), `auto` (kept at once) or `off` |

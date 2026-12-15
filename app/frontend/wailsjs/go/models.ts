@@ -601,6 +601,7 @@ export namespace main {
 	    worktreeId: string;
 	    trustSetup: boolean;
 	    skipSetup: boolean;
+	    model: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SpawnOptions(source);
@@ -614,6 +615,7 @@ export namespace main {
 	        this.worktreeId = source["worktreeId"];
 	        this.trustSetup = source["trustSetup"];
 	        this.skipSetup = source["skipSetup"];
+	        this.model = source["model"];
 	    }
 	}
 	export class UpdateInfo {
@@ -695,6 +697,8 @@ export namespace profile {
 	    idleSeconds?: number;
 	    attentionPatterns?: string[];
 	    resumeArgs?: string[];
+	    modelFlag?: string;
+	    modelsCmd?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Entry(source);
@@ -715,6 +719,24 @@ export namespace profile {
 	        this.idleSeconds = source["idleSeconds"];
 	        this.attentionPatterns = source["attentionPatterns"];
 	        this.resumeArgs = source["resumeArgs"];
+	        this.modelFlag = source["modelFlag"];
+	        this.modelsCmd = source["modelsCmd"];
+	    }
+	}
+	export class Model {
+	    id: string;
+	    name?: string;
+	    group?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Model(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.group = source["group"];
 	    }
 	}
 	export class Profile {
@@ -728,6 +750,11 @@ export namespace profile {
 	    attentionPatterns?: string[];
 	    idleSeconds?: number;
 	    resumeArgs?: string[];
+	    modelFlag?: string;
+	    modelsCmd?: string[];
+	    modelsFile?: string;
+	    modelAliases?: string[];
+	    takesModel?: boolean;
 	    source: string;
 	    extends?: string;
 	    enabled: boolean;
@@ -753,6 +780,11 @@ export namespace profile {
 	        this.attentionPatterns = source["attentionPatterns"];
 	        this.idleSeconds = source["idleSeconds"];
 	        this.resumeArgs = source["resumeArgs"];
+	        this.modelFlag = source["modelFlag"];
+	        this.modelsCmd = source["modelsCmd"];
+	        this.modelsFile = source["modelsFile"];
+	        this.modelAliases = source["modelAliases"];
+	        this.takesModel = source["takesModel"];
 	        this.source = source["source"];
 	        this.extends = source["extends"];
 	        this.enabled = source["enabled"];
@@ -771,6 +803,7 @@ export namespace project {
 	export class Review {
 	    auto?: boolean;
 	    profileId?: string;
+	    model?: string;
 	    autoMerge?: boolean;
 	    rounds?: number;
 	    learnings?: string;
@@ -785,6 +818,7 @@ export namespace project {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.auto = source["auto"];
 	        this.profileId = source["profileId"];
+	        this.model = source["model"];
 	        this.autoMerge = source["autoMerge"];
 	        this.rounds = source["rounds"];
 	        this.learnings = source["learnings"];
@@ -894,6 +928,10 @@ export namespace protocol {
 	    resumeArgs?: string[];
 	    homepage?: string;
 	    install?: string;
+	    modelFlag?: string;
+	    modelsCmd?: string[];
+	    modelsFile?: string;
+	    modelAliases?: string[];
 	    command: string;
 	    installed: boolean;
 	    path?: string;
@@ -915,6 +953,10 @@ export namespace protocol {
 	        this.resumeArgs = source["resumeArgs"];
 	        this.homepage = source["homepage"];
 	        this.install = source["install"];
+	        this.modelFlag = source["modelFlag"];
+	        this.modelsCmd = source["modelsCmd"];
+	        this.modelsFile = source["modelsFile"];
+	        this.modelAliases = source["modelAliases"];
 	        this.command = source["command"];
 	        this.installed = source["installed"];
 	        this.path = source["path"];
@@ -1109,6 +1151,7 @@ export namespace protocol {
 	export class ProjectReviewer {
 	    auto: boolean;
 	    agent: string;
+	    model?: string;
 	    rounds: number;
 	    merge: boolean;
 	    learnings: string;
@@ -1126,6 +1169,7 @@ export namespace protocol {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.auto = source["auto"];
 	        this.agent = source["agent"];
+	        this.model = source["model"];
 	        this.rounds = source["rounds"];
 	        this.merge = source["merge"];
 	        this.learnings = source["learnings"];
@@ -1168,6 +1212,7 @@ export namespace protocol {
 	    worktreeId?: string;
 	    reviewer?: string;
 	    profileId?: string;
+	    model?: string;
 	    reviewerWorktree?: string;
 	    fixer?: string;
 	    state: string;
@@ -1200,6 +1245,7 @@ export namespace protocol {
 	        this.worktreeId = source["worktreeId"];
 	        this.reviewer = source["reviewer"];
 	        this.profileId = source["profileId"];
+	        this.model = source["model"];
 	        this.reviewerWorktree = source["reviewerWorktree"];
 	        this.fixer = source["fixer"];
 	        this.state = source["state"];
@@ -1692,6 +1738,47 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	export class ProfileModels {
+	    profileId: string;
+	    takesModel: boolean;
+	    listed: boolean;
+	    models: profile.Model[];
+	    error?: string;
+	    // Go type: time
+	    fetchedAt: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProfileModels(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profileId = source["profileId"];
+	        this.takesModel = source["takesModel"];
+	        this.listed = source["listed"];
+	        this.models = this.convertValues(source["models"], profile.Model);
+	        this.error = source["error"];
+	        this.fetchedAt = this.convertValues(source["fetchedAt"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectCreateParams {
 	    name: string;
 	    dir: string;
@@ -1778,6 +1865,7 @@ export namespace protocol {
 	    autoApproveBots?: boolean;
 	    reviewAuto?: boolean;
 	    reviewProfile?: string;
+	    reviewModel?: string;
 	    reviewAutoMerge?: boolean;
 	    reviewRounds?: number;
 	    reviewLearnings?: string;
@@ -1799,6 +1887,7 @@ export namespace protocol {
 	        this.autoApproveBots = source["autoApproveBots"];
 	        this.reviewAuto = source["reviewAuto"];
 	        this.reviewProfile = source["reviewProfile"];
+	        this.reviewModel = source["reviewModel"];
 	        this.reviewAutoMerge = source["reviewAutoMerge"];
 	        this.reviewRounds = source["reviewRounds"];
 	        this.reviewLearnings = source["reviewLearnings"];
@@ -2358,6 +2447,7 @@ export namespace settings {
 	export class Review {
 	    auto: boolean;
 	    agent: string;
+	    model: string;
 	    rounds: number;
 	    merge: boolean;
 	    learnings: string;
@@ -2372,6 +2462,7 @@ export namespace settings {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.auto = source["auto"];
 	        this.agent = source["agent"];
+	        this.model = source["model"];
 	        this.rounds = source["rounds"];
 	        this.merge = source["merge"];
 	        this.learnings = source["learnings"];

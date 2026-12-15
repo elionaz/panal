@@ -83,6 +83,19 @@ tiene un `id` obligatorio y único, y se **superpone** al catálogo:
 | `idle_seconds` | segundos sin salida para pasar a inactivo (sobrescribe el valor del daemon, 3 s) |
 | `attention_patterns` | expresiones regulares (sintaxis de Go) sobre la salida reciente sin ANSI; una coincidencia marca la sesión como esperando tu respuesta |
 | `resume_args` | argumentos que se añaden (después de `args`) al reanudar una sesión de este perfil tras un reinicio del daemon cuando no hay id de sesión del agente que reanudar; p. ej. `["--continue"]`. El catálogo lo define para opencode y Cursor CLI (`--continue`) y Hermes (`-c`): la última sesión del proyecto. claude, codex, gemini, opencode, Cursor CLI y Hermes reanudan por id (con su integración) y solo lo usan como alternativa. No aparece en el editor de la app (guardar desde la app lo conserva) |
+| `model_flag` | la flag que pasa el modelo elegido, p. ej. `--model` o `-m` (`none`: el agente no acepta modelo). El catálogo la define para Claude Code, Gemini CLI, Cursor CLI, Copilot CLI, Aider y Qwen Code (`--model`) y para codex y Hermes (`-m`); opencode recibe el modelo en su configuración en línea. Sin ella no se puede elegir modelo. No aparece en el editor de la app (guardar desde la app la conserva) |
+| `models_cmd` | argumentos de `cmd` que imprimen los modelos del agente, uno por línea como `id` o `id - Nombre` (se saltan los encabezados y las líneas con espacios); p. ej. `[models]`. El catálogo usa `opencode models` y `cursor-agent models`, la caché de modelos de codex (`$CODEX_HOME/models_cache.json`) y los alias de Claude Code (`fable`, `opus`, `sonnet`, `haiku`). Sin lista, el modelo se escribe. No aparece en el editor de la app |
+
+### Modelos
+
+El selector de modelo (**+** → agente → *Modelo* en una sesión nueva, y el revisor de pull
+requests) le pide sus modelos al propio agente al abrirse, ejecutándolo directamente (sin shell)
+con un límite de 10 segundos, y guarda la respuesta 10 minutos (↻, o `panal models --refresh
+<perfil>`, vuelve a preguntar). Los modelos nuevos aparecen sin actualizar panal. La primera opción
+es siempre el predeterminado del agente: ninguna flag. Un modelo es un solo argumento: no puede
+empezar con `-`, tener espacios ni caracteres de control, ni pasar de 200 caracteres. El modelo
+elegido va en la línea de comandos después de `args` (`--model sonnet`) y se vuelve a pedir al
+reanudar la sesión.
 
 ### Reglas de combinación
 
@@ -176,6 +189,7 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo), y las de codex los límites de su plan; ver [Uso y límites del plan](#uso-y-límites-del-plan) |
 | `review.auto` | `false` | otro agente revisa solo cada pull request abierto de las sesiones de agente, y otra vez después de cada push; ver [worktrees.md](worktrees.md#revisiones-automáticas) |
 | `review.agent` | `""` | el perfil del revisor; vacío: el agente de la sesión |
+| `review.model` | `""` | el modelo del agente revisor ([modelos](#modelos)); vacío: el predeterminado del agente. Va con `review.agent`: un proyecto con agente propio usa el predeterminado de ese agente salvo que también defina un modelo |
 | `review.rounds` | `3` | revisiones automáticas por pull request (1–10) |
 | `review.merge` | `false` | mergear un pull request que el revisor aprobó cuando sus checks pasan |
 | `review.learnings` | `approve` | las lecciones que proponen los revisores: `approve` (tú decides), `auto` (se guardan al instante) u `off` |

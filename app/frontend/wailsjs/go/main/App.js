@@ -218,6 +218,10 @@ export function ProfileCatalog() {
   return window['go']['main']['App']['ProfileCatalog']();
 }
 
+export function ProfileModels(arg1, arg2) {
+  return window['go']['main']['App']['ProfileModels'](arg1, arg2);
+}
+
 export function ProjectGit(arg1) {
   return window['go']['main']['App']['ProjectGit'](arg1);
 }
@@ -294,12 +298,12 @@ export function ReviewFix(arg1, arg2, arg3) {
   return window['go']['main']['App']['ReviewFix'](arg1, arg2, arg3);
 }
 
-export function ReviewStart(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['ReviewStart'](arg1, arg2, arg3, arg4);
+export function ReviewStart(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['ReviewStart'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function ReviewStartPR(arg1, arg2, arg3) {
-  return window['go']['main']['App']['ReviewStartPR'](arg1, arg2, arg3);
+export function ReviewStartPR(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ReviewStartPR'](arg1, arg2, arg3, arg4);
 }
 
 export function SaveInstruction(arg1, arg2, arg3) {

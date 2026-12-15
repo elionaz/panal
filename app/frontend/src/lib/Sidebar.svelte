@@ -33,6 +33,7 @@
   import { SHELL_PROFILE, folderSharers, inProjectFolder, joinNames } from './shared'
   import { arrange, topLevel } from './handoff'
   import { proposedMode } from './spawnmode'
+  import ModelPicker from './ModelPicker.svelte'
   import { prettyModel } from './models'
   import {
     agentLabel,
@@ -215,6 +216,8 @@
   let mode = $state<SpawnMode>('same')
   let branch = $state('')
   let base = $state('')
+  /** The picked agent's model ('' = its default). */
+  let model = $state('')
   let defaultMode: SpawnMode = 'worktree'
 
   // Drag & drop: a project among projects, or a session among its project's
@@ -427,6 +430,7 @@
     if (mode === 'worktree' && projGit && !canWorktree) mode = 'same'
     branch = `agent/${prof.id}-${randomSuffix()}`
     base = projGit?.defaultBase || projGit?.currentBranch || ''
+    model = ''
   }
 
   function launch(projectId: string) {
@@ -437,7 +441,8 @@
     if (!suggestWorktree && picked.id !== SHELL_PROFILE) rememberMode(projectId, wt ? 'worktree' : 'same')
     const prof = picked
     closeMenu()
-    onSpawn(projectId, prof.id, wt ? { mode: 'worktree', branch: branch.trim(), base } : { mode: 'same' })
+    const m = prof.takesModel ? model : ''
+    onSpawn(projectId, prof.id, wt ? { mode: 'worktree', branch: branch.trim(), base, model: m } : { mode: 'same', model: m })
   }
 
   function closeMenu() {
@@ -747,6 +752,12 @@
                         {/each}
                       </select>
                     </label>
+                  {/if}
+                  {#if picked.takesModel}
+                    <div class="fld">
+                      <span>{t('sidebar.modelField')}</span>
+                      <ModelPicker profileId={picked.id} value={model} onChange={(m) => (model = m)} />
+                    </div>
                   {/if}
                   <div class="spawn-actions">
                     <button type="submit" class="launch">{t('sidebar.launch')}</button>

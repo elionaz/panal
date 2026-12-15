@@ -17,6 +17,18 @@ within a major version; before it, minor releases could include breaking changes
   *Fix…* button in the project's pull requests) or automatic; *Fixed by* picks the agent. Also
   `panal review fix <project> <number>`.
 
+- **Choose each agent's model**: the reviewer (General row and each project in Settings → Agents →
+  Pull request reviewer, and the reviewer at the top of a project's pull requests) and a new
+  session (**+** → agent → *Model*) can run any model the agent offers, or the agent's default.
+  panal asks each agent for its models when you open the list (`opencode models`, `cursor-agent
+  models`, codex's own models cache; Claude Code's `fable`, `opus`, `sonnet` and `haiku` aliases
+  always name the latest of each family), so new models show up by themselves; ↻ asks again. An
+  agent without a list (Copilot CLI, Hermes…) takes a typed name. The model is kept when the
+  session is resumed, shows in the session's row and in the reviewer's comment ("Claude Code ·
+  opus"). CLI: `panal models <profile>`, `panal spawn --model`, `panal review start --model`,
+  `panal review defaults --model`, `panal project set --review-model`. Custom agents set
+  `model_flag` and `models_cmd` in `profiles.yaml`.
+
 - **Pull requests of a folder of repositories**: when a project's folder is not a git repository
   but holds some in its direct subfolders (say `ios/`, `android/`, `api/`), its pull requests panel
   shows those of all of them together, each labelled with its folder, and the sidebar counts them

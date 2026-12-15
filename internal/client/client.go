@@ -282,6 +282,13 @@ func (c *Client) RescanProfiles(ctx context.Context) ([]profile.Profile, error) 
 	return c.profileCall(ctx, protocol.MethodProfileRescan, nil)
 }
 
+// ProfileModels lists the models a profile's agent offers.
+func (c *Client) ProfileModels(ctx context.Context, p protocol.ProfileModelsParams) (protocol.ProfileModels, error) {
+	var r protocol.ProfileModels
+	err := c.Call(ctx, protocol.MethodProfileModels, p, &r)
+	return r, err
+}
+
 // ProfileInstall installs a catalog agent in a new shell session.
 func (c *Client) ProfileInstall(ctx context.Context, p protocol.ProfileInstallParams) (protocol.SessionInfo, error) {
 	var r protocol.SessionInfo

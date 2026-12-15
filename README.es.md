@@ -101,6 +101,11 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   cabecera de un proyecto lista todos los pull requests abiertos de su repositorio (o de los
   repositorios de sus subcarpetas), sin importar quién los abrió, con su revisor arriba
   ([pull requests del proyecto](docs/es/worktrees.md#pull-requests-del-proyecto)).
+- **Cualquier modelo de cada agente**: una sesión nueva (**+** → agente → *Modelo*) y el revisor
+  usan el predeterminado del agente o cualquier modelo que ofrezca. panal le pide la lista al
+  propio agente (`opencode models`, `cursor-agent models`, la caché de codex; los alias
+  `opus`/`sonnet`/`haiku`/`fable` de Claude Code siempre apuntan al último), así que los modelos
+  nuevos aparecen solos ([modelos](docs/es/configuration.md#modelos)).
 - **Mensajes entre sesiones**: los agentes de un proyecto pueden escribirse
   (`panal msg send`, `panal wait`); Claude Code recibe sus mensajes solo, los demás agentes
   los leen con `panal msg read`. Cada proyecto es **automático** (los mensajes llegan solos y
@@ -322,6 +327,7 @@ panal project add ~/Dev/miapp           # -> <projectId>  miapp  /Users/yo/Dev/m
 panal profiles                          # agentes del catálogo, instalados o no
 panal spawn miapp claude                # -> <sessionId>
 panal spawn --worktree miapp codex      # -> <sessionId>  <rama>  <carpeta>
+panal models opencode                   # los modelos que ofrece; luego: panal spawn --model <id> …
 panal ls                                # estado, atención, actividad, rama…
 panal attach <sessionId>                # Ctrl-\ para desacoplar; la sesión sigue viva
 panal stop                              # se niega si quedan sesiones vivas (usa --force)

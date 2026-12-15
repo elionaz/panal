@@ -11,6 +11,7 @@
   import { hasKey, t, type Params } from './i18n.svelte'
   import { itemKey, reviewable, reviewerState, sortOpen } from './projectprs'
   import { ALL_REVIEW_FIELDS, canFix } from './reviewcfg'
+  import ModelPicker from './ModelPicker.svelte'
 
   interface Props {
     project: Project
@@ -32,6 +33,7 @@
   let reviewing = $state<string | null>(null) // itemKey of the pull request whose review form is open
   let fixing = $state<string | null>(null) // itemKey of the pull request whose fix form is open
   let agent = $state('')
+  let model = $state('')
   let busy = $state(false)
   let seq = 0
 
@@ -66,6 +68,8 @@
     return hasKey(key) ? t(key, params) : key.slice(key.lastIndexOf('.') + 1)
   }
   const agentName = (id: string) => (id ? (profiles.find((p) => p.id === id)?.name ?? id) : t('settings.reviewSameAgent'))
+  /** An agent whose model can be chosen. */
+  const takesModel = (id: string) => !!id && !!profiles.find((p) => p.id === id)?.takesModel
 
   async function update(patch: ProjectPatch) {
     busy = true
@@ -84,6 +88,7 @@
     fixing = null
     // The project's reviewer, else the session's own agent, else the first.
     agent = rv?.agent || (it.sessionId ? '' : (agents[0]?.id ?? ''))
+    model = agent && agent === rv?.agent ? (rv?.model ?? '') : ''
   }
 
   function openFix(it: ForgeProjectItem) {
@@ -113,8 +118,8 @@
     try {
       const r =
         it.sessionId || it.worktreeId
-          ? await api.reviewStart(it.sessionId ?? '', it.sessionId ? '' : (it.worktreeId ?? ''), it.pr.head, agent)
-          : await api.reviewStartPR(project.id, it.pr.number, agent)
+          ? await api.reviewStart(it.sessionId ?? '', it.sessionId ? '' : (it.worktreeId ?? ''), it.pr.head, agent, model)
+          : await api.reviewStartPR(project.id, it.pr.number, agent, model)
       reviewing = null
       notice = t('prs.reviewStarted', { ref: prRef(data?.kind, r.number) })
       await load()
@@ -142,7 +147,7 @@
             <button class="link" onclick={() => r.reviewer && onSelect(r.reviewer)}>{prRef(data?.kind, r.number)}</button>
           {/each}
         {/if}
-        <span class="dim">{t('prs.reviewer.agent', { agent: agentName(rv.agent), rounds: rv.rounds })}</span>
+        <span class="dim">{t('prs.reviewer.agent', { agent: agentName(rv.agent) + (rv.model ? ` · ${rv.model}` : ''), rounds: rv.rounds })}</span>
         {#if rv.own}<span class="dim own">{t('prs.reviewer.own')}</span>{/if}
       </div>
       <div class="controls">
@@ -151,7 +156,7 @@
         <label><input type="checkbox" checked={rv.merge} disabled={busy} onchange={(e) => update({ reviewAutoMerge: e.currentTarget.checked })} />
           {t('settings.reviewMerge')}</label>
         <label>{t('settings.reviewAgent')}
-          <select value={rv.agent} disabled={busy} onchange={(e) => update({ reviewProfile: e.currentTarget.value })}>
+          <select value={rv.agent} disabled={busy} onchange={(e) => update({ reviewProfile: e.currentTarget.value, reviewReset: ['model'] })}>
             <option value="">{t('settings.reviewSameAgent')}</option>
             {#each agents as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
           </select>
@@ -163,6 +168,9 @@
             <option value="auto">{t('settings.fixAuto')}</option>
           </select>
         </label>
+        {#if takesModel(rv.agent)}
+          <ModelPicker profileId={rv.agent} value={rv.model ?? ''} disabled={busy} onChange={(m) => update({ reviewModel: m })} />
+        {/if}
         {#if rv.own}
           <button class="btn" disabled={busy} onclick={() => update({ reviewReset: ALL_REVIEW_FIELDS })}>↺ {t('prs.reviewer.reset')}</button>
         {/if}
@@ -233,11 +241,14 @@
         {#if reviewing === itemKey(it)}
           <div class="form">
             <label>{t('settings.reviewAgent')}
-              <select bind:value={agent}>
+              <select bind:value={agent} onchange={() => (model = '')}>
                 {#if it.sessionId}<option value="">{t('pr.reviewSameAgent')}</option>{/if}
                 {#each agents as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
               </select>
             </label>
+            {#if takesModel(agent)}
+              <ModelPicker profileId={agent} value={model} onChange={(m) => (model = m)} />
+            {/if}
             <button class="btn primary" disabled={busy || (!agent && !it.sessionId)} onclick={() => startReview(it)}>{t('prs.startReview')}</button>
             <button class="btn" onclick={() => (reviewing = null)}>{t('settings.cancel')}</button>
             {#if !it.sessionId && !it.worktreeId}<span class="dim">{t('prs.reviewNoSession')}</span>{/if}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/elionaz/panal/internal/profile"
 	"github.com/elionaz/panal/internal/settings"
 	"time"
 	"unicode"
@@ -53,10 +54,11 @@ type Project struct {
 // Review is what a project sets of the pull request reviewer itself;
 // each unset field (nil, 0, "") follows the general settings
 // (settings.Review, see Resolve). ProfileID set to "" is the session's
-// own agent.
+// own agent; Model is its model ("": the agent's default).
 type Review struct {
 	Auto      *bool   `json:"auto,omitempty"`
 	ProfileID *string `json:"profileId,omitempty"`
+	Model     *string `json:"model,omitempty"`
 	AutoMerge *bool   `json:"autoMerge,omitempty"`
 	Rounds    int     `json:"rounds,omitempty"`
 	Learnings string  `json:"learnings,omitempty"`
@@ -90,6 +92,7 @@ const (
 const (
 	ReviewFieldAuto      = "auto"
 	ReviewFieldAgent     = "agent"
+	ReviewFieldModel     = "model"
 	ReviewFieldMerge     = "merge"
 	ReviewFieldRounds    = "rounds"
 	ReviewFieldLearnings = "learnings"
@@ -98,14 +101,25 @@ const (
 )
 
 // Resolve is the reviewer a project gets: its own fields, the general
-// ones (def) for the rest.
+// ones (def) for the rest. The general model goes with the general agent:
+// a project with an agent of its own and no model of its own gets that
+// agent's default.
 func (r Review) Resolve(def settings.Review) settings.Review {
 	out := def
 	if r.Auto != nil {
 		out.Auto = *r.Auto
 	}
 	if r.ProfileID != nil {
+		if *r.ProfileID != def.Agent {
+			out.Model = ""
+		}
 		out.Agent = *r.ProfileID
+	}
+	if r.Model != nil {
+		out.Model = *r.Model
+	}
+	if out.Agent == "" {
+		out.Model = ""
 	}
 	if r.AutoMerge != nil {
 		out.Merge = *r.AutoMerge
@@ -156,6 +170,7 @@ type Patch struct {
 	// Review fields: see Project.Review.
 	ReviewAuto       *bool
 	ReviewProfile    *string
+	ReviewModel      *string
 	ReviewAutoMerge  *bool
 	ReviewRounds     *int
 	ReviewLearnings  *string
@@ -359,6 +374,8 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			p.Review.Auto = nil
 		case ReviewFieldAgent:
 			p.Review.ProfileID = nil
+		case ReviewFieldModel:
+			p.Review.Model = nil
 		case ReviewFieldMerge:
 			p.Review.AutoMerge = nil
 		case ReviewFieldRounds:
@@ -370,7 +387,7 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 		case ReviewFieldFixAgent:
 			p.Review.FixProfileID = nil
 		default:
-			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, merge, rounds, learnings, fix or fixAgent)", f)
+			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, model, merge, rounds, learnings, fix or fixAgent)", f)
 		}
 	}
 	if patch.ReviewAuto != nil {
@@ -378,6 +395,13 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	}
 	if patch.ReviewProfile != nil {
 		p.Review.ProfileID = new(strings.TrimSpace(*patch.ReviewProfile))
+	}
+	if patch.ReviewModel != nil {
+		m, err := profile.CheckModel(*patch.ReviewModel)
+		if err != nil {
+			return Project{}, fmt.Errorf("review model: %w", err)
+		}
+		p.Review.Model = new(m)
 	}
 	if patch.ReviewAutoMerge != nil {
 		p.Review.AutoMerge = new(*patch.ReviewAutoMerge)
