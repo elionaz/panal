@@ -118,6 +118,8 @@ export function PickCloneDir(arg1:string):Promise<string>;
 
 export function ProfileCatalog():Promise<Array<protocol.CatalogInfo>>;
 
+export function ProfileModels(arg1:string,arg2:boolean):Promise<protocol.ProfileModels>;
+
 export function ProjectGit(arg1:string):Promise<protocol.ProjectGit>;
 
 export function PullRequestWorktree(arg1:string,arg2:boolean):Promise<gitx.PRResult>;
@@ -154,9 +156,9 @@ export function ResumeAll():Promise<protocol.SessionBatch>;
 
 export function ResumeHistory(arg1:string,arg2:number,arg3:number):Promise<protocol.SessionInfo>;
 
-export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string):Promise<protocol.Review>;
+export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<protocol.Review>;
 
-export function ReviewStartPR(arg1:string,arg2:number,arg3:string):Promise<protocol.Review>;
+export function ReviewStartPR(arg1:string,arg2:number,arg3:string,arg4:string):Promise<protocol.Review>;
 
 export function SaveInstruction(arg1:protocol.InstructionTopic,arg2:string,arg3:string):Promise<protocol.Instructions>;
 

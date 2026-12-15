@@ -108,6 +108,8 @@ type Server struct {
 	models  map[string]string         // the agents' models (model.go), same lock
 	usage   map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
 	usageAt map[string]time.Time      // when s.usage[id] was last written to sessions.json, same lock
+	// modelLists caches what each agent said of its models (models.go).
+	modelLists modelCache
 	// sessionKey signs each session's PANAL_SESSION_PROOF (proof.go).
 	sessionKey []byte
 	ports      map[string]sessPort // each session's port (ports.go), same lock

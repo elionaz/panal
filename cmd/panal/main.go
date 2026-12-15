@@ -45,12 +45,15 @@ Usage:
                                       or delivered by you (manual)
   panal profiles [--json]          list agent profiles (catalog + profiles.yaml)
   panal profiles scan              re-detect installed agents and list them
+  panal models [--refresh] [--json] <profileId>
+                                      the models the agent offers, asked to the agent itself
   panal spawn [--cols C --rows R] [--worktree [--branch B] [--base X] [--trust-setup|--no-setup]
-                | --in-worktree ID] [--prompt TEXT | --prompt-file F|-] [--json]
+                | --in-worktree ID] [--prompt TEXT | --prompt-file F|-] [--model M] [--json]
                 <projectId|name> <profileId>
                                       --worktree: new git worktree + branch for the session
                                       (set up from the repository's .panal.yaml)
                                       --prompt: the agent's first task
+                                      --model: the agent's model (default: the agent's own)
   panal diff [--stat] <sessionId|worktreeId>   changes (worktree: vs its base)
   panal worktrees <projectId|name> list panal worktrees (live / exited / orphan)
   panal worktree rm [--force] [--delete-branch] [--dry-run] <id>
@@ -101,13 +104,13 @@ Usage:
                                       its DevTools URL; mcp: the browser MCP server bound to it)
   panal mcp                        panal's MCP server on stdio (what agent sessions get):
                                       peers, msg_send, msg_read, wait, session_status, history
-  panal review start [--agent P] <sessionId>   another agent reviews the session's pull
+  panal review start [--agent P] [--model M] <sessionId>   another agent reviews the session's pull
                                       request in a worktree of its own
   panal review submit --verdict approve|changes --summary TEXT [--finding T]... [--learning T]...
                                       a reviewer's verdict (inside its session)
   panal review list [--json] [project]   the latest reviews
-  panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off]
-                [--learnings approve|auto|off]   the reviewer's general settings (projects
+  panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N]
+                [--merge on|off] [--learnings approve|auto|off]   the reviewer's general settings (projects
                                       follow them unless they set their own)
   panal learnings [list] [--all] [--json] [project]   lessons reviewers proposed (pending ones;
                                       --all: every state)
@@ -168,6 +171,8 @@ func run(args []string) error {
 		return cmdStop(ctx, rest)
 	case "project":
 		return cmdProject(ctx, c, rest)
+	case "models":
+		return cmdModels(ctx, c, rest)
 	case "profiles":
 		return cmdProfiles(ctx, c, rest)
 	case "spawn":
@@ -421,7 +426,7 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 	return fmt.Errorf("unknown project subcommand %q", args[0])
 }
 
-const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off] [--review auto|off|default] [--review-agent P|session|default] [--review-merge on|off|default] [--review-rounds N|default] [--learnings approve|auto|off|default]"
+const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off] [--review auto|off|default] [--review-agent P|session|default] [--review-model M|default] [--review-merge on|off|default] [--review-rounds N|default] [--learnings approve|auto|off|default]"
 
 // cmdProjectSet renames a project or changes its sidebar badge.
 func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
@@ -435,6 +440,7 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	// (panal review defaults).
 	review := fs.String("review", "", "auto: another agent reviews each pull request of its sessions (and after each push); off: only when asked; default")
 	reviewAgent := fs.String("review-agent", "", "the reviewer's profile, session (the session's own agent) or default")
+	reviewModel := fs.String("review-model", "", "the reviewer's model (panal models <profile> lists them), agent (the agent's own) or default")
 	reviewMerge := fs.String("review-merge", "", "on: merge a pull request the reviewer approved once its checks pass; off; default")
 	learnings := fs.String("learnings", "", "lessons reviewers propose: approve (you decide), auto (kept at once), off or default")
 	reviewRounds := fs.String("review-rounds", "", fmt.Sprintf("automatic reviews per pull request (1-%d) or default", project.MaxReviewRounds))
@@ -464,8 +470,8 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 				visitErr = err
 			}
 			params.AutoApproveBots = &on
-		case "review", "review-agent", "review-merge", "review-rounds", "learnings":
-			field := map[string]string{"review": project.ReviewFieldAuto, "review-agent": project.ReviewFieldAgent,
+		case "review", "review-agent", "review-model", "review-merge", "review-rounds", "learnings":
+			field := map[string]string{"review": project.ReviewFieldAuto, "review-agent": project.ReviewFieldAgent, "review-model": project.ReviewFieldModel,
 				"review-merge": project.ReviewFieldMerge, "review-rounds": project.ReviewFieldRounds, "learnings": project.ReviewFieldLearnings}[f.Name]
 			if strings.TrimSpace(f.Value.String()) == "default" {
 				params.ReviewReset = append(params.ReviewReset, field)
@@ -484,6 +490,12 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 					v = ""
 				}
 				params.ReviewProfile = &v
+			case "review-model":
+				v := *reviewModel
+				if v == "agent" {
+					v = ""
+				}
+				params.ReviewModel = &v
 			case "review-merge":
 				on, err := onOff(*reviewMerge)
 				if err != nil {
@@ -505,7 +517,7 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 		return visitErr
 	}
 	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil && params.AutoApproveBots == nil &&
-		params.ReviewAuto == nil && params.ReviewProfile == nil && params.ReviewAutoMerge == nil && params.ReviewRounds == nil && params.ReviewLearnings == nil && len(params.ReviewReset) == 0 {
+		params.ReviewAuto == nil && params.ReviewProfile == nil && params.ReviewModel == nil && params.ReviewAutoMerge == nil && params.ReviewRounds == nil && params.ReviewLearnings == nil && len(params.ReviewReset) == 0 {
 		return errors.New(projectSetUsage)
 	}
 	params.ID = fs.Arg(0) // an id or a name: the daemon resolves it
@@ -533,7 +545,11 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 func reviewSummary(r settings.Review) string {
 	rv := "review on request"
 	if r.Auto {
-		rv = fmt.Sprintf("review auto (%s, %d rounds", cmp.Or(r.Agent, "session's agent"), r.Rounds)
+		agent := cmp.Or(r.Agent, "session's agent")
+		if r.Model != "" {
+			agent += " · " + r.Model
+		}
+		rv = fmt.Sprintf("review auto (%s, %d rounds", agent, r.Rounds)
 		if r.Merge {
 			rv += ", merge when approved and green"
 		}
@@ -597,6 +613,40 @@ func cmdProfiles(ctx context.Context, c *client.Client, args []string) error {
 	return w.Flush()
 }
 
+// cmdModels lists the models a profile's agent offers.
+func cmdModels(ctx context.Context, c *client.Client, args []string) error {
+	fs := flag.NewFlagSet("models", flag.ContinueOnError)
+	refresh := fs.Bool("refresh", false, "ask the agent again (the list is kept 10 minutes)")
+	asJSON := fs.Bool("json", false, "print the list as JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: panal models [--refresh] [--json] <profileId>")
+	}
+	m, err := c.ProfileModels(ctx, protocol.ProfileModelsParams{ProfileID: fs.Arg(0), Refresh: *refresh})
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return printJSON(m)
+	}
+	switch {
+	case !m.TakesModel:
+		return fmt.Errorf("profile %s takes no model (set model_flag in profiles.yaml)", m.ProfileID)
+	case m.Error != "":
+		return fmt.Errorf("%s (any model name can still be given with --model)", m.Error)
+	case !m.Listed:
+		fmt.Fprintf(os.Stderr, "%s has no list of models: give its name with --model\n", m.ProfileID)
+		return nil
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, x := range m.Models {
+		fmt.Fprintf(w, "%s\t%s\n", x.ID, x.Name)
+	}
+	return w.Flush()
+}
+
 func yesNo(b bool) string {
 	if b {
 		return "yes"
@@ -616,6 +666,7 @@ func cmdSpawn(ctx context.Context, c *client.Client, args []string) error {
 	noSetup := fs.Bool("no-setup", false, "create the worktree without running its setup")
 	prompt := fs.String("prompt", "", "the agent's first task")
 	promptFile := fs.String("prompt-file", "", "read the first task from a file (- for stdin)")
+	model := fs.String("model", "", "the agent's model (panal models <profile> lists them; default: the agent's own)")
 	asJSON := fs.Bool("json", false, "print the new session as JSON")
 	if err := parseInterspersed(fs, args); err != nil {
 		return err
@@ -631,7 +682,7 @@ func cmdSpawn(ctx context.Context, c *client.Client, args []string) error {
 		*prompt = string(b)
 	}
 	if fs.NArg() != 2 {
-		return errors.New("usage: panal spawn [--worktree [--branch B] [--base X]] [--prompt TEXT] [--json] <projectId> <profileId>")
+		return errors.New("usage: panal spawn [--worktree [--branch B] [--base X]] [--prompt TEXT] [--model M] [--json] <projectId> <profileId>")
 	}
 	if !*wt && (*branch != "" || *base != "" || *trustSetup || *noSetup) {
 		return errors.New("--branch, --base, --trust-setup and --no-setup need --worktree")
@@ -655,7 +706,7 @@ func cmdSpawn(ctx context.Context, c *client.Client, args []string) error {
 	})
 	info, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: fs.Arg(0), ProfileID: fs.Arg(1), Cols: cc, Rows: rr,
 		Mode: mode, Branch: *branch, Base: *base, WorktreeID: *inWT, TrustSetup: *trustSetup, SkipSetup: *noSetup,
-		Prompt: *prompt})
+		Prompt: *prompt, Model: *model})
 	slow.Stop()
 	if err != nil {
 		return err

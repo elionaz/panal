@@ -152,7 +152,7 @@ func (s *Server) reviewFolder(ctx context.Context, proj project.Project, sess *s
 	if !s.reviewAuto.once(key, "start", pr.HeadSHA) {
 		return // tried at this commit already (it failed to start)
 	}
-	if _, err := s.reviewStart(protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: sess.ID}, ProfileID: cfg.Agent}); err != nil {
+	if _, err := s.reviewStart(protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: sess.ID}, ProfileID: cfg.Agent, Model: cfg.Model}); err != nil {
 		s.log.Warn("review: automatic start", "project", proj.Name, "pr", pr.Number, "err", err)
 		s.reviewNotify(proj, i18n.ReviewNotifyStartFailed, pr.Number, err.Error())
 	}

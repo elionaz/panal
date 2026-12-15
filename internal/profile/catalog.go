@@ -27,6 +27,13 @@ type CatalogEntry struct {
 	Homepage   string   `json:"homepage,omitempty"`
 	// Install is a one-line install hint shown when the binary is missing.
 	Install string `json:"install,omitempty"`
+	// ModelFlag passes a chosen model on the command line (--model, -m).
+	ModelFlag string `json:"modelFlag,omitempty"`
+	// ModelsCmd, ModelsFile and ModelAliases are where the agent's models
+	// are listed (see Profile.ModelsCmd).
+	ModelsCmd    []string `json:"modelsCmd,omitempty"`
+	ModelsFile   string   `json:"modelsFile,omitempty"`
+	ModelAliases []string `json:"modelAliases,omitempty"`
 }
 
 // command is the entry's default command: Cmd, or the first binary that
@@ -49,40 +56,49 @@ func (c CatalogEntry) command(look Lookup) string {
 // Binary names marked "unverified" come from documentation, not from an
 // installed copy; they are overridable from profiles.yaml (`cmd:`).
 var catalog = []CatalogEntry{
+	// Claude Code has no command that lists its models; its aliases always
+	// name the latest model of each family.
 	{ID: "claude", Name: "Claude Code", Binaries: []string{"claude"}, Status: status.ModeHooks, SetupHooks: "claude",
+		ModelFlag: "--model", ModelAliases: []string{"fable", "opus", "sonnet", "haiku"},
 		Homepage: "https://docs.claude.com/en/docs/claude-code",
 		Install:  "curl -fsSL https://claude.ai/install.sh | bash   (or npm i -g @anthropic-ai/claude-code)"},
 	// codex reports turn ends via `notify` but has no per-invocation hook
 	// for "working again", so the heuristic stays in charge of running.
+	// codex keeps the models of the account in a cache it refreshes itself.
 	{ID: "codex", Name: "Codex CLI", Binaries: []string{"codex"}, Status: status.ModeHeuristic, SetupHooks: "codex",
+		ModelFlag: "-m", ModelsFile: "${CODEX_HOME:-~/.codex}/models_cache.json",
 		Homepage: "https://github.com/openai/codex",
 		Install:  "npm i -g @openai/codex   (or brew install --cask codex)"},
 	// opencode's plugin reports every turn's start and end (success,
 	// failure, interruption), approvals and questions. `--continue`
-	// reopens the project's last session when its id is unknown.
+	// reopens the project's last session when its id is unknown. Its
+	// interactive command has no model flag: the model goes in the inline
+	// config (see Profile.TakesModel).
 	{ID: "opencode", Name: "opencode", Binaries: []string{"opencode"}, Status: status.ModeHooks, SetupHooks: "opencode",
+		ModelsCmd:  []string{"models"},
 		ResumeArgs: []string{"--continue"},
 		Homepage:   "https://opencode.ai",
 		Install:    "curl -fsSL https://opencode.ai/install | bash   (or brew install sst/tap/opencode)"},
 	// Gemini CLI has no hook for a turn that fails or is cancelled, so the
 	// heuristic stays in charge of bringing such a turn back to idle.
 	{ID: "gemini", Name: "Gemini CLI", Binaries: []string{"gemini"}, Status: status.ModeHeuristic, SetupHooks: "gemini",
-		Homepage: "https://github.com/google-gemini/gemini-cli",
-		Install:  "npm i -g @google/gemini-cli   (or brew install gemini-cli)"},
+		ModelFlag: "--model",
+		Homepage:  "https://github.com/google-gemini/gemini-cli",
+		Install:   "npm i -g @google/gemini-cli   (or brew install gemini-cli)"},
 	// Cursor CLI runs a plugin's session and tool hooks but not its stop
 	// hook (end of turn), so the heuristic decides working/idle.
 	// `--continue` reopens the folder's last chat when its id is unknown.
 	{ID: "cursor-agent", Name: "Cursor CLI", Binaries: []string{"cursor-agent"}, Status: status.ModeHeuristic, SetupHooks: "cursor",
-		ResumeArgs: []string{"--continue"},
+		ResumeArgs: []string{"--continue"}, ModelFlag: "--model", ModelsCmd: []string{"models"},
 		// Its approval menus ("Run this command?", file edits…) end with
 		// "Skip & tell the agent what to do instead (esc or n)".
 		AttentionPatterns: []string{`Run this command\?`, `Skip & tell the agent what to do instead`},
 		Homepage:          "https://cursor.com/cli",
 		Install:           "curl https://cursor.com/install -fsS | bash"},
-	{ID: "copilot", Name: "GitHub Copilot CLI", Binaries: []string{"copilot"}, Status: status.ModeHeuristic,
+	{ID: "copilot", Name: "GitHub Copilot CLI", Binaries: []string{"copilot"}, Status: status.ModeHeuristic, ModelFlag: "--model",
 		Homepage: "https://github.com/github/copilot-cli",
 		Install:  "npm i -g @github/copilot"},
-	{ID: "aider", Name: "Aider", Binaries: []string{"aider"}, Status: status.ModeHeuristic,
+	{ID: "aider", Name: "Aider", Binaries: []string{"aider"}, Status: status.ModeHeuristic, ModelFlag: "--model",
 		// "Add file to the chat? (Y)es/(N)o/(D)on't ask again [Yes]:"
 		AttentionPatterns: []string{`\(Y\)es/\(N\)o`},
 		Homepage:          "https://aider.chat",
@@ -95,7 +111,7 @@ var catalog = []CatalogEntry{
 	{ID: "goose", Name: "goose", Binaries: []string{"goose"}, Args: []string{"session"}, Status: status.ModeHeuristic,
 		Homepage: "https://block.github.io/goose",
 		Install:  "brew install block-goose-cli"},
-	{ID: "qwen", Name: "Qwen Code", Binaries: []string{"qwen"}, Status: status.ModeHeuristic,
+	{ID: "qwen", Name: "Qwen Code", Binaries: []string{"qwen"}, Status: status.ModeHeuristic, ModelFlag: "--model",
 		Homepage: "https://github.com/QwenLM/qwen-code",
 		Install:  "npm i -g @qwen-code/qwen-code"},
 	{ID: "crush", Name: "Crush", Binaries: []string{"crush"}, Status: status.ModeHeuristic,
@@ -120,6 +136,7 @@ var catalog = []CatalogEntry{
 		// "      [o]nce  |  [s]ession  |  [a]lways  |  [d]eny"
 		AttentionPatterns: []string{`\[o\]nce\s+\|\s+\[s\]ession`},
 		ResumeArgs:        []string{"-c"},
+		ModelFlag:         "-m",
 		Homepage:          "https://hermes-agent.nousresearch.com/",
 		Install:           "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash"},
 	{ID: "shell", Name: "Shell", Cmd: "$SHELL", Status: status.ModeHeuristic},
@@ -133,6 +150,8 @@ func Catalog() []CatalogEntry {
 		c.Args = append([]string(nil), c.Args...)
 		c.AttentionPatterns = append([]string(nil), c.AttentionPatterns...)
 		c.ResumeArgs = append([]string(nil), c.ResumeArgs...)
+		c.ModelsCmd = append([]string(nil), c.ModelsCmd...)
+		c.ModelAliases = append([]string(nil), c.ModelAliases...)
 		out[i] = c
 	}
 	return out

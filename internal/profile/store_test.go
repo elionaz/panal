@@ -229,3 +229,26 @@ func TestResumeArgs(t *testing.T) {
 		t.Fatalf("resume_args lost:\n%s", b)
 	}
 }
+
+// An editor that does not know model_flag / models_cmd keeps them, and a
+// catalog agent's own values are not written back.
+func TestStoreKeepsModelFields(t *testing.T) {
+	s, path := newStore(t, "- id: mine\n  cmd: /bin/cat\n  model_flag: --llm\n  models_cmd: [models]\n")
+	if _, err := s.Save(Entry{ID: "mine", Cmd: "/bin/cat", Args: ptr([]string{"-u"})}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if !strings.Contains(string(b), "model_flag: --llm") || !strings.Contains(string(b), "models_cmd:") {
+		t.Fatalf("model fields lost:\n%s", b)
+	}
+	if _, err := s.Save(Entry{ID: "claude", ModelFlag: "--model", Args: ptr([]string{"--verbose"})}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	if strings.Count(string(b), "model_flag") != 1 {
+		t.Fatalf("catalog model_flag written:\n%s", b)
+	}
+	if _, err := s.Save(Entry{ID: "mine", Cmd: "/bin/cat", ModelFlag: "llm"}); err == nil {
+		t.Fatal("a model_flag that is not a flag saved")
+	}
+}

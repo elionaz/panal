@@ -274,12 +274,14 @@ type History struct {
 // project follows unless it sets its own (project.Review): Auto reviews
 // each open pull request of the project's agent sessions, again after
 // each push, up to Rounds times, with Agent (a profile id; "": the
-// session's own agent); Merge merges one the reviewer approved once its
+// session's own agent) and Model (its model, "": the agent's default;
+// only used with Agent); Merge merges one the reviewer approved once its
 // checks pass; Learnings (Learnings*) is what happens to the lessons a
 // reviewer proposes.
 type Review struct {
 	Auto      bool   `json:"auto"`
 	Agent     string `json:"agent"`
+	Model     string `json:"model"`
 	Rounds    int    `json:"rounds"`
 	Merge     bool   `json:"merge"`
 	Learnings string `json:"learnings"`
@@ -306,6 +308,9 @@ func ValidLearnings(m string) bool {
 
 func normReview(r Review) Review {
 	r.Agent = strings.TrimSpace(r.Agent)
+	if r.Model = strings.TrimSpace(r.Model); r.Agent == "" {
+		r.Model = ""
+	}
 	if r.Rounds < 1 || r.Rounds > MaxReviewRounds {
 		r.Rounds = DefaultReviewRounds
 	}
@@ -337,6 +342,7 @@ type Settings struct {
 type fileReview struct {
 	Auto      *bool   `yaml:"auto"`
 	Agent     *string `yaml:"agent"`
+	Model     *string `yaml:"model"`
 	Rounds    *int    `yaml:"rounds"`
 	Merge     *bool   `yaml:"merge"`
 	Learnings *string `yaml:"learnings"`
@@ -476,6 +482,7 @@ func Save(path string, s Settings) error {
 	rv := normReview(s.Review)
 	setKey(root, []string{"review", "auto"}, b(rv.Auto), "!!bool")
 	setKey(root, []string{"review", "agent"}, rv.Agent, "!!str")
+	setKey(root, []string{"review", "model"}, rv.Model, "!!str")
 	setKey(root, []string{"review", "rounds"}, strconv.Itoa(rv.Rounds), "!!int")
 	setKey(root, []string{"review", "merge"}, b(rv.Merge), "!!bool")
 	setKey(root, []string{"review", "learnings"}, rv.Learnings, "!!str")
@@ -609,6 +616,9 @@ func Parse(data []byte) (Settings, error) {
 	set(&s.Review.Merge, f.Review.Merge)
 	if f.Review.Agent != nil {
 		s.Review.Agent = *f.Review.Agent
+	}
+	if f.Review.Model != nil {
+		s.Review.Model = *f.Review.Model
 	}
 	if f.Review.Rounds != nil {
 		s.Review.Rounds = *f.Review.Rounds

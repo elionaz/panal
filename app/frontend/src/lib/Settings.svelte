@@ -4,6 +4,7 @@
   import { installCommand } from './install'
   import { needsHermesCheck } from './hermes'
   import { reviewAgents } from './forge'
+  import ModelPicker from './ModelPicker.svelte'
   import type { ProjectPatch } from './badge'
   import {
     ALL_REVIEW_FIELDS,
@@ -427,6 +428,8 @@
   }
   const onOffLabel = (on: boolean) => (on ? t('settings.reviewYes') : t('settings.reviewNo'))
   const agentLabel = (id: string) => (id ? (reviewers.find((a) => a.id === id)?.name ?? id) : t('settings.reviewSameAgent'))
+  /** A reviewer agent whose model can be chosen. */
+  const takesModel = (id: string) => !!id && !!profiles.find((p) => p.id === id)?.takesModel
   const learnLabel = (m: string) =>
     m === 'auto' ? t('settings.learnAuto') : m === 'off' ? t('settings.learnOff') : t('settings.learnApprove')
 
@@ -1563,10 +1566,13 @@
                     onchange={(e) => saveReviewDefaults({ auto: e.currentTarget.checked })} />
                 </td>
                 <td>
-                  <select value={reviewDef.agent} onchange={(e) => saveReviewDefaults({ agent: e.currentTarget.value })}>
+                  <select value={reviewDef.agent} onchange={(e) => saveReviewDefaults({ agent: e.currentTarget.value, model: '' })}>
                     <option value="">{t('settings.reviewSameAgent')}</option>
                     {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
                   </select>
+                  {#if takesModel(reviewDef.agent)}
+                    <ModelPicker profileId={reviewDef.agent} value={reviewDef.model} onChange={(m) => saveReviewDefaults({ model: m })} />
+                  {/if}
                 </td>
                 <td>
                   <select value={String(reviewDef.rounds)} onchange={(e) => saveReviewDefaults({ rounds: Number(e.currentTarget.value) })}>
@@ -1603,6 +1609,9 @@
                       <option value="">{t('settings.reviewSameAgent')}</option>
                       {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
                     </select>
+                    {#if takesModel(eff.agent)}
+                      <ModelPicker profileId={eff.agent} value={eff.model} onChange={(m) => setReview(p.id, reviewPatch('model', m))} />
+                    {/if}
                   </td>
                   <td>
                     <select class:own={ownValue(p.review, 'rounds') !== GENERAL} value={ownValue(p.review, 'rounds')}
@@ -2562,6 +2571,10 @@
   .review-table tr.general td {
     font-weight: 600;
     border-bottom: 1px solid var(--border);
+  }
+  .review-table td > :global(.picker) {
+    display: block;
+    margin-top: 3px;
   }
   .review-table select.own {
     border-color: var(--accent);

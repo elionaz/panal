@@ -8,6 +8,9 @@ import type { Message } from './messages'
 // Plain data (the generated classes carry a convertValues helper we never use).
 export type Project = Omit<project.Project, 'convertValues'>
 export type Profile = profile.Profile
+/** One model an agent offers, and the list profile.models returns. */
+export type AgentModel = profile.Model
+export type ProfileModels = Omit<protocol.ProfileModels, 'convertValues'>
 /** A profiles.yaml entry as sent to profile.save (desired values). */
 export type ProfileEntry = profile.Entry
 export type CatalogInfo = Omit<protocol.CatalogInfo, 'convertValues'>
@@ -258,7 +261,10 @@ export const api = {
       worktreeId: opts?.worktreeId ?? '',
       trustSetup: opts?.trustSetup ?? false,
       skipSetup: opts?.skipSetup ?? false,
+      model: opts?.model ?? '',
     }),
+  /** The models a profile's agent offers (refresh: ask the agent again). */
+  profileModels: (profileId: string, refresh = false): Promise<ProfileModels> => App.ProfileModels(profileId, refresh),
   /** Installs a catalog agent in a new terminal session of a project. */
   installAgent: (profileId: string, projectId: string, cols: number, rows: number): Promise<Session> =>
     App.InstallAgent(profileId, projectId, cols, rows),
@@ -292,9 +298,10 @@ export const api = {
   learnings: (projectId = ''): Promise<Learning[]> => App.Learnings(projectId),
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
-  reviewStartPR: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewStartPR(projectId, n, profileId),
-  reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string): Promise<Review> =>
-    App.ReviewStart(sessionId, worktreeId, branch, profileId),
+  reviewStartPR: (projectId: string, n: number, profileId: string, model = ''): Promise<Review> =>
+    App.ReviewStartPR(projectId, n, profileId, model),
+  reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string, model = ''): Promise<Review> =>
+    App.ReviewStart(sessionId, worktreeId, branch, profileId, model),
   forgeComments: (sessionId: string, worktreeId: string, n: number, branch = ''): Promise<ForgeComment[]> =>
     App.ForgeComments(sessionId, worktreeId, branch, n),
   /** The pull requests of every branch the session's folder worked on. */

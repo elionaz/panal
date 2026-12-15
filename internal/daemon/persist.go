@@ -197,7 +197,7 @@ func (s *Server) restoreOne(rec sessionstore.Record) (*session.Session, *suspInf
 	// the profile's resume settings matter here.
 	if ps, err := profile.Load(s.cfg.Paths.Profiles(), nil); err == nil {
 		if prof, ok := profile.Find(ps, rec.ProfileID); ok {
-			_, info.mode = restartArgs(prof, nil, rec.Resume)
+			_, info.mode = restartArgs(prof, nil, rec.Resume, nil)
 		}
 	}
 	if rec.SuspendedAt.IsZero() || rec.State == "" {
@@ -218,7 +218,7 @@ func (i *suspInfo) git() sessGit {
 }
 
 // recordSession writes a freshly spawned (or resumed) session's record.
-func (s *Server) recordSession(sess *session.Session, g sessGit, resume *sessionstore.Resume) {
+func (s *Server) recordSession(sess *session.Session, g sessGit, resume *sessionstore.Resume, model string) {
 	cols, rows := sess.Size()
 	rec := sessionstore.Record{
 		ID: sess.ID, ProjectID: sess.ProjectID, ProfileID: sess.ProfileID, Name: s.sessionName(sess.ID), Model: s.sessionModel(sess.ID),
@@ -226,7 +226,7 @@ func (s *Server) recordSession(sess *session.Session, g sessGit, resume *session
 		Port: s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
 		Mode: g.Mode, WorktreeID: g.WorktreeID,
 		Cwd: sess.Cwd, Cmd: sess.Cmd, Args: sess.Args, Pid: sess.Pid, Cols: cols, Rows: rows,
-		CreatedAt: sess.CreatedAt, State: string(sess.State()), Resume: resume,
+		CreatedAt: sess.CreatedAt, State: string(sess.State()), Resume: resume, LaunchModel: model,
 	}
 	if err := s.store.Put(rec); err != nil {
 		s.log.Warn("sessions.json", "id", sess.ID, "err", err)
@@ -483,7 +483,14 @@ func (s *Server) respawn(old *session.Session, rec sessionstore.Record) (protoco
 		return protocol.SessionInfo{}, apierr.New(apierr.DirMissing, map[string]any{"dir": cwd},
 			"the folder of session %s no longer exists: %s", id, cwd)
 	}
-	args, mode := restartArgs(lp.prof, s.agentArgs(lp, proj), rec.Resume)
+	// The model chosen at its start, while the profile still takes one.
+	model, err := profile.CheckModel(rec.LaunchModel)
+	if err != nil || (model != "" && !lp.prof.TakesModel) {
+		s.log.Warn("resume without its model", "id", id, "model", rec.LaunchModel, "profile", lp.prof.ID)
+		model = ""
+	}
+	modelArgs, _ := modelLaunch(lp.prof, model)
+	args, mode := restartArgs(lp.prof, s.agentArgs(lp, proj), rec.Resume, modelArgs)
 	s.mu.Lock()
 	s.git[id] = g
 	s.mu.Unlock()
@@ -492,7 +499,7 @@ func (s *Server) respawn(old *session.Session, rec sessionstore.Record) (protoco
 	s.restoreUsage(id, s.sessionUsage(id), mode == protocol.ResumeAgent)
 	return s.startSession(startSpec{
 		id: id, proj: proj, lp: lp, args: args, cwd: cwd, g: g, cols: cols, rows: rows,
-		scrollback: append(old.Scrollback(), s.restoredBanner()...), createdAt: old.CreatedAt, resume: rec.Resume,
+		scrollback: append(old.Scrollback(), s.restoredBanner()...), createdAt: old.CreatedAt, resume: rec.Resume, model: model,
 	})
 }
 
@@ -547,9 +554,11 @@ func (s *Server) discard(id string) (protocol.SessionInfo, error) {
 //   - otherwise: <hooks> <profile args> <resume_args> (args mode), or just
 //     <hooks> <profile args> without resume_args (fresh).
 //
-// inj is the hook injection (hooks.Injection.Args).
-func restartArgs(prof profile.Profile, inj []string, r *sessionstore.Resume) ([]string, string) {
+// inj is the hook injection (hooks.Injection.Args); model, the chosen
+// model's arguments (modelLaunch), go right after the profile args.
+func restartArgs(prof profile.Profile, inj []string, r *sessionstore.Resume, model []string) ([]string, string) {
 	known := r != nil && r.SessionID != "" && r.Agent == prof.SetupHooks
+	prof.Args = concat(prof.Args, model)
 	switch {
 	case known && prof.SetupHooks == hooks.AgentClaude:
 		return concat(inj, []string{"--resume", r.SessionID}, prof.Args), protocol.ResumeAgent

@@ -18,6 +18,7 @@ import (
 	"github.com/elionaz/panal/internal/gitx"
 	"github.com/elionaz/panal/internal/i18n"
 	"github.com/elionaz/panal/internal/mailbox"
+	"github.com/elionaz/panal/internal/profile"
 	"github.com/elionaz/panal/internal/project"
 	"github.com/elionaz/panal/internal/protocol"
 	"github.com/elionaz/panal/internal/session"
@@ -239,23 +240,28 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 			author = ids[0]
 		}
 	}
-	prof := p.ProfileID
+	// The model: the one asked for, else the project's reviewer's when it
+	// runs that reviewer's agent, else the agent's default.
+	prof, model := p.ProfileID, p.Model
 	if prof == "" && author != "" {
 		if sess, err := s.lookup(author); err == nil {
 			prof = sess.ProfileID
 		}
 	}
-	if prof == "" {
-		prof = s.reviewConfig(proj).Agent
+	if cfg := s.reviewConfig(proj); prof == "" || (p.ProfileID == "" && model == "" && prof == cfg.Agent) {
+		prof, model = cmpOr(prof, cfg.Agent), cmpOr(model, cfg.Model)
 	}
 	if prof == "" {
 		return protocol.Review{}, errors.New("choose the agent that reviews it")
+	}
+	if model, err = profile.CheckModel(model); err != nil {
+		return protocol.Review{}, err
 	}
 
 	rec := reviewRec{Dir: t.dir, RemoteURL: t.remoteURL, Review: protocol.Review{
 		ID: newID(), ProjectID: projectID, Number: pr.Number, Title: pr.Title, URL: pr.URL,
 		Branch: t.branch, Base: cmpOr(pr.Base, t.base), HeadSHA: head, Round: 1,
-		Author: author, WorktreeID: t.g.WorktreeID, ProfileID: prof,
+		Author: author, WorktreeID: t.g.WorktreeID, ProfileID: prof, Model: model,
 		State: protocol.ReviewRunning, StartedAt: time.Now().UTC(),
 	}}
 	var prior []reviewRec
@@ -282,7 +288,7 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	info, err := s.spawnWith(protocol.SpawnParams{
 		ProjectID: projectID, ProfileID: prof, Mode: protocol.ModeWorktree,
 		Branch: fmt.Sprintf("review/pr-%d-r%d", pr.Number, rec.Round), Base: head, SkipSetup: true,
-		Prompt: reviewTask(rec.Review, base, prior, s.learningsWanted(projectID)),
+		Prompt: reviewTask(rec.Review, base, prior, s.learningsWanted(projectID)), Model: model,
 	}, spawnExtra{origin: protocol.OriginReviewer, started: func(id string) {
 		// Before its process starts: its verdict can come at once.
 		wt := ""
@@ -305,7 +311,7 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	if err != nil {
 		s.log.Warn("reviews.json", "err", err)
 	}
-	s.log.Info("review started", "id", rec.ID, "pr", pr.Number, "head", head, "round", rec.Round, "reviewer", info.ID, "profile", prof)
+	s.log.Info("review started", "id", rec.ID, "pr", pr.Number, "head", head, "round", rec.Round, "reviewer", info.ID, "profile", prof, "model", model)
 	s.publishReview(projectID)
 	if sess, err := s.lookup(info.ID); err == nil {
 		go s.watchReviewer(rec.ID, sess)
@@ -526,6 +532,9 @@ func (s *Server) reviewBody(r reviewRec) string {
 	agent := r.ProfileID
 	if prof, err := s.resolveLaunch(r.ProfileID); err == nil && prof.prof.Name != "" {
 		agent = prof.prof.Name
+	}
+	if r.Model != "" {
+		agent += " · " + r.Model
 	}
 	fmt.Fprintf(&b, "\n<sub>%s</sub>\n", i18n.T(l, i18n.ReviewFooter, short(r.HeadSHA), agent))
 	return b.String()
