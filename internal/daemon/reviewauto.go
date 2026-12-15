@@ -126,7 +126,7 @@ func (s *Server) reviewFolder(ctx context.Context, proj project.Project, sess *s
 	}
 	key := proj.ID + "#" + strconv.Itoa(pr.Number)
 	cfg := s.reviewConfig(proj)
-	latest := s.latestReview(proj.ID, pr.Number)
+	latest := s.latestReview(proj.ID, "", pr.Number)
 	if latest != nil && latest.State == protocol.ReviewRunning {
 		return
 	}

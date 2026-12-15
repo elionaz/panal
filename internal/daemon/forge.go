@@ -163,7 +163,7 @@ func (s *Server) forgeStatusCtx(ctx context.Context, ref protocol.ForgeRef) (pro
 		res.Base = pr.Base
 	}
 	if pr != nil {
-		res.Review = s.latestReview(s.refProject(ref), pr.Number)
+		res.Review = s.latestReview(s.refProject(ref), "", pr.Number)
 	}
 	if pr != nil && (pr.State == forge.StateOpen || pr.State == forge.StateDraft) {
 		// Without them the merge button is just not offered.

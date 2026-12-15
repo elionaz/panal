@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,24 +21,49 @@ import (
 // forge.project: the pull requests of a project's repository, whoever
 // opened them (agents, the user, other people), each with the panal
 // session whose branch it is and the reviewer's latest review, plus the
-// project's reviewer. What the host says is cached projPRTTL; a loop
-// asks again every projPRPoll for projects with live agent sessions, and
-// tells the app when the number of open ones changes (the sidebar shows
-// it).
+// project's reviewer. A project folder that is not a repository itself
+// shows those of the repositories in its direct subfolders together, each
+// pull request with its subfolder (Repo). What the hosts say is cached
+// projPRTTL per project; a loop asks again every projPRPoll for projects
+// with live agent sessions, and tells the app when the number of open
+// ones changes (the sidebar shows it).
 
 const (
 	projPRTTL    = time.Minute
 	projPROpen   = 50
 	projPRRecent = 10
+	// projPRRepos bounds the subfolder repositories looked at.
+	projPRRepos = 20
 )
 
 var projPRPoll = newDur(2 * time.Minute)
 
-type projPREntry struct {
-	at           time.Time
+// projPRRepo is what one repository's host said.
+type projPRRepo struct {
+	name         string // its subfolder; "" for the project's folder
+	dir          string
 	kind, tool   string
 	open, recent []forge.PR
 	err          error
+}
+
+type projPREntry struct {
+	at time.Time
+	// repos: the project's folder alone, or (sub) the repositories in its
+	// subfolders.
+	repos []projPRRepo
+	sub   bool
+}
+
+// openCount is how many pull requests are open in the repositories that
+// answered; ok: some did.
+func (e projPREntry) openCount() (n int, ok bool) {
+	for _, r := range e.repos {
+		if r.err == nil {
+			n, ok = n+len(r.open), true
+		}
+	}
+	return n, ok
 }
 
 type projPRCache struct {
@@ -50,10 +78,41 @@ func (s *Server) projectPRForget(projectID string) {
 	s.pprs.mu.Unlock()
 }
 
-// projectRepo is where the project's pull requests live: its folder, the
-// remote and the host.
-func (s *Server) projectRepo(ctx context.Context, proj project.Project) (forgeTarget, forge.Forge, error) {
-	t := forgeTarget{dir: proj.Path, g: sessGit{Mode: protocol.ModeSame, Dir: proj.Path}}
+// subRepos are the repositories in dir's direct subfolders (hidden ones
+// and node_modules aside), by name, for a project folder that is not one.
+func subRepos(ctx context.Context, dir string) []string {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range ents {
+		n := e.Name()
+		if !e.IsDir() || strings.HasPrefix(n, ".") || n == "node_modules" {
+			continue
+		}
+		sub := filepath.Join(dir, n)
+		if _, err := os.Stat(filepath.Join(sub, ".git")); err != nil || !gitx.IsRepo(ctx, sub) {
+			continue
+		}
+		if out = append(out, n); len(out) == projPRRepos {
+			break
+		}
+	}
+	return out
+}
+
+// projectRepo is where pull requests of the project live: its folder (repo
+// "") or the repository in its subfolder repo, the remote and the host.
+func (s *Server) projectRepo(ctx context.Context, proj project.Project, repo string) (forgeTarget, forge.Forge, error) {
+	dir := proj.Path
+	if repo != "" {
+		if repo != filepath.Base(repo) || strings.HasPrefix(repo, ".") {
+			return forgeTarget{}, nil, fmt.Errorf("%q is not a subfolder of the project", repo)
+		}
+		dir = filepath.Join(proj.Path, repo)
+	}
+	t := forgeTarget{dir: dir, g: sessGit{Mode: protocol.ModeSame, Dir: dir}}
 	if !gitx.IsRepo(ctx, t.dir) {
 		return t, nil, apierr.New(apierr.NotARepo, map[string]any{"dir": t.dir}, "%s is not a git repository", t.dir)
 	}
@@ -78,7 +137,32 @@ func projectLister(f forge.Forge) (forge.ProjectLister, error) {
 	return nil, apierr.New(apierr.ForgeUnsupported, nil, "%s cannot list the repository's pull requests", f.Kind())
 }
 
-// projectPRsFetch asks the host (or the cache, unless refresh).
+// repoLister finds the host of a repository and what lists its pull
+// requests (tests give a fake one).
+type repoLister func(ctx context.Context, repo string) (kind, tool string, l forge.ProjectLister, err error)
+
+// listRepos asks each repository's host (all at once) for its pull
+// requests; one failing leaves the others be.
+func listRepos(ctx context.Context, repos []projPRRepo, lister repoLister) {
+	var wg sync.WaitGroup
+	for i := range repos {
+		wg.Add(1)
+		go func(r *projPRRepo) {
+			defer wg.Done()
+			var l forge.ProjectLister
+			r.kind, r.tool, l, r.err = lister(ctx, r.name)
+			if r.err == nil {
+				r.open, r.err = l.ListPRs(ctx, true, projPROpen)
+			}
+			if r.err == nil {
+				r.recent, r.err = l.ListPRs(ctx, false, projPRRecent)
+			}
+		}(&repos[i])
+	}
+	wg.Wait()
+}
+
+// projectPRsFetch asks the hosts (or the cache, unless refresh).
 func (s *Server) projectPRsFetch(proj project.Project, refresh bool) projPREntry {
 	s.pprs.mu.Lock()
 	e, ok := s.pprs.m[proj.ID]
@@ -88,48 +172,63 @@ func (s *Server) projectPRsFetch(proj project.Project, refresh bool) projPREntry
 	}
 	ctx, cancel := context.WithTimeout(s.bg, gitPushTO)
 	defer cancel()
-	e = projPREntry{at: time.Now().UTC()}
-	_, f, err := s.projectRepo(ctx, proj)
-	var l forge.ProjectLister
-	if err == nil {
-		e.kind, e.tool = f.Kind(), f.Tool()
-		l, err = projectLister(f)
+	e = projPREntry{at: time.Now().UTC(), repos: []projPRRepo{{dir: proj.Path}}}
+	if !gitx.IsRepo(ctx, proj.Path) {
+		if names := subRepos(ctx, proj.Path); len(names) > 0 {
+			e.repos, e.sub = nil, true
+			for _, n := range names {
+				e.repos = append(e.repos, projPRRepo{name: n, dir: filepath.Join(proj.Path, n)})
+			}
+		}
 	}
-	if err == nil {
-		e.open, err = l.ListPRs(ctx, true, projPROpen)
-	}
-	if err == nil {
-		e.recent, err = l.ListPRs(ctx, false, projPRRecent)
-	}
-	e.err = err
+	listRepos(ctx, e.repos, func(ctx context.Context, repo string) (string, string, forge.ProjectLister, error) {
+		_, f, err := s.projectRepo(ctx, proj, repo)
+		if err != nil {
+			return "", "", nil, err
+		}
+		l, err := projectLister(f)
+		return f.Kind(), f.Tool(), l, err
+	})
+	count, counted := e.openCount()
 	s.pprs.mu.Lock()
 	if s.pprs.m == nil {
 		s.pprs.m, s.pprs.counts = map[string]projPREntry{}, map[string]int{}
 	}
 	s.pprs.m[proj.ID] = e
 	n, told := s.pprs.counts[proj.ID]
-	changed := err == nil && (!told || n != len(e.open))
+	changed := counted && (!told || n != count)
 	if changed {
-		s.pprs.counts[proj.ID] = len(e.open)
+		s.pprs.counts[proj.ID] = count
 	}
 	s.pprs.mu.Unlock()
 	if changed {
-		count := len(e.open)
 		s.bus.publish(protocol.Event{Type: protocol.EventForgeProject, ProjectID: proj.ID, PRCount: &count, At: e.at})
 	}
-	if err != nil {
-		s.log.Debug("forge.project", "project", proj.Name, "err", err)
+	for _, r := range e.repos {
+		if r.err != nil {
+			s.log.Debug("forge.project", "project", proj.Name, "repo", r.name, "err", r.err)
+		}
 	}
 	return e
 }
 
 type branchOwner struct{ sessionID, name, worktreeID string }
 
+// within reports whether path is dir or inside it.
+func within(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 // branchOwners maps the branches the project's sessions and worktrees
-// work on to who works on them (a live session first).
-func (s *Server) branchOwners(projectID string) map[string]branchOwner {
+// work on to who works on them (a live session first). A repo dir (a
+// subfolder's repository) keeps only those working in it.
+func (s *Server) branchOwners(projectID, repo string) map[string]branchOwner {
 	out := map[string]branchOwner{}
 	for _, rec := range s.wts.List(projectID) {
+		if repo != "" && !within(repo, rec.Repo) {
+			continue
+		}
 		for _, b := range append([]string{rec.Branch}, rec.Branches...) {
 			if b != "" {
 				out[b] = branchOwner{worktreeID: rec.ID}
@@ -144,6 +243,17 @@ func (s *Server) branchOwners(projectID string) map[string]branchOwner {
 		if g == nil || g.Branch == "" {
 			continue
 		}
+		if repo != "" {
+			dir := g.Dir
+			if g.WorktreeID != "" {
+				if rec, err := s.wts.Get(g.WorktreeID); err == nil {
+					dir = rec.Repo
+				}
+			}
+			if !within(repo, dir) {
+				continue
+			}
+		}
 		cur, had := out[g.Branch]
 		if had && cur.sessionID != "" && !sess.Alive() {
 			continue
@@ -151,6 +261,35 @@ func (s *Server) branchOwners(projectID string) map[string]branchOwner {
 		out[g.Branch] = branchOwner{sessionID: sess.ID, name: s.displayName(sess), worktreeID: g.WorktreeID}
 	}
 	return out
+}
+
+// repoPR is a pull request and the subfolder of its repository.
+type repoPR struct {
+	repo string
+	pr   forge.PR
+}
+
+// mergeRepoPRs is the open and the latest merged or closed pull requests
+// of repos: the host's order for a single one; for several, newest first
+// (the merged or closed bounded to projPRRecent).
+func mergeRepoPRs(repos []projPRRepo) (open, recent []repoPR) {
+	for _, r := range repos {
+		for _, pr := range r.open {
+			open = append(open, repoPR{r.name, pr})
+		}
+		for _, pr := range r.recent {
+			recent = append(recent, repoPR{r.name, pr})
+		}
+	}
+	if len(repos) > 1 {
+		newest := func(a, b repoPR) int { return b.pr.UpdatedAt.Compare(a.pr.UpdatedAt) }
+		slices.SortStableFunc(open, newest)
+		slices.SortStableFunc(recent, newest)
+		if len(recent) > projPRRecent {
+			recent = recent[:projPRRecent]
+		}
+	}
+	return open, recent
 }
 
 func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProject, error) {
@@ -161,27 +300,43 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 	res := protocol.ForgeProject{ProjectID: proj.ID, Open: []protocol.ForgeProjectItem{}, Recent: []protocol.ForgeProjectItem{},
 		Reviewer: s.projectReviewer(proj)}
 	e := s.projectPRsFetch(proj, p.Refresh)
-	res.Kind, res.Tool, res.At = e.kind, e.tool, e.at
-	if e.err != nil {
-		if code, data, ok := apierr.Code(e.err); ok && (unavailableCodes[code] || code == apierr.NotARepo) {
-			res.Unavailable, res.Message, res.UnavailableData = code, e.err.Error(), data
-			return res, nil
+	res.At = e.at
+	owners := map[string]map[string]branchOwner{}
+	for _, r := range e.repos {
+		res.Kind, res.Tool = cmpOr(res.Kind, r.kind), cmpOr(res.Tool, r.tool)
+		if !e.sub {
+			if r.err != nil {
+				if code, data, ok := apierr.Code(r.err); ok && (unavailableCodes[code] || code == apierr.NotARepo) {
+					res.Unavailable, res.Message, res.UnavailableData = code, r.err.Error(), data
+					return res, nil
+				}
+				return res, r.err
+			}
+			owners[""] = s.branchOwners(proj.ID, "")
+			continue
 		}
-		return res, e.err
+		pr := protocol.ForgeProjectRepo{Name: r.name, Kind: r.kind, Tool: r.tool}
+		if r.err != nil {
+			code, _, _ := apierr.Code(r.err)
+			pr.Unavailable, pr.Message = code, r.err.Error()
+		} else {
+			owners[r.name] = s.branchOwners(proj.ID, r.dir)
+		}
+		res.Repos = append(res.Repos, pr)
 	}
-	owners := s.branchOwners(proj.ID)
-	item := func(pr forge.PR) protocol.ForgeProjectItem {
-		it := protocol.ForgeProjectItem{PR: pr, Review: s.latestReview(proj.ID, pr.Number)}
-		if o, ok := owners[pr.Head]; ok && !pr.Fork {
+	item := func(rp repoPR) protocol.ForgeProjectItem {
+		it := protocol.ForgeProjectItem{PR: rp.pr, Repo: rp.repo, Review: s.latestReview(proj.ID, rp.repo, rp.pr.Number)}
+		if o, ok := owners[rp.repo][rp.pr.Head]; ok && !rp.pr.Fork {
 			it.SessionID, it.SessionName, it.WorktreeID = o.sessionID, o.name, o.worktreeID
 		}
 		return it
 	}
-	for _, pr := range e.open {
-		res.Open = append(res.Open, item(pr))
+	open, recent := mergeRepoPRs(e.repos)
+	for _, rp := range open {
+		res.Open = append(res.Open, item(rp))
 	}
-	for _, pr := range e.recent {
-		res.Recent = append(res.Recent, item(pr))
+	for _, rp := range recent {
+		res.Recent = append(res.Recent, item(rp))
 	}
 	return res, nil
 }
@@ -239,9 +394,10 @@ func (s *Server) projectPRWatched(proj project.Project) bool {
 
 // projectPRTarget is pull request number of proj's repository, to review
 // it (review.start with ForgeRef.ProjectID): t's branch is the pull
-// request's.
+// request's. Not for its subfolders' repositories (review.start refuses
+// them).
 func (s *Server) projectPRTarget(ctx context.Context, proj project.Project, number int) (forgeTarget, forge.Forge, *forge.PR, error) {
-	t, f, err := s.projectRepo(ctx, proj)
+	t, f, err := s.projectRepo(ctx, proj, "")
 	if err != nil {
 		return t, nil, nil, err
 	}
