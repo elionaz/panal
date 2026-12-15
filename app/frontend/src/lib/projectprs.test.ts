@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ForgeProjectItem, ProjectReviewer } from './api'
-import { reviewable, reviewerState, sortOpen } from './projectprs'
+import { itemKey, reviewable, reviewerState, sortOpen } from './projectprs'
 
 const item = (n: number, extra: Partial<ForgeProjectItem> = {}, pr: Record<string, unknown> = {}) =>
   ({ pr: { number: n, state: 'open', updatedAt: `2026-12-1${n % 10}T00:00:00Z`, ...pr }, ...extra }) as unknown as ForgeProjectItem
@@ -21,5 +21,10 @@ describe('project pull requests', () => {
     expect(reviewable(item(1, {}, { state: 'draft' }))).toBe(true)
     expect(reviewable(item(1, {}, { state: 'merged' }))).toBe(false)
     expect(reviewable(item(1, {}, { fork: true }))).toBe(false)
+    expect(reviewable(item(1, { repo: 'ios' }))).toBe(false)
+  })
+  it('keys pull requests by repository and number', () => {
+    expect(itemKey(item(7))).toBe('#7')
+    expect(itemKey(item(7, { repo: 'ios' }))).not.toBe(itemKey(item(7, { repo: 'api' })))
   })
 })

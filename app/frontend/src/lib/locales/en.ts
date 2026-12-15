@@ -850,6 +850,8 @@ export const en = {
   'prs.reviewNoSession': 'No session works on it: the verdict is only posted as a comment.',
   'prs.reviewStarted': 'Reviewing {ref}: the reviewer has its own session in the sidebar.',
   'prs.recent': 'Merged or closed lately ({n})',
+  'prs.repo': 'The repository in the {repo} folder of the project',
+  'prs.repoUnavailable': 'No pull requests from {repo}: {why}',
   'settings.reviewTitle': 'Pull request reviewer',
   'settings.reviewInfo': 'Another of your agents reviews the pull requests of your sessions in a worktree of its own: its verdict is posted on the pull request and the changes it asks for go to the session. You can always ask for one with Review… in Changes; here it happens by itself: the General row is what every project follows, and each project can change any column (its own values are outlined, ↺ goes back to the general ones).',
   'settings.reviewProject': 'Project',

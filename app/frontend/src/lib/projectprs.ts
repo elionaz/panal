@@ -23,7 +23,15 @@ export function sortOpen(items: ForgeProjectItem[]): ForgeProjectItem[] {
   })
 }
 
-/** A pull request panal can review: open (drafts too) and not a fork's. */
+/** A pull request panal can review: open (drafts too), not a fork's, and
+ * of the project's own repository (the reviewer's worktree is of that one,
+ * not of a subfolder's). */
 export function reviewable(it: ForgeProjectItem): boolean {
-  return (it.pr.state === 'open' || it.pr.state === 'draft') && !it.pr.fork
+  return (it.pr.state === 'open' || it.pr.state === 'draft') && !it.pr.fork && !it.repo
+}
+
+/** A pull request's key in the project: numbers repeat across the
+ * repositories of its subfolders. */
+export function itemKey(it: ForgeProjectItem): string {
+  return `${it.repo ?? ''}#${it.pr.number}`
 }
