@@ -290,6 +290,10 @@ type Review struct {
 	Learnings string `json:"learnings"`
 	Fix       string `json:"fix"`
 	FixAgent  string `json:"fixAgent"`
+	// Block: the reviewer's verdict is a commit status (panal/review) on
+	// the pull request, and panal does not merge one without its approval
+	// at the latest commit (unless told to).
+	Block bool `json:"block"`
 }
 
 // Review.Fix values.
@@ -369,6 +373,7 @@ type fileReview struct {
 	Learnings *string `yaml:"learnings"`
 	Fix       *string `yaml:"fix"`
 	FixAgent  *string `yaml:"fix_agent"`
+	Block     *bool   `yaml:"block"`
 }
 
 type fileHistory struct {
@@ -508,6 +513,7 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"review", "model"}, rv.Model, "!!str")
 	setKey(root, []string{"review", "rounds"}, strconv.Itoa(rv.Rounds), "!!int")
 	setKey(root, []string{"review", "merge"}, b(rv.Merge), "!!bool")
+	setKey(root, []string{"review", "block"}, b(rv.Block), "!!bool")
 	setKey(root, []string{"review", "learnings"}, rv.Learnings, "!!str")
 	setKey(root, []string{"review", "fix"}, rv.Fix, "!!str")
 	setKey(root, []string{"review", "fix_agent"}, rv.FixAgent, "!!str")
@@ -639,6 +645,7 @@ func Parse(data []byte) (Settings, error) {
 	set(&s.Usage.Enabled, f.Usage.Enabled)
 	set(&s.Review.Auto, f.Review.Auto)
 	set(&s.Review.Merge, f.Review.Merge)
+	set(&s.Review.Block, f.Review.Block)
 	if f.Review.Agent != nil {
 		s.Review.Agent = *f.Review.Agent
 	}

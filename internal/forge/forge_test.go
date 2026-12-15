@@ -391,3 +391,23 @@ func TestGitLabProjectPRs(t *testing.T) {
 		t.Fatalf("closed: %+v, %v", prs, err)
 	}
 }
+
+// A commit status: gh's statuses API, glab's with GitLab's state names.
+func TestSetStatus(t *testing.T) {
+	f := newFake(t, "gh", [][2]string{{"statuses/abc", "{}"}})
+	fg, _ := For("https://github.com/acme/app", t.TempDir(), f.path)
+	if err := fg.(StatusSetter).SetStatus(ctxT(t), "abc", StatusFailure, "Round 1 asks for 2 changes", "https://x/1"); err != nil {
+		t.Fatal(err)
+	}
+	if c := strings.Join(f.calls(), "\n"); !strings.Contains(c, "api -X POST repos/acme/app/statuses/abc -f state=failure -f context=panal/review -f description=Round 1 asks for 2 changes -f target_url=https://x/1") {
+		t.Fatalf("gh: %s", c)
+	}
+	g := newFake(t, "glab", [][2]string{{"statuses/abc", "{}"}})
+	fl, _ := For("git@gitlab.example.org:team/proj.git", t.TempDir(), g.path)
+	if err := fl.(StatusSetter).SetStatus(ctxT(t), "abc", StatusPending, "Reviewing", ""); err != nil {
+		t.Fatal(err)
+	}
+	if c := strings.Join(g.calls(), "\n"); !strings.Contains(c, "state=running -f name=panal/review") || !strings.Contains(c, "projects/team%2Fproj/statuses/abc") {
+		t.Fatalf("glab: %s", c)
+	}
+}

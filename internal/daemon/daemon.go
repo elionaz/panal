@@ -86,6 +86,8 @@ type Server struct {
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
+	// reviewSent: per review id, the commit status set last (*sentStatus).
+	reviewSent sync.Map
 	cfg        Config
 	sock       string
 	projects   *project.Registry

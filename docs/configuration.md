@@ -190,6 +190,7 @@ Every key is optional; missing ones take the default value.
 | `review.learnings` | `approve` | the lessons reviewers propose: `approve` (you decide), `auto` (kept at once) or `off` |
 | `review.fix` | `off` | changes asked for on a pull request no session works on: `off`, `ask` (a Fix button) or `auto` (a new session makes them; see [worktrees.md](worktrees.md#fixing-pull-requests-no-session-works-on)) |
 | `review.fix_agent` | `""` | the profile that makes them; empty: the agent that worked on the pull request |
+| `review.block` | `false` | the verdict is a commit status (`panal/review`) and panal merges only what the reviewer approved at the latest commit (see [worktrees.md](worktrees.md#blocking-merges-without-the-reviewers-approval)) |
 
 ```yaml
 version: 1

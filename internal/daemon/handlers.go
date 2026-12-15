@@ -80,7 +80,7 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		proj, err := s.projects.Update(cur.ID, project.Patch{Name: p.Name, Color: p.Color, Icon: p.Icon, Messages: p.Messages, AutoApproveBots: p.AutoApproveBots,
-			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewModel: p.ReviewModel, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings,
+			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewModel: p.ReviewModel, ReviewAutoMerge: p.ReviewAutoMerge, ReviewBlock: p.ReviewBlock, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings,
 			ReviewFix: p.ReviewFix, ReviewFixProfile: p.ReviewFixProfile, ReviewReset: p.ReviewReset})
 		if err != nil {
 			return nil, err

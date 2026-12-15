@@ -184,6 +184,13 @@ func TestUpdateReview(t *testing.T) {
 	if res := got.Review.Resolve(settings.Review{Fix: FixAsk, FixAgent: "codex"}); err != nil || res.Fix != FixAuto || res.FixAgent != "" {
 		t.Fatalf("fix: %+v, %v", res, err)
 	}
+	// Blocking merges: its own, then the general one again.
+	if got, err = r.Update(a.ID, Patch{ReviewBlock: new(true)}); err != nil || !got.Review.Resolve(settings.Review{}).Block {
+		t.Fatalf("block: %+v, %v", got.Review, err)
+	}
+	if got, err = r.Update(a.ID, Patch{ReviewReset: []string{ReviewFieldBlock}}); err != nil || got.Review.Block != nil {
+		t.Fatalf("block reset: %+v, %v", got.Review, err)
+	}
 	if _, err := r.Update(a.ID, Patch{ReviewFix: ptr("sometimes")}); err == nil {
 		t.Error("unknown fix mode accepted")
 	}

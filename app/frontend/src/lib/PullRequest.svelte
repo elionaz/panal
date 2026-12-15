@@ -4,7 +4,7 @@
   // through the user's own gh / glab login (internal/forge); without one it
   // shows how to set it up, and on the base branch it shows nothing.
   import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
-  import { api, errorMessage, type ForgeComment, type ForgeStatus, type Profile } from './api'
+  import { api, errorMessage, parseCodedError, type ForgeComment, type ForgeStatus, type Profile } from './api'
   import { canMerge, commentPlace, forgeView, hostName, isMerged, mergeWarnings, prBody, prRef, reviewAgents, reviewView } from './forge'
   import { hasKey, locale, t, type Params } from './i18n.svelte'
   import { checksMessage, commentsMessage } from './review'
@@ -178,13 +178,18 @@
     method = status?.mergeMethods?.[0] ?? ''
   }
 
-  async function doMerge() {
+  /** The project blocks merges without the reviewer's approval: the
+   * refusal, kept in the form with a way to merge anyway. */
+  let blocked = $state('')
+
+  async function doMerge(force = false) {
     if (!pr || !method) return
     busy = true
+    blocked = ''
     const r = ref
     const tgt = target()
     try {
-      const s = await api.forgeMerge(sessionId ?? '', worktreeId ?? '', pr.number, method, pr.head, deleteBranch, branch)
+      const s = await api.forgeMerge(sessionId ?? '', worktreeId ?? '', pr.number, method, pr.head, deleteBranch, branch, force)
       if (tgt !== target()) return
       seq++ // a status read started before the merge is older than this
       status = s
@@ -197,7 +202,10 @@
         else notice = msg
       }
     } catch (e) {
-      if (tgt === target()) onError(errorMessage(e))
+      if (tgt !== target()) return
+      const msg = e instanceof Error ? e.message : String(e)
+      if (parseCodedError(msg)?.code === 'review_blocks_merge') blocked = errorMessage(e)
+      else onError(errorMessage(e))
     } finally {
       busy = false
     }
@@ -374,9 +382,15 @@
           <label class="check"><input type="checkbox" bind:checked={deleteBranch} /> {t('pr.deleteBranch', { branch: pr.head, host })}</label>
         </div>
         <div class="row">
-          <button class="btn primary" disabled={busy || !method || pr.state === 'draft'} onclick={doMerge}>{t('pr.doMerge')}</button>
-          <button class="btn" onclick={() => (merging = false)}>{t('pr.cancel')}</button>
+          <button class="btn primary" disabled={busy || !method || pr.state === 'draft'} onclick={() => doMerge()}>{t('pr.doMerge')}</button>
+          <button class="btn" onclick={() => ((merging = false), (blocked = ''))}>{t('pr.cancel')}</button>
         </div>
+        {#if blocked}
+          <p class="warn">{blocked}</p>
+          <div class="row">
+            <button class="btn danger" disabled={busy} onclick={() => doMerge(true)}>{t('pr.mergeAnyway')}</button>
+          </div>
+        {/if}
       </div>
     {/if}
 

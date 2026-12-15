@@ -66,6 +66,7 @@ type Review struct {
 	// worked on the pull request).
 	Fix          string  `json:"fix,omitempty"`
 	FixProfileID *string `json:"fixProfileId,omitempty"`
+	Block        *bool   `json:"block,omitempty"`
 }
 
 // Review.Fix values.
@@ -98,6 +99,7 @@ const (
 	ReviewFieldLearnings = "learnings"
 	ReviewFieldFix       = "fix"
 	ReviewFieldFixAgent  = "fixAgent"
+	ReviewFieldBlock     = "block"
 )
 
 // Resolve is the reviewer a project gets: its own fields, the general
@@ -123,6 +125,9 @@ func (r Review) Resolve(def settings.Review) settings.Review {
 	}
 	if r.AutoMerge != nil {
 		out.Merge = *r.AutoMerge
+	}
+	if r.Block != nil {
+		out.Block = *r.Block
 	}
 	if r.Rounds > 0 {
 		out.Rounds = r.Rounds
@@ -172,6 +177,7 @@ type Patch struct {
 	ReviewProfile    *string
 	ReviewModel      *string
 	ReviewAutoMerge  *bool
+	ReviewBlock      *bool
 	ReviewRounds     *int
 	ReviewLearnings  *string
 	ReviewFix        *string
@@ -386,8 +392,10 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			p.Review.Fix = ""
 		case ReviewFieldFixAgent:
 			p.Review.FixProfileID = nil
+		case ReviewFieldBlock:
+			p.Review.Block = nil
 		default:
-			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, model, merge, rounds, learnings, fix or fixAgent)", f)
+			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, model, merge, rounds, learnings, fix, fixAgent or block)", f)
 		}
 	}
 	if patch.ReviewAuto != nil {
@@ -405,6 +413,9 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	}
 	if patch.ReviewAutoMerge != nil {
 		p.Review.AutoMerge = new(*patch.ReviewAutoMerge)
+	}
+	if patch.ReviewBlock != nil {
+		p.Review.Block = new(*patch.ReviewBlock)
 	}
 	if patch.ReviewRounds != nil {
 		n := *patch.ReviewRounds

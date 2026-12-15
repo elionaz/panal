@@ -1118,11 +1118,11 @@ func (a *App) ForgeComments(sessionID, worktreeID, branch string, number int) ([
 // ForgeMerge merges pull request number on the host (method: squash, merge
 // or rebase; head: the branch it was shown for; deleteBranch removes the
 // branch there, never locally).
-func (a *App) ForgeMerge(sessionID, worktreeID, branch string, number int, method, head string, deleteBranch bool) (protocol.ForgeStatus, error) {
+func (a *App) ForgeMerge(sessionID, worktreeID, branch string, number int, method, head string, deleteBranch, force bool) (protocol.ForgeStatus, error) {
 	var out protocol.ForgeStatus
 	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
 		out, err = a.client.ForgeMerge(ctx, protocol.ForgeMergeParams{
-			ForgeRef: protocol.ForgeRef{SessionID: sessionID, WorktreeID: worktreeID, Branch: branch}, Number: number, Method: method, DeleteBranch: deleteBranch, Head: head})
+			ForgeRef: protocol.ForgeRef{SessionID: sessionID, WorktreeID: worktreeID, Branch: branch}, Number: number, Method: method, DeleteBranch: deleteBranch, Head: head, Force: force})
 		return err
 	})
 	return out, err

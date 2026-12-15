@@ -1560,6 +1560,7 @@
                 <th>{t('settings.reviewLearnings')}</th>
                 <th title={t('settings.reviewFixTitle')}>{t('settings.reviewFix')}</th>
                 <th>{t('settings.reviewFixAgent')}</th>
+                <th title={t('settings.reviewBlockTitle')}>{t('settings.reviewBlock')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -1603,6 +1604,10 @@
                     <option value="">{t('settings.fixSameAgent')}</option>
                     {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
                   </select>
+                </td>
+                <td>
+                  <input type="checkbox" aria-label={t('settings.reviewBlock')} checked={reviewDef.block}
+                    onchange={(e) => saveReviewDefaults({ block: e.currentTarget.checked })} />
                 </td>
                 <td></td>
               </tr>
@@ -1664,6 +1669,14 @@
                       <option value={GENERAL}>{t('settings.reviewGeneral', { v: fixAgentLabel(reviewDef.fixAgent) })}</option>
                       <option value="">{t('settings.fixSameAgent')}</option>
                       {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'block') !== GENERAL} value={ownValue(p.review, 'block')}
+                      onchange={(e) => setReview(p.id, reviewPatch('block', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: onOffLabel(reviewDef.block) })}</option>
+                      <option value="on">{onOffLabel(true)}</option>
+                      <option value="off">{onOffLabel(false)}</option>
                     </select>
                   </td>
                   <td>

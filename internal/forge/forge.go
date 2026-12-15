@@ -157,6 +157,24 @@ type Forge interface {
 	Comment(ctx context.Context, number int, body string) error
 }
 
+// Commit status states (StatusSetter).
+const (
+	StatusPending = "pending"
+	StatusSuccess = "success"
+	StatusFailure = "failure"
+	StatusError   = "error"
+)
+
+// StatusContext is the name of panal's reviewer status on a commit: the
+// check a repository's branch protection can require.
+const StatusContext = "panal/review"
+
+// StatusSetter sets a commit status (state: Status*), so the host shows
+// it with the pull request's checks and can block its merge.
+type StatusSetter interface {
+	SetStatus(ctx context.Context, sha, state, description, targetURL string) error
+}
+
 // For is the forge of the repository remote points to (remoteURL), run
 // with PATH path. It fails with apierr.ForgeUnsupported for other hosts
 // and apierr.ForgeCLIMissing when the CLI is not installed.

@@ -174,6 +174,20 @@ func (g *gitlab) api(ctx context.Context, path string, extra ...string) ([]byte,
 	return g.run(ctx, append([]string{"api", "--hostname", g.remote.Host}, append(extra, path)...)...)
 }
 
+func (g *gitlab) SetStatus(ctx context.Context, sha, state, description, targetURL string) error {
+	// GitLab's names: running, success, failed, canceled.
+	st := map[string]string{StatusPending: "running", StatusSuccess: "success", StatusFailure: "failed", StatusError: "canceled"}[state]
+	if st == "" {
+		return fmt.Errorf("unknown status %q", state)
+	}
+	extra := []string{"-X", "POST", "-f", "state=" + st, "-f", "name=" + StatusContext, "-f", "description=" + truncate(description, 140)}
+	if targetURL != "" {
+		extra = append(extra, "-f", "target_url="+targetURL)
+	}
+	_, err := g.api(ctx, g.project()+"/statuses/"+sha, extra...)
+	return err
+}
+
 func (g *gitlab) Comments(ctx context.Context, number int) ([]Comment, error) {
 	out, err := g.api(ctx, g.project()+"/merge_requests/"+strconv.Itoa(number)+"/discussions?per_page=100", "--paginate")
 	if err != nil {

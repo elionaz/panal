@@ -92,7 +92,8 @@ It's all plain git and your own `gh` / `glab` login. Details in
   review it in a worktree of its own: its verdict is posted on the pull request and the changes it
   asks for go back to the session that made it. Per project, panal can do it by itself on every
   pull request and push, merge the approved ones once their checks pass, have a new session make
-  the changes asked for when no session works on a pull request any more, and keep the reviewer's
+  the changes asked for when no session works on a pull request any more, block merging what the
+  reviewer has not approved (also on the host, as a `panal/review` check), and keep the reviewer's
   learnings (with your approval or automatically) as instructions for the project's next sessions
   ([automatic reviews](docs/worktrees.md#automatic-reviews)). The PR button in a project's header
   lists every open pull request of its repository (or of the repositories in its subfolders),

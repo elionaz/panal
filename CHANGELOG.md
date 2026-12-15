@@ -10,6 +10,12 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Block merges without the reviewer's approval**: *Block merge* in Settings → Agents → Pull
+  request reviewer (general, or per project; `panal review defaults --block on`). Each review sets
+  the `panal/review` status on the pull request's commit (pending, success or failure), which
+  branch protection can require so the host blocks the merge too; and panal does not merge a pull
+  request the reviewer has not approved at its latest commit unless you choose *Merge anyway*.
+
 - **Fix pull requests no session works on**: when the reviewer asks for changes on a pull request
   whose session ended, or that someone opened outside panal, a new agent session can make them on
   the pull request's own branch and push them, and then stays as its session for the next rounds.

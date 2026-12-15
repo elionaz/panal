@@ -31,6 +31,7 @@ export interface ProjectPatch {
    * or auto; the agent that makes them ('' = the pull request's own). */
   reviewFix?: string
   reviewFixProfile?: string
+  reviewBlock?: boolean
   /** Reviewer settings that go back to the general ones. */
   reviewReset?: string[]
 }

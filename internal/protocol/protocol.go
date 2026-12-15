@@ -362,7 +362,10 @@ type ProjectUpdateParams struct {
 	// ReviewModel: the reviewer's model ("": the agent's default).
 	ReviewModel     *string `json:"reviewModel,omitempty"`
 	ReviewAutoMerge *bool   `json:"reviewAutoMerge,omitempty"`
-	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
+	// ReviewBlock: no merge without the reviewer's approval (and its
+	// commit status on the host).
+	ReviewBlock  *bool `json:"reviewBlock,omitempty"`
+	ReviewRounds *int  `json:"reviewRounds,omitempty"`
 	// ReviewLearnings: approve | auto | off (project.Review.Learnings).
 	ReviewLearnings *string `json:"reviewLearnings,omitempty"`
 	// ReviewFix: off | ask | auto (project.Review.Fix); ReviewFixProfile:
@@ -693,6 +696,9 @@ type ForgeMergeParams struct {
 	// Head is the branch the user saw the pull request for: the merge is
 	// refused (forge_head_mismatch) if the folder is on another one now.
 	Head string `json:"head,omitempty"`
+	// Force merges without the reviewer's approval in a project that
+	// blocks it (review_blocks_merge otherwise).
+	Force bool `json:"force,omitempty"`
 }
 
 // ForgeCreateParams pushes the branch and opens its pull request.
@@ -1584,6 +1590,7 @@ type ProjectReviewer struct {
 	Learnings string `json:"learnings"`
 	Fix       string `json:"fix"`
 	FixAgent  string `json:"fixAgent"`
+	Block     bool   `json:"block"`
 	// Own: the project sets some of them itself.
 	Own bool `json:"own,omitempty"`
 	// Running: reviews in progress.

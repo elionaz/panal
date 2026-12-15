@@ -240,7 +240,25 @@ func (s *Server) forgeMerge(p protocol.ForgeMergeParams) (protocol.ForgeStatus, 
 		return protocol.ForgeStatus{}, apierr.New(apierr.ForgeHeadMismatch, map[string]any{"number": p.Number, "branch": p.Head, "head": t.branch},
 			"the folder is on %s now, not %s: reload and try again", t.branch, p.Head)
 	}
-	mr, err := f.Merge(ctx, p.Number, p.Method, t.branch, "", p.DeleteBranch)
+	sha := ""
+	if !p.Force {
+		if projectID := s.refProject(p.ForgeRef); projectID != "" {
+			if proj, err := s.projects.Get(projectID); err == nil && s.reviewConfig(proj).Block && s.ownRepo(ctx, proj, t.remoteURL) {
+				pr, err := f.Status(ctx, t.branch)
+				if err != nil {
+					return protocol.ForgeStatus{}, err
+				}
+				if pr == nil || pr.Number != p.Number {
+					return protocol.ForgeStatus{}, errors.New("the pull request is not this branch's any more: reload and try again")
+				}
+				if err := s.mergeAllowed(projectID, pr); err != nil {
+					return protocol.ForgeStatus{}, err
+				}
+				sha = pr.HeadSHA // the approved commit, nothing pushed since
+			}
+		}
+	}
+	mr, err := f.Merge(ctx, p.Number, p.Method, t.branch, sha, p.DeleteBranch)
 	if err != nil {
 		return protocol.ForgeStatus{}, err
 	}
