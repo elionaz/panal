@@ -240,7 +240,11 @@ func (s *Server) forgeMerge(p protocol.ForgeMergeParams) (protocol.ForgeStatus, 
 		return protocol.ForgeStatus{}, apierr.New(apierr.ForgeHeadMismatch, map[string]any{"number": p.Number, "branch": p.Head, "head": t.branch},
 			"the folder is on %s now, not %s: reload and try again", t.branch, p.Head)
 	}
-	mr, err := f.Merge(ctx, p.Number, p.Method, t.branch, "", p.DeleteBranch)
+	sha, err := s.mergeGate(ctx, p, t, f)
+	if err != nil {
+		return protocol.ForgeStatus{}, err
+	}
+	mr, err := f.Merge(ctx, p.Number, p.Method, t.branch, sha, p.DeleteBranch)
 	if err != nil {
 		return protocol.ForgeStatus{}, err
 	}

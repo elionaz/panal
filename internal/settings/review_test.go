@@ -25,7 +25,7 @@ func TestReviewSettings(t *testing.T) {
 	if s, _ := Load(path); s.Review.Rounds != DefaultReviewRounds || s.Review.Learnings != LearningsApprove || s.Review.Fix != FixOff {
 		t.Fatalf("normalized: %+v", s.Review)
 	}
-	s.Review = Review{Auto: true, Agent: "claude", Model: "opus", Rounds: 2, Learnings: LearningsOff, Fix: FixAuto, FixAgent: "codex"}
+	s.Review = Review{Auto: true, Agent: "claude", Model: "opus", Rounds: 2, Learnings: LearningsOff, Fix: FixAuto, FixAgent: "codex", Block: true}
 	if err := Save(path, s); err != nil {
 		t.Fatal(err)
 	}

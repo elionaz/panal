@@ -95,7 +95,8 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   lo revise en un worktree propio: su veredicto se publica en el pull request y los cambios que
   pide vuelven a la sesión que lo hizo. Por proyecto, panal puede hacerlo solo en cada pull request
   y push, mergear los aprobados cuando pasan sus checks, hacer que una sesión nueva haga los cambios
-  pedidos cuando ya ninguna trabaja en un pull request y guardar los aprendizajes del revisor (con
+  pedidos cuando ya ninguna trabaja en un pull request, bloquear el merge de lo que el revisor no
+  aprobó (también en el host, como check `panal/review`) y guardar los aprendizajes del revisor (con
   tu aprobación o automáticamente) como instrucciones para las próximas sesiones del proyecto
   ([revisiones automáticas](docs/es/worktrees.md#revisiones-automáticas)). El botón PR en la
   cabecera de un proyecto lista todos los pull requests abiertos de su repositorio (o de los

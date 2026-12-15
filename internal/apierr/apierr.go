@@ -130,6 +130,11 @@ const (
 	// ReviewRunning: the pull request is already being reviewed. Data:
 	// {number, sessionId}.
 	ReviewRunning = "review_running"
+	// ReviewBlocksMerge: the project blocks merges without the reviewer's
+	// approval and the pull request's latest commit has none. Data:
+	// {number, state} (state: the latest review's, "" for none, "stale"
+	// for one at an older commit).
+	ReviewBlocksMerge = "review_blocks_merge"
 	// ReviewNotReviewer: review.submit from outside a reviewer session
 	// with a review in progress.
 	ReviewNotReviewer = "review_not_reviewer"

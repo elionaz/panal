@@ -393,6 +393,24 @@ func (g *github) Comment(ctx context.Context, number int, body string) error {
 	return err
 }
 
+func (g *github) SetStatus(ctx context.Context, sha, state, description, targetURL string) error {
+	args := []string{"api", "-X", "POST", "repos/" + escapePath(g.repo()) + "/statuses/" + sha,
+		"-f", "state=" + state, "-f", "context=" + StatusContext, "-f", "description=" + truncate(description, 140)}
+	if targetURL != "" {
+		args = append(args, "-f", "target_url="+targetURL)
+	}
+	_, err := g.run(ctx, args...)
+	return err
+}
+
+// truncate cuts s to n runes (the hosts limit a status's description).
+func truncate(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
+}
+
 func methodFlag(method string) (string, error) {
 	switch method {
 	case "squash", "merge", "rebase":

@@ -81,14 +81,19 @@ func TestProjectPullRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fake gh before the session: the loop watches the project from
+	// then on, and a fetch without it would stay cached.
+	head := strings.TrimSpace(gitT(t, repo, "rev-parse", "HEAD"))
+	log := filepath.Join(t.TempDir(), "gh.log")
+	projectGH(t, head, fix, log)
 	events := eventStream(t, c, "")
 	author, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat", Mode: protocol.ModeWorktree, Branch: "feat/x"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := strings.TrimSpace(gitT(t, author.WorktreePath, "rev-parse", "HEAD"))
-	log := filepath.Join(t.TempDir(), "gh.log")
-	projectGH(t, head, fix, log)
+	if got := strings.TrimSpace(gitT(t, author.WorktreePath, "rev-parse", "HEAD")); got != head {
+		t.Fatalf("worktree at %s, not %s", got, head)
+	}
 
 	// The loop tells the app how many are open (a live agent session).
 	waitEvent(t, events, "the open count", func(e protocol.Event) bool {

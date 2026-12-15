@@ -16,6 +16,9 @@ export interface ReviewDefaults {
    * works on; fixAgent '' = the pull request's own agent. */
   fix: string
   fixAgent: string
+  /** The verdict is a commit status (panal/review) and panal merges only
+   * what the reviewer approved. */
+  block: boolean
 }
 
 export interface ReviewOwn {
@@ -27,6 +30,7 @@ export interface ReviewOwn {
   learnings?: string
   fix?: string
   fixProfileId?: string
+  block?: boolean
 }
 
 export const REVIEW_DEFAULTS: ReviewDefaults = {
@@ -38,6 +42,7 @@ export const REVIEW_DEFAULTS: ReviewDefaults = {
   learnings: 'approve',
   fix: 'off',
   fixAgent: '',
+  block: false,
 }
 
 const FIX_MODES = ['off', 'ask', 'auto']
@@ -53,6 +58,7 @@ export function reviewDefaults(r: Partial<ReviewDefaults> | null | undefined): R
     learnings: r?.learnings || 'approve',
     fix: r?.fix && FIX_MODES.includes(r.fix) ? r.fix : 'off',
     fixAgent: r?.fixAgent ?? '',
+    block: !!r?.block,
   }
 }
 
@@ -70,12 +76,13 @@ export function resolveReview(own: ReviewOwn | null | undefined, def: ReviewDefa
     learnings: own?.learnings || def.learnings,
     fix: own?.fix || def.fix,
     fixAgent: own?.fixProfileId ?? def.fixAgent,
+    block: own?.block ?? def.block,
   }
 }
 
-export type ReviewField = 'auto' | 'agent' | 'model' | 'rounds' | 'merge' | 'learnings' | 'fix' | 'fixAgent'
+export type ReviewField = 'auto' | 'agent' | 'model' | 'rounds' | 'merge' | 'learnings' | 'fix' | 'fixAgent' | 'block'
 
-export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'model', 'rounds', 'merge', 'learnings', 'fix', 'fixAgent']
+export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'model', 'rounds', 'merge', 'learnings', 'fix', 'fixAgent', 'block']
 
 /** The value a project's select shows for field: GENERAL when it follows
  * the general settings. Agent "" is the session's own agent. */
@@ -99,6 +106,8 @@ export function ownValue(own: ReviewOwn | null | undefined, field: ReviewField):
       return own?.fix || GENERAL
     case 'fixAgent':
       return own?.fixProfileId === undefined ? GENERAL : own.fixProfileId
+    case 'block':
+      return own?.block === undefined ? GENERAL : own.block ? 'on' : 'off'
   }
 }
 
@@ -122,6 +131,8 @@ export function reviewPatch(field: ReviewField, value: string): ProjectPatch {
       return { reviewFix: value }
     case 'fixAgent':
       return { reviewFixProfile: value }
+    case 'block':
+      return { reviewBlock: value === 'on' }
   }
 }
 

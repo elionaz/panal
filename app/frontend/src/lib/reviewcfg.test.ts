@@ -4,7 +4,7 @@ import { GENERAL, canFix, hasOwnReview, ownValue, resolveReview, reviewDefaults,
 describe('reviewer settings', () => {
   const def = reviewDefaults({ auto: true, agent: 'claude', rounds: 4, merge: false, learnings: 'auto' })
   it('fills the general defaults', () => {
-    expect(reviewDefaults(null)).toEqual({ auto: false, agent: '', model: '', rounds: 3, merge: false, learnings: 'approve', fix: 'off', fixAgent: '' })
+    expect(reviewDefaults(null)).toEqual({ auto: false, agent: '', model: '', rounds: 3, merge: false, learnings: 'approve', fix: 'off', fixAgent: '', block: false })
     expect(reviewDefaults({ model: 'opus' }).model).toBe('')
     expect(reviewDefaults({ fix: 'maybe' }).fix).toBe('off')
     expect(reviewDefaults({ rounds: 99 }).rounds).toBe(3)
@@ -47,6 +47,11 @@ describe('reviewer settings', () => {
     expect(reviewPatch('fixAgent', '')).toEqual({ reviewFixProfile: '' })
     expect(reviewPatch('fixAgent', GENERAL)).toEqual({ reviewReset: ['fixAgent'] })
     expect(ownValue({ fixProfileId: '' }, 'fixAgent')).toBe('')
+    expect(reviewPatch('block', 'on')).toEqual({ reviewBlock: true })
+    expect(reviewPatch('block', GENERAL)).toEqual({ reviewReset: ['block'] })
+    expect(ownValue({ block: false }, 'block')).toBe('off')
+    expect(ownValue({}, 'block')).toBe(GENERAL)
+    expect(resolveReview({ block: true }, reviewDefaults(null)).block).toBe(true)
     expect(hasOwnReview({ fix: 'auto' })).toBe(true)
   })
   it('offers a fix only when nobody got the changes', () => {

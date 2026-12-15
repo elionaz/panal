@@ -309,8 +309,8 @@ export const api = {
   forgeList: (sessionId: string, worktreeId: string, refresh = false): Promise<ForgeList> =>
     App.ForgeList(sessionId, worktreeId, refresh),
   /** head: the branch the PR was shown for (refused if the folder moved). */
-  forgeMerge: (sessionId: string, worktreeId: string, n: number, method: string, head: string, deleteBranch: boolean, branch = ''): Promise<ForgeStatus> =>
-    App.ForgeMerge(sessionId, worktreeId, branch, n, method, head, deleteBranch),
+  forgeMerge: (sessionId: string, worktreeId: string, n: number, method: string, head: string, deleteBranch: boolean, branch = '', force = false): Promise<ForgeStatus> =>
+    App.ForgeMerge(sessionId, worktreeId, branch, n, method, head, deleteBranch, force),
   forgeCreate: (sessionId: string, worktreeId: string, title: string, body: string, draft: boolean): Promise<ForgeStatus> =>
     App.ForgeCreate(sessionId, worktreeId, title, body, draft),
   /** Messages sent by or to a session (panal msg). */
@@ -516,6 +516,10 @@ export function codedMessage(ce: CodedError): string | null {
       break
     case 'resume_failed':
       key = `err.resume_failed.${String(d.reason ?? '')}`
+      break
+    case 'review_blocks_merge':
+      key = `err.review_blocks_merge.${String(d.state || 'none')}`
+      if (!hasKey(key)) key = 'err.review_blocks_merge'
       break
   }
   return hasKey(key) ? t(key, p) : null

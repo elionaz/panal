@@ -56,6 +56,9 @@ type reviewRec struct {
 	protocol.Review
 	Dir       string `json:"dir"`
 	RemoteURL string `json:"remoteUrl"`
+	// HostStatus is the commit status last set on the host for it
+	// (reviewblock.go): one left pending is set again at start.
+	HostStatus string `json:"hostStatus,omitempty"`
 }
 
 type reviewBook struct {
@@ -111,6 +114,19 @@ func (b *reviewBook) find(match func(r reviewRec) bool) (reviewRec, bool) {
 		}
 	}
 	return reviewRec{}, false
+}
+
+// all are the reviews that match, newest first.
+func (b *reviewBook) all(match func(r reviewRec) bool) []reviewRec {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []reviewRec
+	for _, r := range b.list {
+		if match(r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // latest is the newest review of pull request number in projectID's
@@ -311,6 +327,9 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 	if err != nil {
 		s.log.Warn("reviews.json", "err", err)
 	}
+	if got.ID != "" {
+		go s.reviewStatus(got.ID)
+	}
 	s.log.Info("review started", "id", rec.ID, "pr", pr.Number, "head", head, "round", rec.Round, "reviewer", info.ID, "profile", prof, "model", model)
 	s.publishReview(projectID)
 	if sess, err := s.lookup(info.ID); err == nil {
@@ -403,6 +422,7 @@ func (s *Server) watchReviewer(id string, sess *session.Session) {
 	}
 	if ok && r.State == protocol.ReviewFailed && r.Error == "the reviewer ended without a verdict" {
 		s.log.Info("review failed", "id", id, "reason", r.Error)
+		go s.reviewStatus(id)
 		s.publishReview(r.ProjectID)
 		if proj, err := s.projects.Get(r.ProjectID); err == nil {
 			s.reviewNotify(proj, i18n.ReviewNotifyFailed, r.Number, r.Round)
@@ -506,6 +526,7 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 	if fix {
 		go s.reviewAutoFix(r)
 	}
+	go s.reviewStatus(r.ID)
 	go s.closeReviewer(caller)
 	return r.Review, nil
 }

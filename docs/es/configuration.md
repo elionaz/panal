@@ -195,6 +195,7 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `review.learnings` | `approve` | las lecciones que proponen los revisores: `approve` (tú decides), `auto` (se guardan al instante) u `off` |
 | `review.fix` | `off` | los cambios pedidos en un pull request en el que no trabaja ninguna sesión: `off`, `ask` (un botón Corregir) o `auto` (una sesión nueva los hace; ver [worktrees.md](worktrees.md#corregir-pull-requests-en-los-que-no-trabaja-ninguna-sesión)) |
 | `review.fix_agent` | `""` | el perfil que los hace; vacío: el agente que trabajó en el pull request |
+| `review.block` | `false` | el veredicto es un commit status (`panal/review`) y panal mergea solo lo que el revisor aprobó en el último commit (ver [worktrees.md](worktrees.md#bloquear-merges-sin-la-aprobación-del-revisor)) |
 
 ```yaml
 version: 1

@@ -108,3 +108,7 @@ func SetProjectPRPoll(d time.Duration) func() {
 	projPRPoll.set(d)
 	return func() { projPRPoll.set(old) }
 }
+
+// OwnRepo is ownRepo: remoteURL is one of the remotes of the repository
+// in dir.
+var OwnRepo = ownRepo

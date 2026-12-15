@@ -411,6 +411,25 @@ are not fixed (their branch is not in the repository). From the CLI: `panal revi
 <number> [--agent P]`, `panal review defaults --fix off|ask|auto --fix-agent P|author`, `panal
 project set <project> --review-fix … --review-fix-agent …`.
 
+### Blocking merges without the reviewer's approval
+
+**Block merge** in the reviewer's settings (general, or per project; `panal review defaults
+--block on`, `panal project set <project> --review-block on|off|default`) makes the verdict a gate:
+
+- Each review sets the **`panal/review`** status on the commit it looked at: pending while it
+  runs, success when the reviewer approves, failure when it asks for changes. It shows with the
+  pull request's checks. To have the host refuse the merge too, from its web page or anywhere
+  else: on GitHub, make `panal/review` a required check in the branch protection of the base
+  branch (*Settings → Branches*); on GitLab, where it is an external job of the commit's pipeline,
+  turn on *Settings → Merge requests → Pipelines must succeed* (it then blocks on every job of the
+  pipeline, not only this one).
+- panal itself does not merge a pull request the reviewer has not approved at its latest commit
+  (no review yet, changes asked for, still reviewing, or commits pushed since the approval): the
+  **Merge** button says why and offers **Merge anyway**. A merge it allows is pinned to the
+  approved commit, so the host refuses it if something was pushed in between.
+
+The status uses `gh`/`glab`'s own login; it needs write access to the repository.
+
 ### Learnings
 
 A reviewer can also propose **learnings**: general rules for every agent of the project ("run

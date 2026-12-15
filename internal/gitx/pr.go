@@ -78,6 +78,21 @@ func PushRemote(ctx context.Context, dir, branch string) (string, error) {
 		"cannot choose a remote for %s among %s (no upstream and no origin): set its upstream and try again", branch, strings.Join(remotes, ", "))
 }
 
+// RemoteURLs are the fetch URLs of every remote of the repository in dir.
+func RemoteURLs(ctx context.Context, dir string) ([]string, error) {
+	out, err := git(ctx, dir, "remote", "-v")
+	if err != nil {
+		return nil, err
+	}
+	var urls []string
+	for _, l := range splitLines(out) {
+		if f := strings.Fields(l); len(f) >= 3 && f[2] == "(fetch)" {
+			urls = append(urls, f[1])
+		}
+	}
+	return urls, nil
+}
+
 // sshPushCommand makes ssh fail instead of prompting, and give up on an
 // unreachable or stalled server.
 const sshPushCommand = "ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"

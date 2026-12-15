@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/elionaz/panal/internal/apierr"
+	"github.com/elionaz/panal/internal/forge"
 	"github.com/elionaz/panal/internal/history"
 	"github.com/elionaz/panal/internal/mailbox"
 	"github.com/elionaz/panal/internal/paths"
@@ -86,7 +87,10 @@ type Server struct {
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
-	fixStart   sync.Map          // "<project>#<number>" of fixes starting (reviewfix.go)
+	// reviewSent: per "<project>@<commit>", what keeps the commit's
+	// panal/review statuses in order (*statusLock).
+	reviewSent sync.Map
+	fixStart   sync.Map // "<project>#<number>" of fixes starting (reviewfix.go)
 	cfg        Config
 	sock       string
 	projects   *project.Registry
@@ -276,6 +280,13 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.browserWatch(s.bg)
 	go s.reviewLoop()
 	go s.projectPRLoop()
+	// Reviews that ended while the daemon stopped (or before their
+	// status was set) still say pending on the host.
+	for _, r := range s.reviews.all(func(r reviewRec) bool {
+		return r.HostStatus == forge.StatusPending && r.State != protocol.ReviewRunning
+	}) {
+		go s.reviewStatus(r.ID)
+	}
 	s.persistStop, s.persistDone = make(chan struct{}), make(chan struct{})
 	go s.persistLoop(s.persistStop, s.persistDone)
 

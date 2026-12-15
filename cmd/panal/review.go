@@ -20,7 +20,7 @@ const reviewUsage = `usage: panal review start [--agent PROFILE] [--model M] <se
        panal review submit --verdict approve|changes --summary TEXT|--summary-file FILE|- [--finding TEXT]... [--learning TEXT]...
        panal review list [--json] [project]
        panal review fix [--agent PROFILE] <project> <number>
-       panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author]`
+       panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author] [--block on|off]`
 
 // many is a repeatable string flag.
 type many []string
@@ -218,6 +218,7 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 	model := fs.String("model", "", "the reviewer's model (panal models <profile> lists them), or default (the agent's own)")
 	rounds := fs.Int("rounds", 0, fmt.Sprintf("automatic reviews per pull request (1-%d)", settings.MaxReviewRounds))
 	_ = fs.String("merge", "", "on: merge a pull request the reviewer approved once its checks pass")
+	_ = fs.String("block", "", "on: the verdict is a commit status (panal/review) and panal merges only what the reviewer approved")
 	learnings := fs.String("learnings", "", "approve, auto or off")
 	fix := fs.String("fix", "", "changes asked for on a pull request no session works on: off, ask or auto")
 	fixAgent := fs.String("fix-agent", "", "the profile that makes them, or author (the pull request's own agent)")
@@ -236,15 +237,18 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 	fs.Visit(func(f *flag.Flag) {
 		changed = true
 		switch f.Name {
-		case "auto", "merge":
+		case "auto", "merge", "block":
 			on, err := onOff(f.Value.String())
 			if err != nil {
 				bad = err
 			}
-			if f.Name == "auto" {
+			switch f.Name {
+			case "auto":
 				r.Auto = on
-			} else {
+			case "merge":
 				r.Merge = on
+			default:
+				r.Block = on
 			}
 		case "agent":
 			prev := r.Agent

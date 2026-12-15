@@ -127,6 +127,10 @@ const (
 	ReviewNotifyLimit       = "review.notifyLimit"       // %d, %d: rounds
 	ReviewNotifyStartFailed = "review.notifyStartFailed" // %d, %s: why
 	ReviewNotifyFixing      = "review.notifyFixing"      // %d
+	ReviewStatusPending     = "review.statusPending"     // %d: round
+	ReviewStatusApproved    = "review.statusApproved"    // %d: round
+	ReviewStatusChanges     = "review.statusChanges"     // %d: round, %d: changes
+	ReviewStatusFailed      = "review.statusFailed"      // %d: round
 	ReviewNotifyFixFailed   = "review.notifyFixFailed"   // %d, %s: why
 	ReviewNotifyChecks      = "review.notifyChecks"      // %d
 	ReviewNotifyBlocked     = "review.notifyBlocked"     // %d
@@ -185,6 +189,10 @@ var messages = map[string]map[Lang]string{
 	ReviewNotifyLimit: {EN: "Pull request #%d has new commits, but its %d automatic reviews are used up: review it yourself",
 		ES: "El pull request #%d tiene commits nuevos, pero ya usó sus %d revisiones automáticas: revísalo tú"},
 	ReviewNotifyStartFailed: {EN: "Could not start the review of pull request #%d: %s", ES: "No se pudo empezar la revisión del pull request #%d: %s"},
+	ReviewStatusPending:     {EN: "Reviewing (round %d)", ES: "Revisando (ronda %d)"},
+	ReviewStatusApproved:    {EN: "Approved by the reviewer (round %d)", ES: "Aprobado por el revisor (ronda %d)"},
+	ReviewStatusChanges:     {EN: "Round %d asks for %d changes", ES: "La ronda %d pide %d cambios"},
+	ReviewStatusFailed:      {EN: "Round %d ended without a verdict", ES: "La ronda %d terminó sin veredicto"},
 	ReviewNotifyFixing:      {EN: "No session works on pull request #%d: a new one makes the changes the reviewer asked for", ES: "Ninguna sesión trabaja en el pull request #%d: una nueva hace los cambios que pidió el revisor"},
 	ReviewNotifyFixFailed:   {EN: "Could not start fixing pull request #%d: %s", ES: "No se pudo empezar a corregir el pull request #%d: %s"},
 	ReviewNotifyChecks: {EN: "Pull request #%d is approved but its checks fail: it is not merged",

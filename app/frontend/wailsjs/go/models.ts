@@ -809,6 +809,7 @@ export namespace project {
 	    learnings?: string;
 	    fix?: string;
 	    fixProfileId?: string;
+	    block?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Review(source);
@@ -824,6 +825,7 @@ export namespace project {
 	        this.learnings = source["learnings"];
 	        this.fix = source["fix"];
 	        this.fixProfileId = source["fixProfileId"];
+	        this.block = source["block"];
 	    }
 	}
 	export class Project {
@@ -1157,6 +1159,7 @@ export namespace protocol {
 	    learnings: string;
 	    fix: string;
 	    fixAgent: string;
+	    block: boolean;
 	    own?: boolean;
 	    running: Review[];
 	    pendingLearnings: number;
@@ -1175,6 +1178,7 @@ export namespace protocol {
 	        this.learnings = source["learnings"];
 	        this.fix = source["fix"];
 	        this.fixAgent = source["fixAgent"];
+	        this.block = source["block"];
 	        this.own = source["own"];
 	        this.running = this.convertValues(source["running"], Review);
 	        this.pendingLearnings = source["pendingLearnings"];
@@ -1867,6 +1871,7 @@ export namespace protocol {
 	    reviewProfile?: string;
 	    reviewModel?: string;
 	    reviewAutoMerge?: boolean;
+	    reviewBlock?: boolean;
 	    reviewRounds?: number;
 	    reviewLearnings?: string;
 	    reviewFix?: string;
@@ -1889,6 +1894,7 @@ export namespace protocol {
 	        this.reviewProfile = source["reviewProfile"];
 	        this.reviewModel = source["reviewModel"];
 	        this.reviewAutoMerge = source["reviewAutoMerge"];
+	        this.reviewBlock = source["reviewBlock"];
 	        this.reviewRounds = source["reviewRounds"];
 	        this.reviewLearnings = source["reviewLearnings"];
 	        this.reviewFix = source["reviewFix"];
@@ -2453,6 +2459,7 @@ export namespace settings {
 	    learnings: string;
 	    fix: string;
 	    fixAgent: string;
+	    block: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Review(source);
@@ -2468,6 +2475,7 @@ export namespace settings {
 	        this.learnings = source["learnings"];
 	        this.fix = source["fix"];
 	        this.fixAgent = source["fixAgent"];
+	        this.block = source["block"];
 	    }
 	}
 	export class Sessions {

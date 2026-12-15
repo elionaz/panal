@@ -422,6 +422,26 @@ requests de forks no se corrigen (su rama no está en el repositorio). Desde la 
 fix <proyecto> <número> [--agent P]`, `panal review defaults --fix off|ask|auto --fix-agent
 P|author`, `panal project set <proyecto> --review-fix … --review-fix-agent …`.
 
+### Bloquear merges sin la aprobación del revisor
+
+**Bloquear merge** en los ajustes del revisor (general, o por proyecto; `panal review defaults
+--block on`, `panal project set <proyecto> --review-block on|off|default`) hace del veredicto una
+barrera:
+
+- Cada revisión pone el estado **`panal/review`** en el commit que revisó: pendiente mientras
+  corre, éxito cuando el revisor aprueba, fallido cuando pide cambios. Se ve con los checks del pull
+  request. Para que el host también rechace el merge, desde su web o cualquier otro lado: en GitHub,
+  haz de `panal/review` un check obligatorio en la protección de la rama base (*Settings →
+  Branches*); en GitLab, donde es un job externo del pipeline del commit, activa *Settings → Merge
+  requests → Pipelines must succeed* (entonces bloquea con cualquier job del pipeline, no solo
+  este).
+- panal mismo no mergea un pull request que el revisor no aprobó en su último commit (sin revisión
+  todavía, con cambios pedidos, revisándose, o con commits subidos después de la aprobación): el
+  botón **Mergear** dice por qué y ofrece **Mergear igual**. Un merge que sí permite queda fijado al
+  commit aprobado, así el host lo rechaza si se subió algo en el medio.
+
+El estado usa el login propio de `gh`/`glab`; necesita permiso de escritura en el repositorio.
+
 ### Aprendizajes
 
 Un revisor también puede proponer **aprendizajes**: reglas generales para todos los agentes del
