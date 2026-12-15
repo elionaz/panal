@@ -1246,8 +1246,29 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	export class ForgeProjectRepo {
+	    name: string;
+	    kind?: string;
+	    tool?: string;
+	    unavailable?: string;
+	    message?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeProjectRepo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.tool = source["tool"];
+	        this.unavailable = source["unavailable"];
+	        this.message = source["message"];
+	    }
+	}
 	export class ForgeProjectItem {
 	    pr: forge.PR;
+	    repo?: string;
 	    sessionId?: string;
 	    sessionName?: string;
 	    worktreeId?: string;
@@ -1260,6 +1281,7 @@ export namespace protocol {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.pr = this.convertValues(source["pr"], forge.PR);
+	        this.repo = source["repo"];
 	        this.sessionId = source["sessionId"];
 	        this.sessionName = source["sessionName"];
 	        this.worktreeId = source["worktreeId"];
@@ -1294,6 +1316,7 @@ export namespace protocol {
 	    open: ForgeProjectItem[];
 	    recent: ForgeProjectItem[];
 	    reviewer: ProjectReviewer;
+	    repos?: ForgeProjectRepo[];
 	    // Go type: time
 	    at: any;
 	
@@ -1312,6 +1335,7 @@ export namespace protocol {
 	        this.open = this.convertValues(source["open"], ForgeProjectItem);
 	        this.recent = this.convertValues(source["recent"], ForgeProjectItem);
 	        this.reviewer = this.convertValues(source["reviewer"], ProjectReviewer);
+	        this.repos = this.convertValues(source["repos"], ForgeProjectRepo);
 	        this.at = this.convertValues(source["at"], null);
 	    }
 	

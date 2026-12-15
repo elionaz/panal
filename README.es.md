@@ -97,8 +97,8 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   y push, mergear los aprobados cuando pasan sus checks y guardar los aprendizajes del revisor (con
   tu aprobación o automáticamente) como instrucciones para las próximas sesiones del proyecto
   ([revisiones automáticas](docs/es/worktrees.md#revisiones-automáticas)). El botón PR en la
-  cabecera de un proyecto lista todos los pull requests abiertos de su repositorio, sin importar
-  quién los abrió, con su revisor arriba
+  cabecera de un proyecto lista todos los pull requests abiertos de su repositorio (o de los
+  repositorios de sus subcarpetas), sin importar quién los abrió, con su revisor arriba
   ([pull requests del proyecto](docs/es/worktrees.md#pull-requests-del-proyecto)).
 - **Cualquier modelo de cada agente**: una sesión nueva (**+** → agente → *Modelo*) y el revisor
   usan el predeterminado del agente o cualquier modelo que ofrezca. panal le pide la lista al

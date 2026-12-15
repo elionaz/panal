@@ -113,8 +113,13 @@ func (b *reviewBook) find(match func(r reviewRec) bool) (reviewRec, bool) {
 	return reviewRec{}, false
 }
 
-// latest is the newest review of pull request number in projectID.
-func (s *Server) latestReview(projectID string, number int) *protocol.Review {
+// latest is the newest review of pull request number in projectID's
+// repository. Reviews are of that repository only: none for one in a
+// subfolder (repo), whose numbers are its own.
+func (s *Server) latestReview(projectID, repo string, number int) *protocol.Review {
+	if repo != "" {
+		return nil
+	}
 	r, ok := s.reviews.find(func(r reviewRec) bool { return r.ProjectID == projectID && r.Number == number })
 	if !ok {
 		return nil
@@ -187,10 +192,14 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 		if p.Number <= 0 {
 			return protocol.Review{}, errors.New("missing the pull request's number")
 		}
+		if p.Repo != "" {
+			// The reviewer works in a worktree of the project's repository.
+			return protocol.Review{}, fmt.Errorf("panal reviews the pull requests of the project's own repository, not of %s/", p.Repo)
+		}
 		if t, _, pr, err = s.projectPRTarget(ctx, proj, p.Number); err != nil {
 			return protocol.Review{}, err
 		}
-		if o, ok := s.branchOwners(projectID)[pr.Head]; ok {
+		if o, ok := s.branchOwners(projectID, "")[pr.Head]; ok {
 			author, t.g.WorktreeID = o.sessionID, o.worktreeID
 		}
 	} else {

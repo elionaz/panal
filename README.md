@@ -94,7 +94,8 @@ It's all plain git and your own `gh` / `glab` login. Details in
   pull request and push, merge the approved ones once their checks pass, and keep the reviewer's
   learnings (with your approval or automatically) as instructions for the project's next sessions
   ([automatic reviews](docs/worktrees.md#automatic-reviews)). The PR button in a project's header
-  lists every open pull request of its repository, whoever opened it, with its reviewer at the top
+  lists every open pull request of its repository (or of the repositories in its subfolders),
+  whoever opened it, with its reviewer at the top
   ([pull requests of the project](docs/worktrees.md#pull-requests-of-the-project)).
 - **Any model of each agent**: a new session (**+** → agent → *Model*) and the reviewer run the
   agent's default or any model it offers. panal asks the agent itself for the list (`opencode

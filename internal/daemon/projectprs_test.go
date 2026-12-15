@@ -145,3 +145,88 @@ func TestProjectPullRequests(t *testing.T) {
 		t.Fatalf("fork: %v", err)
 	}
 }
+
+// A project folder that is not a repository: the pull requests of the
+// repositories in its subfolders, together, each with its own.
+func TestProjectPullRequestsSubRepos(t *testing.T) {
+	c, _, stop := startDaemon(t)
+	defer stop()
+	ctx := ctxT(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := func(name, remote string) {
+		repo := tempRepo(t)
+		if err := os.Rename(repo, filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+		if remote != "" {
+			gitT(t, filepath.Join(root, name), "remote", "add", "origin", remote)
+		}
+	}
+	sub("app", "https://github.com/acme/app.git")
+	sub("api", "https://github.com/acme/api.git")
+	sub("tool", "") // no remote: told, the others still shown
+	os.Mkdir(filepath.Join(root, "docs"), 0o755)
+
+	pr := func(repo string, n int, branch, updated string) string {
+		return `{"number":` + strconv.Itoa(n) + `,"title":"` + repo + ` ` + branch + `","state":"OPEN","url":"https://github.com/acme/` + repo + `/pull/` + strconv.Itoa(n) +
+			`","baseRefName":"main","headRefName":"` + branch + `","headRefOid":"abc","isCrossRepository":false,"author":{"login":"me"},"updatedAt":"` + updated + `","statusCheckRollup":[]}`
+	}
+	dir := t.TempDir()
+	script := `#!/bin/sh
+case "$*" in
+  "pr list -R acme/app "*"--state open"*) echo '[` + pr("app", 12, "feat/x", "2026-12-13T10:00:00Z") + `]' ;;
+  "pr list -R acme/api "*"--state open"*) echo '[` + pr("api", 12, "feat/y", "2026-12-13T11:00:00Z") + `,` + pr("api", 13, "feat/z", "2026-12-13T09:00:00Z") + `]' ;;
+  "pr list"*) echo '[]' ;;
+  *) echo "fake gh: $*" >&2; exit 2 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testExtraPath.Store(dir)
+	t.Cleanup(func() { testExtraPath.Store("") })
+
+	proj, err := c.ProjectAdd(ctx, root, "multi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := eventStream(t, c, "")
+	res, err := c.ForgeProject(ctx, proj.ID, true)
+	if err != nil || res.Unavailable != "" {
+		t.Fatalf("forge.project: %+v, %v", res, err)
+	}
+	var got []string
+	for _, it := range res.Open {
+		got = append(got, it.Repo+"#"+strconv.Itoa(it.PR.Number))
+	}
+	if strings.Join(got, " ") != "api#12 app#12 api#13" || res.Kind != "github" {
+		t.Fatalf("open: %v (%+v)", got, res)
+	}
+	if len(res.Repos) != 3 || res.Repos[0].Name != "api" || res.Repos[0].Message != "" || res.Repos[2].Name != "tool" || res.Repos[2].Message == "" {
+		t.Fatalf("repos: %+v", res.Repos)
+	}
+	// The sidebar's count: all of them.
+	waitEvent(t, events, "the open count", func(e protocol.Event) bool {
+		return e.Type == protocol.EventForgeProject && e.ProjectID == proj.ID && e.PRCount != nil && *e.PRCount == 3
+	})
+	// The reviewer works in the project's own repository: not these.
+	if _, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{ProjectID: proj.ID, Number: 12, Repo: "api"}, ProfileID: "cat"}); err == nil || !strings.Contains(err.Error(), "own repository") {
+		t.Fatalf("review of a subfolder's: %v", err)
+	}
+
+	// No repository at all: as before.
+	plain, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj2, err := c.ProjectAdd(ctx, plain, "plain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := c.ForgeProject(ctx, proj2.ID, true); err != nil || res.Unavailable != "not_a_repo" || len(res.Repos) != 0 {
+		t.Fatalf("plain: %+v, %v", res, err)
+	}
+}
