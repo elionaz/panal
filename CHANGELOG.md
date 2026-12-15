@@ -17,6 +17,13 @@ within a major version; before it, minor releases could include breaking changes
   *Fix…* button in the project's pull requests) or automatic; *Fixed by* picks the agent. Also
   `panal review fix <project> <number>`.
 
+- **Pull requests of a folder of repositories**: when a project's folder is not a git repository
+  but holds some in its direct subfolders (say `ios/`, `android/`, `api/`), its pull requests panel
+  shows those of all of them together, each labelled with its folder, and the sidebar counts them
+  all; one that cannot be listed (no remote, another host) says so without hiding the rest. The
+  reviewer and merge when approved stay with the project's own repository: those pull requests get
+  no **Review…** yet.
+
 ## [1.10.0] - 2026-12-13
 
 ### Added

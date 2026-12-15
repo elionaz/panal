@@ -371,6 +371,15 @@ decisión. La lista se le pide al servidor como mucho una vez por minuto (↻ vu
 mientras el proyecto tiene sesiones de agente abiertas, panal mantiene al día el contador de la
 barra lateral. Por el socket, `forge.project`.
 
+Una carpeta de proyecto que no es un repositorio git pero tiene algunos en sus subcarpetas directas
+(por ejemplo `ios/`, `android/` y `api/`, cada uno con su remoto; sin contar carpetas ocultas ni
+`node_modules`) muestra los pull requests de todos juntos, los más recientes primero, cada uno con
+el nombre de su carpeta, y la barra lateral los cuenta todos. Una subcarpeta cuyos pull requests no
+se pueden listar (sin remoto, un servidor que no es GitHub ni GitLab, `gh` que falla) lo dice
+encima de la lista; las demás se siguen mostrando. El revisor trabaja en un worktree del repositorio
+propio del proyecto, así que estos pull requests no tienen **Revisar…**, y las revisiones
+automáticas y el merge al aprobarse nunca los tocan.
+
 ### Revisiones automáticas
 
 En **Ajustes → Agentes → Revisor de pull requests**, la fila **General** es lo que siguen todos los

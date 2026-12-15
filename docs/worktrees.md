@@ -361,6 +361,14 @@ settings), and the learnings waiting for you. The list is asked of the host at m
 (↻ asks again); while the project has agent sessions open, panal keeps the count in the sidebar
 current. Over the socket, `forge.project`.
 
+A project folder that is not a git repository itself but holds some in its direct subfolders (say
+`ios/`, `android/` and `api/`, each with its own remote; hidden folders and `node_modules` aside)
+shows the pull requests of all of them together, newest first, each labelled with its folder, and
+the sidebar counts them all. A subfolder whose pull requests cannot be listed (no remote, a host
+other than GitHub or GitLab, `gh` failing) says so above the list; the others are still shown. The
+reviewer works in a worktree of the project's own repository, so these pull requests have no
+**Review…**, and automatic reviews and merge when approved never act on them.
+
 ### Automatic reviews
 
 In **Settings → Agents → Pull request reviewer**, the **General** row is what every project follows,

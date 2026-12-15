@@ -1,14 +1,15 @@
 <script lang="ts">
-  // A project's pull requests: every open one of its repository, whoever
-  // opened it, with the panal session whose branch it is and the
-  // reviewer's verdict; the reviewer itself (what it does, its settings
-  // for the project); the latest merged or closed below.
+  // A project's pull requests: every open one of its repository (or, for a
+  // folder that is not one, of the repositories in its subfolders, each
+  // labelled), whoever opened it, with the panal session whose branch it is
+  // and the reviewer's verdict; the reviewer itself (what it does, its
+  // settings for the project); the latest merged or closed below.
   import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
   import { api, errorMessage, type ForgeProject, type ForgeProjectItem, type Profile, type Project } from './api'
   import type { ProjectPatch } from './badge'
   import { prRef, reviewAgents, reviewView } from './forge'
   import { hasKey, t, type Params } from './i18n.svelte'
-  import { reviewable, reviewerState, sortOpen } from './projectprs'
+  import { itemKey, reviewable, reviewerState, sortOpen } from './projectprs'
   import { ALL_REVIEW_FIELDS, canFix } from './reviewcfg'
 
   interface Props {
@@ -28,8 +29,8 @@
   let error = $state('')
   let notice = $state('')
   let loading = $state(false)
-  let reviewing = $state<number | null>(null) // the pull request whose review form is open
-  let fixing = $state<number | null>(null) // the pull request whose fix form is open
+  let reviewing = $state<string | null>(null) // itemKey of the pull request whose review form is open
+  let fixing = $state<string | null>(null) // itemKey of the pull request whose fix form is open
   let agent = $state('')
   let busy = $state(false)
   let seq = 0
@@ -38,6 +39,7 @@
   const rv = $derived(data?.reviewer)
   const rstate = $derived(reviewerState(rv))
   const open = $derived(sortOpen(data?.open ?? []))
+  const failed = $derived((data?.repos ?? []).filter((r) => r.message))
 
   async function load(refresh = false) {
     const my = ++seq
@@ -78,14 +80,14 @@
   }
 
   function openReview(it: ForgeProjectItem) {
-    reviewing = it.pr.number
+    reviewing = itemKey(it)
     fixing = null
     // The project's reviewer, else the session's own agent, else the first.
     agent = rv?.agent || (it.sessionId ? '' : (agents[0]?.id ?? ''))
   }
 
   function openFix(it: ForgeProjectItem) {
-    fixing = it.pr.number
+    fixing = itemKey(it)
     reviewing = null
     agent = rv?.fixAgent ?? '' // '': the agent that worked on it
   }
@@ -175,6 +177,9 @@
   <div class="list">
     {#if notice}<p class="note ok">{notice}</p>{/if}
     {#if error}<p class="note error">{error}</p>{/if}
+    {#each failed as r (r.name)}
+      <p class="note">{t('prs.repoUnavailable', { repo: r.name, why: r.message ?? '' })}</p>
+    {/each}
     {#if data?.unavailable}
       <p class="note">{t('prs.unavailable', { why: data.message ?? data.unavailable })}</p>
     {:else if data && !open.length}
@@ -186,9 +191,11 @@
     {#snippet row(it: ForgeProjectItem)}
       {@const pr = it.pr}
       {@const v = reviewView(it.review, pr)}
+      {@const kind = (it.repo && data?.repos?.find((r) => r.name === it.repo)?.kind) || data?.kind}
       <div class="row">
         <div class="line">
-          <button class="ref" title={t('prs.openOnHost')} onclick={() => BrowserOpenURL(pr.url)}>{prRef(data?.kind, pr.number)}</button>
+          {#if it.repo}<span class="repo" title={t('prs.repo', { repo: it.repo })}>{it.repo}</span>{/if}
+          <button class="ref" title={t('prs.openOnHost')} onclick={() => BrowserOpenURL(pr.url)}>{prRef(kind, pr.number)}</button>
           <span class="name" title={pr.title}>{pr.title}</span>
           {#if pr.state !== 'open'}<span class="state st-{pr.state}">{tv(`pr.state.${pr.state}`)}</span>{/if}
           {#if pr.checks && pr.checks.state !== 'none'}
@@ -216,14 +223,14 @@
           <span class="spacer"></span>
           {#if it.fixing && it.review?.fixer}
             <button class="link fixing" onclick={() => it.review?.fixer && onSelect(it.review.fixer)}>{t('prs.fixing')}</button>
-          {:else if rv && canFix(it, rv.fix) && fixing !== pr.number}
+          {:else if rv && canFix(it, rv.fix) && fixing !== itemKey(it)}
             <button class="btn" disabled={busy} title={t('prs.fixHint')} onclick={() => openFix(it)}>{t('prs.fix')}</button>
           {/if}
-          {#if reviewable(it) && reviewing !== pr.number}
+          {#if reviewable(it) && reviewing !== itemKey(it)}
             <button class="btn" disabled={busy || it.review?.state === 'running'} onclick={() => openReview(it)}>{t('pr.review')}</button>
           {/if}
         </div>
-        {#if reviewing === pr.number}
+        {#if reviewing === itemKey(it)}
           <div class="form">
             <label>{t('settings.reviewAgent')}
               <select bind:value={agent}>
@@ -236,7 +243,7 @@
             {#if !it.sessionId && !it.worktreeId}<span class="dim">{t('prs.reviewNoSession')}</span>{/if}
           </div>
         {/if}
-        {#if fixing === pr.number}
+        {#if fixing === itemKey(it)}
           <div class="form">
             <label>{t('settings.reviewFixAgent')}
               <select bind:value={agent}>
@@ -252,12 +259,12 @@
       </div>
     {/snippet}
 
-    {#each open as it (it.pr.number)}{@render row(it)}{/each}
+    {#each open as it (itemKey(it))}{@render row(it)}{/each}
 
     {#if data?.recent?.length}
       <details class="recent">
         <summary>{t('prs.recent', { n: data.recent.length })}</summary>
-        {#each data.recent as it (it.pr.number)}{@render row(it)}{/each}
+        {#each data.recent as it (itemKey(it))}{@render row(it)}{/each}
       </details>
     {/if}
   </div>
@@ -399,6 +406,15 @@
   }
   .spacer {
     flex: 1;
+  }
+  .repo {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-family: var(--mono, ui-monospace, monospace);
+    color: var(--fg-dim);
+    background: var(--hover);
   }
   .state,
   .review {

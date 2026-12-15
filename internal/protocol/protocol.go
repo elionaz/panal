@@ -575,9 +575,12 @@ type ForgeRef struct {
 	SessionID  string `json:"sessionId,omitempty"`
 	WorktreeID string `json:"worktreeId,omitempty"`
 	// ProjectID with Number: that pull request of the project's
-	// repository, whoever opened it (review.start).
+	// repository, whoever opened it (review.start). Repo: of the
+	// repository in that subfolder of the project (ForgeProjectItem.Repo);
+	// empty means the project's folder.
 	ProjectID string `json:"projectId,omitempty"`
 	Number    int    `json:"number,omitempty"`
+	Repo      string `json:"repo,omitempty"`
 	// Branch picks another branch the worktree worked on (one of its
 	// Branches); empty means the branch it is on now.
 	Branch string `json:"branch,omitempty"`
@@ -1489,7 +1492,8 @@ type ForgeProjectParams struct {
 
 // ForgeProject is forge.project's result: the open pull requests of the
 // project's repository, whoever opened them, the latest merged or closed
-// ones, and its reviewer.
+// ones, and its reviewer. A project folder that is not a repository
+// shows those of the repositories in its direct subfolders (Repos).
 type ForgeProject struct {
 	ProjectID string `json:"projectId"`
 	// Unavailable, Message, UnavailableData: as in ForgeStatus (no remote,
@@ -1502,17 +1506,34 @@ type ForgeProject struct {
 	Open            []ForgeProjectItem `json:"open"`
 	Recent          []ForgeProjectItem `json:"recent"`
 	Reviewer        ProjectReviewer    `json:"reviewer"`
+	// Repos: the subfolder repositories, when the project's folder is not
+	// one (empty otherwise); one that did not answer says why there.
+	Repos []ForgeProjectRepo `json:"repos,omitempty"`
 	// At: when the host was asked (the answer may be cached).
 	At time.Time `json:"at"`
+}
+
+// ForgeProjectRepo is a repository in a subfolder of the project and,
+// when its pull requests could not be listed, why (Unavailable: an
+// apierr code, if any; Message).
+type ForgeProjectRepo struct {
+	Name        string `json:"name"`
+	Kind        string `json:"kind,omitempty"`
+	Tool        string `json:"tool,omitempty"`
+	Unavailable string `json:"unavailable,omitempty"`
+	Message     string `json:"message,omitempty"`
 }
 
 // ForgeProjectItem is one pull request of a project, with the panal
 // session whose branch it is (if any) and the reviewer's latest review.
 type ForgeProjectItem struct {
-	PR          forge.PR `json:"pr"`
-	SessionID   string   `json:"sessionId,omitempty"`
-	SessionName string   `json:"sessionName,omitempty"`
-	WorktreeID  string   `json:"worktreeId,omitempty"`
+	PR forge.PR `json:"pr"`
+	// Repo: the subfolder whose repository it is (ForgeProject.Repos);
+	// empty for the project's folder.
+	Repo        string `json:"repo,omitempty"`
+	SessionID   string `json:"sessionId,omitempty"`
+	SessionName string `json:"sessionName,omitempty"`
+	WorktreeID  string `json:"worktreeId,omitempty"`
 	// SessionLive: SessionID runs (it gets the reviewer's changes).
 	SessionLive bool `json:"sessionLive,omitempty"`
 	// Fixing: Review.Fixer runs (it makes the changes asked for).

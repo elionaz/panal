@@ -98,8 +98,8 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   pedidos cuando ya ninguna trabaja en un pull request y guardar los aprendizajes del revisor (con
   tu aprobación o automáticamente) como instrucciones para las próximas sesiones del proyecto
   ([revisiones automáticas](docs/es/worktrees.md#revisiones-automáticas)). El botón PR en la
-  cabecera de un proyecto lista todos los pull requests abiertos de su repositorio, sin importar
-  quién los abrió, con su revisor arriba
+  cabecera de un proyecto lista todos los pull requests abiertos de su repositorio (o de los
+  repositorios de sus subcarpetas), sin importar quién los abrió, con su revisor arriba
   ([pull requests del proyecto](docs/es/worktrees.md#pull-requests-del-proyecto)).
 - **Mensajes entre sesiones**: los agentes de un proyecto pueden escribirse
   (`panal msg send`, `panal wait`); Claude Code recibe sus mensajes solo, los demás agentes

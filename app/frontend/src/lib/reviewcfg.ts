@@ -121,8 +121,8 @@ export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'rounds', 'mer
  * changes, no live session got them, nobody is fixing them already, and
  * the project fixes (ask, or auto: it may have failed). */
 export function canFix(
-  item: { sessionLive?: boolean; fixing?: boolean; review?: { state: string } | null; pr: { fork?: boolean } },
+  item: { repo?: string; sessionLive?: boolean; fixing?: boolean; review?: { state: string } | null; pr: { fork?: boolean } },
   fix: string,
 ): boolean {
-  return fix !== 'off' && item.review?.state === 'changes' && !item.sessionLive && !item.fixing && !item.pr.fork
+  return fix !== 'off' && item.review?.state === 'changes' && !item.sessionLive && !item.fixing && !item.pr.fork && !item.repo
 }

@@ -42,5 +42,6 @@ describe('reviewer settings', () => {
     expect(canFix({ ...changes, fixing: true }, 'auto')).toBe(false)
     expect(canFix({ pr: { fork: true }, review: { state: 'changes' } }, 'ask')).toBe(false)
     expect(canFix({ pr: {}, review: { state: 'approved' } }, 'auto')).toBe(false)
+    expect(canFix({ ...changes, repo: 'ios' }, 'ask')).toBe(false)
   })
 })

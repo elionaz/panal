@@ -33,7 +33,7 @@ func (s *Server) reviewFix(p protocol.ReviewFixParams) (protocol.Review, error) 
 	if err != nil {
 		return protocol.Review{}, err
 	}
-	latest := s.latestReview(proj.ID, p.Number)
+	latest := s.latestReview(proj.ID, "", p.Number)
 	if latest == nil || latest.State != protocol.ReviewChanges {
 		return protocol.Review{}, fmt.Errorf("the latest review of pull request #%d asked for no changes", p.Number)
 	}
@@ -49,7 +49,7 @@ func (s *Server) reviewFix(p protocol.ReviewFixParams) (protocol.Review, error) 
 	if pr.State != forge.StateOpen && pr.State != forge.StateDraft {
 		return protocol.Review{}, fmt.Errorf("pull request #%d is not open", p.Number)
 	}
-	o := s.branchOwners(proj.ID)[pr.Head]
+	o := s.branchOwners(proj.ID, "")[pr.Head]
 	if o.sessionID != "" && s.sessionLive(o.sessionID) {
 		return protocol.Review{}, fmt.Errorf("a session works on %s: the reviewer's changes go to it", pr.Head)
 	}

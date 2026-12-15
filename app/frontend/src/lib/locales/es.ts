@@ -830,6 +830,8 @@ export const es: Dict = {
   'prs.fixStarted': 'Corrigiendo {ref}: su sesión está en la barra lateral.',
   'prs.reviewStarted': 'Revisando {ref}: el revisor tiene su propia sesión en la barra lateral.',
   'prs.recent': 'Mergeados o cerrados hace poco ({n})',
+  'prs.repo': 'El repositorio de la carpeta {repo} del proyecto',
+  'prs.repoUnavailable': 'Sin pull requests de {repo}: {why}',
   'settings.reviewTitle': 'Revisor de pull requests',
   'settings.reviewInfo': 'Otro de tus agentes revisa los pull requests de tus sesiones en un worktree propio: su veredicto se publica en el pull request y los cambios que pide van a la sesión. Siempre puedes pedir una revisión con Revisar… en Cambios; aquí pasa sola: la fila General es lo que siguen todos los proyectos, y cada proyecto puede cambiar cualquier columna (sus valores propios van marcados, ↺ vuelve a los generales).',
   'settings.reviewProject': 'Proyecto',
