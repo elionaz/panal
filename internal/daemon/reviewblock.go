@@ -23,21 +23,39 @@ import (
 // the reviewer approves the latest commit; and panal itself does not
 // merge without that approval unless told to (forge.merge Force).
 
-// statusLock keeps a review's statuses in order.
+// statusLock keeps the statuses of a commit in order.
 type statusLock struct{ mu sync.Mutex }
 
 // reviewStatus sets the commit status of review id, as it is now, when
 // its project blocks merges. Called after each change of the review (in
 // any order, from goroutines): each call sets the current state unless it
 // was the last one set, so a quick verdict is never followed by a stale
-// "pending". A failure is logged and kept as the review's warning.
+// "pending". panal/review is one status per commit, so only the newest
+// review of the commit sets it, and the calls for one commit run one at a
+// time: an older review (one retried at start, a slow call) never lands
+// over a newer verdict. A failure is logged and kept as the review's
+// warning.
 func (s *Server) reviewStatus(id string) {
-	v, _ := s.reviewSent.LoadOrStore(id, &statusLock{})
+	byID := func(r reviewRec) bool { return r.ID == id }
+	r, ok := s.reviews.find(byID)
+	if !ok || r.HeadSHA == "" {
+		return
+	}
+	v, _ := s.reviewSent.LoadOrStore(r.ProjectID+"@"+r.HeadSHA, &statusLock{})
 	lock := v.(*statusLock)
 	lock.mu.Lock()
 	defer lock.mu.Unlock()
-	r, ok := s.reviews.find(func(r reviewRec) bool { return r.ID == id })
-	if !ok || r.HeadSHA == "" {
+	if r, ok = s.reviews.find(byID); !ok {
+		return
+	}
+	newest, _ := s.reviews.find(func(x reviewRec) bool { return x.ProjectID == r.ProjectID && x.HeadSHA == r.HeadSHA })
+	if newest.ID != r.ID {
+		// Superseded: nothing of it to set, now or at start.
+		if r.HostStatus != "" {
+			if _, _, err := s.reviews.update(r.ID, func(x *reviewRec) { x.HostStatus = "" }); err != nil {
+				s.log.Warn("reviews.json", "err", err)
+			}
+		}
 		return
 	}
 	proj, err := s.projects.Get(r.ProjectID)

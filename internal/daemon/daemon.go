@@ -87,8 +87,8 @@ type Server struct {
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
-	// reviewSent: per review id, what keeps its commit statuses in order
-	// (*statusLock).
+	// reviewSent: per "<project>@<commit>", what keeps the commit's
+	// panal/review statuses in order (*statusLock).
 	reviewSent sync.Map
 	fixStart   sync.Map // "<project>#<number>" of fixes starting (reviewfix.go)
 	cfg        Config

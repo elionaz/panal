@@ -57,7 +57,12 @@ func blockSetup(t *testing.T, cli string) (c *client.Client, p paths.Paths, stop
 	head = strings.TrimSpace(gitT(t, author.WorktreePath, "rev-parse", "HEAD"))
 	log = filepath.Join(t.TempDir(), "gh.log")
 	dir := t.TempDir()
+	// With an "offline" file next to the log, statuses fail (logged as
+	// OFFLINE, so the log's status lines are the ones set).
 	script := `#!/bin/sh
+case "$*" in
+  "api -X POST repos/acme/app/statuses/"*) [ -e '` + filepath.Join(filepath.Dir(log), "offline") + `' ] && { echo "OFFLINE $*" >> '` + log + `'; exit 1; } ;;
+esac
 echo "$*" >> '` + log + `'
 case "$*" in
   "pr list"*"--head feat/x"*) echo '[{"number":12,"title":"Add x","state":"OPEN","url":"https://github.com/acme/app/pull/12","baseRefName":"main","headRefName":"feat/x","headRefOid":"` + head + `","statusCheckRollup":[]}]' ;;
@@ -228,4 +233,75 @@ func TestReviewBlockRestart(t *testing.T) {
 	_, stop2 := restartDaemon(t, p)
 	defer stop2()
 	waitFor(t, "the error status", func() bool { return logged(status + "error -f context=panal/review") })
+}
+
+// A review that left pending on the host is not set at start over a newer
+// review of the same commit: the commit keeps the newer verdict.
+func TestReviewBlockSuperseded(t *testing.T) {
+	cli := panalCLI(t)
+	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
+	c, p, stop, proj, author, head, log := blockSetup(t, cli)
+	stops := []func(){stop}
+	defer func() {
+		for _, f := range stops {
+			if f != nil {
+				f()
+			}
+		}
+	}()
+	stopNow := func() { stops[len(stops)-1](); stops[len(stops)-1] = nil }
+	ctx := ctxT(t)
+	read := func(path string) string { b, _ := os.ReadFile(path); return string(b) }
+	status := "api -X POST repos/acme/app/statuses/" + head + " -f state="
+	lastStatus := func() string {
+		last := ""
+		for _, l := range strings.Split(read(log), "\n") {
+			if strings.HasPrefix(l, status) {
+				last = strings.Fields(strings.TrimPrefix(l, status))[0]
+			}
+		}
+		return last
+	}
+	ref := protocol.ForgeRef{SessionID: author.ID}
+	first, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "slow"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each stop waits for the status to be kept in reviews.json: a
+	// stopped daemon's goroutines live on in the test process, and a late
+	// write would put back its own list over the next daemon's.
+	saved := func(state string) func() bool {
+		return func() bool { return strings.Contains(read(p.Reviews()), `"hostStatus": "`+state+`"`) }
+	}
+	waitFor(t, "the pending status", saved("pending"))
+	// Cut by a stop with the host offline (the reviewer may die before
+	// the daemon does, and its error not be set either), and still
+	// offline at the next start: the first review stays pending. The log
+	// starts again, so what follows is the retry at start.
+	offline := filepath.Join(filepath.Dir(log), "offline")
+	if err := os.WriteFile(offline, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stopNow()
+	if err := os.WriteFile(log, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, stop = restartDaemon(t, p)
+	stops = append(stops, stop)
+	waitFor(t, "the failed retry", func() bool { return strings.Contains(read(log), "OFFLINE "+status+"error") })
+	waitFor(t, "the retry's warning", func() bool { return reviewOf(t, c, proj.ID, first.ID).Warning != "" })
+	os.Remove(offline)
+	// A newer review of the same commit approves.
+	if _, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "approver"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the success status", saved("success"))
+	stopNow()
+	_, stop = restartDaemon(t, p)
+	stops = append(stops, stop)
+	// The first review is dropped at start, not set over the approval.
+	waitFor(t, "the superseded review", func() bool { return !strings.Contains(read(p.Reviews()), `"hostStatus": "pending"`) })
+	if got := lastStatus(); got != "success" {
+		t.Fatalf("last status %q, log:\n%s", got, read(log))
+	}
 }
