@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-15
+
 ### Added
 
 - **Block merges without the reviewer's approval**: *Block merge* in Settings → Agents → Pull
@@ -917,7 +919,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/elionaz/panal/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/elionaz/panal/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/elionaz/panal/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/elionaz/panal/compare/v1.7.0...v1.8.0
