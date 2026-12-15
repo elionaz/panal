@@ -418,10 +418,11 @@ project set <project> --review-fix … --review-fix-agent …`.
 
 - Each review sets the **`panal/review`** status on the commit it looked at: pending while it
   runs, success when the reviewer approves, failure when it asks for changes. It shows with the
-  pull request's checks on GitHub (a commit status on GitLab). To have the host refuse the merge
-  too, from its web page or anywhere else, make `panal/review` a required check in the branch
-  protection of the base branch (GitHub: *Settings → Branches*; GitLab: *Settings → Merge
-  requests → Status checks must succeed*).
+  pull request's checks. To have the host refuse the merge too, from its web page or anywhere
+  else: on GitHub, make `panal/review` a required check in the branch protection of the base
+  branch (*Settings → Branches*); on GitLab, where it is an external job of the commit's pipeline,
+  turn on *Settings → Merge requests → Pipelines must succeed* (it then blocks on every job of the
+  pipeline, not only this one).
 - panal itself does not merge a pull request the reviewer has not approved at its latest commit
   (no review yet, changes asked for, still reviewing, or commits pushed since the approval): the
   **Merge** button says why and offers **Merge anyway**. A merge it allows is pinned to the

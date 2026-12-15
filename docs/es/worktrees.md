@@ -430,10 +430,11 @@ barrera:
 
 - Cada revisión pone el estado **`panal/review`** en el commit que revisó: pendiente mientras
   corre, éxito cuando el revisor aprueba, fallido cuando pide cambios. Se ve con los checks del pull
-  request en GitHub (un commit status en GitLab). Para que el host también rechace el merge, desde
-  su web o cualquier otro lado, haz de `panal/review` un check obligatorio en la protección de la
-  rama base (GitHub: *Settings → Branches*; GitLab: *Settings → Merge requests → Status checks
-  must succeed*).
+  request. Para que el host también rechace el merge, desde su web o cualquier otro lado: en GitHub,
+  haz de `panal/review` un check obligatorio en la protección de la rama base (*Settings →
+  Branches*); en GitLab, donde es un job externo del pipeline del commit, activa *Settings → Merge
+  requests → Pipelines must succeed* (entonces bloquea con cualquier job del pipeline, no solo
+  este).
 - panal mismo no mergea un pull request que el revisor no aprobó en su último commit (sin revisión
   todavía, con cambios pedidos, revisándose, o con commits subidos después de la aprobación): el
   botón **Mergear** dice por qué y ofrece **Mergear igual**. Un merge que sí permite queda fijado al

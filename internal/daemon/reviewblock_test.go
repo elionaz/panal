@@ -8,18 +8,20 @@ import (
 	"time"
 
 	"github.com/elionaz/panal/internal/apierr"
+	"github.com/elionaz/panal/internal/client"
 	"github.com/elionaz/panal/internal/daemon"
+	"github.com/elionaz/panal/internal/paths"
+	"github.com/elionaz/panal/internal/project"
 	"github.com/elionaz/panal/internal/protocol"
 )
 
-// With review.block, each review sets the panal/review status on the
-// commit it looked at, and panal merges only what the reviewer approved
-// at the latest commit, unless forced.
-func TestReviewBlock(t *testing.T) {
-	cli := panalCLI(t)
-	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
-	c, p, stop := startDaemon(t)
-	defer stop()
+// blockSetup is a daemon whose projects block merges, project "app" with
+// a session on feat/x (pull request #12 at head) and a fake gh logging to
+// log. Reviewers: changer, approver, slow (never gives a verdict).
+func blockSetup(t *testing.T, cli string) (c *client.Client, p paths.Paths, stop func(), proj project.Project, author protocol.SessionInfo, head, log string) {
+	t.Helper()
+	c, p, stop = startDaemon(t)
+	var err error
 	ctx := ctxT(t)
 	if err := os.WriteFile(p.Settings(), []byte("ui:\n  language: en\nmessages:\n  enabled: true\n  auto_deliver: false\nreview:\n  block: true\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -32,6 +34,9 @@ func TestReviewBlock(t *testing.T) {
 - id: approver
   cmd: /usr/bin/env
   args: ["sh", "-c", "`+approve+`"]
+- id: slow
+  cmd: /usr/bin/env
+  args: ["sh", "-c", "sleep 30"]
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -39,18 +44,18 @@ func TestReviewBlock(t *testing.T) {
 	gitT(t, repo, "remote", "add", "origin", "https://github.com/acme/app.git")
 	gitT(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
 	gitT(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-	proj, err := c.ProjectAdd(ctx, repo, "app")
+	proj, err = c.ProjectAdd(ctx, repo, "app")
 	if err != nil {
 		t.Fatal(err)
 	}
-	author, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell", Mode: protocol.ModeWorktree, Branch: "feat/x"})
+	author, err = c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell", Mode: protocol.ModeWorktree, Branch: "feat/x"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(author.WorktreePath, "a.txt"), []byte("two\n"), 0o644)
 	gitT(t, author.WorktreePath, "commit", "-q", "-am", "change a")
-	head := strings.TrimSpace(gitT(t, author.WorktreePath, "rev-parse", "HEAD"))
-	log := filepath.Join(t.TempDir(), "gh.log")
+	head = strings.TrimSpace(gitT(t, author.WorktreePath, "rev-parse", "HEAD"))
+	log = filepath.Join(t.TempDir(), "gh.log")
 	dir := t.TempDir()
 	script := `#!/bin/sh
 echo "$*" >> '` + log + `'
@@ -68,6 +73,18 @@ esac
 	}
 	testExtraPath.Store(dir)
 	t.Cleanup(func() { testExtraPath.Store("") })
+	return c, p, stop, proj, author, head, log
+}
+
+// With review.block, each review sets the panal/review status on the
+// commit it looked at, and panal merges only what the reviewer approved
+// at the latest commit, unless forced.
+func TestReviewBlock(t *testing.T) {
+	cli := panalCLI(t)
+	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
+	c, _, stop, proj, author, head, log := blockSetup(t, cli)
+	defer stop()
+	ctx := ctxT(t)
 	logged := func(s string) bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), s) }
 	ref := protocol.ForgeRef{SessionID: author.ID}
 	merge := protocol.ForgeMergeParams{ForgeRef: ref, Number: 12, Method: "squash"}
@@ -152,3 +169,63 @@ esac
 }
 
 func ptrS2(b bool) *bool { return &b }
+
+// The merge gate's repository check: the project's own repository, not
+// another one, and an error (not a no) when git fails, so the gate fails
+// closed.
+func TestOwnRepo(t *testing.T) {
+	ctx := ctxT(t)
+	repo := tempRepo(t)
+	gitT(t, repo, "remote", "add", "origin", "git@github.com:Acme/App.git")
+	if own, err := daemon.OwnRepo(ctx, repo, "https://github.com/acme/app"); err != nil || !own {
+		t.Fatalf("own repository: %v, %v", own, err)
+	}
+	if own, err := daemon.OwnRepo(ctx, repo, "https://github.com/acme/api.git"); err != nil || own {
+		t.Fatalf("another repository: %v, %v", own, err)
+	}
+	// A folder of repositories in subfolders: none of them is its own.
+	if own, err := daemon.OwnRepo(ctx, t.TempDir(), "https://github.com/acme/app"); err != nil || own {
+		t.Fatalf("not a repository: %v, %v", own, err)
+	}
+	if _, err := daemon.OwnRepo(ctx, repo, "not a url"); err == nil {
+		t.Fatal("an unknown remote URL is not an error")
+	}
+	// git fails reading the remotes: an error.
+	cfg := filepath.Join(repo, ".git", "config")
+	b, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, append(b, []byte("\n[remote \"broken\"\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if own, err := daemon.OwnRepo(ctx, repo, "https://github.com/acme/app"); err == nil {
+		t.Fatalf("a broken repository: %v, no error", own)
+	}
+}
+
+// A review running when the daemon stops fails at the next start, and its
+// pending status on the host becomes an error.
+func TestReviewBlockRestart(t *testing.T) {
+	cli := panalCLI(t)
+	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
+	c, p, stop, _, author, head, log := blockSetup(t, cli)
+	stopped := false
+	defer func() {
+		if !stopped {
+			stop()
+		}
+	}()
+	ctx := ctxT(t)
+	logged := func(s string) bool { b, _ := os.ReadFile(log); return strings.Contains(string(b), s) }
+	status := "api -X POST repos/acme/app/statuses/" + head + " -f state="
+	if _, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: protocol.ForgeRef{SessionID: author.ID}, ProfileID: "slow"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the pending status", func() bool { return logged(status + "pending -f context=panal/review") })
+	stop()
+	stopped = true
+	_, stop2 := restartDaemon(t, p)
+	defer stop2()
+	waitFor(t, "the error status", func() bool { return logged(status + "error -f context=panal/review") })
+}

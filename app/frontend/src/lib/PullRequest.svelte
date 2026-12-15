@@ -59,6 +59,10 @@
   let commentsOpen = $state(false)
   let commentsLoading = $state(false)
   let merging = $state(false)
+  /** The project blocks merges without the reviewer's approval: the
+   * refusal, kept in the form with a way to merge anyway. Only for the
+   * pull request it was made for: cleared with the target and the form. */
+  let blocked = $state('')
   let method = $state('')
   let deleteBranch = $state(true)
   let title = $state('')
@@ -143,7 +147,7 @@
       status = null
       comments = null
       commentsOpen = merging = creating = reviewing = false
-      notice = ''
+      notice = blocked = ''
       seq++ // an answer for the previous target is not this one's
       inFlight = again = false
     } else if (commentsOpen) {
@@ -175,12 +179,9 @@
   function openMerge() {
     creating = false
     merging = !merging
+    blocked = ''
     method = status?.mergeMethods?.[0] ?? ''
   }
-
-  /** The project blocks merges without the reviewer's approval: the
-   * refusal, kept in the form with a way to merge anyway. */
-  let blocked = $state('')
 
   async function doMerge(force = false) {
     if (!pr || !method) return

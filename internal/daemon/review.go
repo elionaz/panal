@@ -56,6 +56,9 @@ type reviewRec struct {
 	protocol.Review
 	Dir       string `json:"dir"`
 	RemoteURL string `json:"remoteUrl"`
+	// HostStatus is the commit status last set on the host for it
+	// (reviewblock.go): one left pending is set again at start.
+	HostStatus string `json:"hostStatus,omitempty"`
 }
 
 type reviewBook struct {
@@ -111,6 +114,19 @@ func (b *reviewBook) find(match func(r reviewRec) bool) (reviewRec, bool) {
 		}
 	}
 	return reviewRec{}, false
+}
+
+// all are the reviews that match, newest first.
+func (b *reviewBook) all(match func(r reviewRec) bool) []reviewRec {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []reviewRec
+	for _, r := range b.list {
+		if match(r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // latest is the newest review of pull request number in projectID's
