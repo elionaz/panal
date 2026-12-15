@@ -116,7 +116,7 @@ func TestSaveRoundTrip(t *testing.T) {
 		Git: Git{Editor: "cursor -n", WorktreeDir: "~/wt", DefaultMode: ModeWorktree}, UI: UI{Language: "es", Appearance: AppearanceLight},
 		Sessions: Sessions{Restore: RestoreAlways},
 		Terminal: Terminal{FontFamily: "Menlo", FontSize: 14, LineHeight: 1.2, CursorStyle: "bar", Theme: "silent-alarm"},
-		History:  History{Enabled: false, Keep: 120}, Review: Review{Rounds: 2, Learnings: LearningsAuto}}
+		History:  History{Enabled: false, Keep: 120}, Review: Review{Rounds: 2, Learnings: LearningsAuto, Fix: FixOff}}
 	if err := Save(p, want); err != nil {
 		t.Fatal(err)
 	}

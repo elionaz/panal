@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -18,7 +19,8 @@ import (
 const reviewUsage = `usage: panal review start [--agent PROFILE] <sessionId>
        panal review submit --verdict approve|changes --summary TEXT|--summary-file FILE|- [--finding TEXT]... [--learning TEXT]...
        panal review list [--json] [project]
-       panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off] [--learnings approve|auto|off]`
+       panal review fix [--agent PROFILE] <project> <number>
+       panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author]`
 
 // many is a repeatable string flag.
 type many []string
@@ -49,6 +51,25 @@ func cmdReview(ctx context.Context, c *client.Client, args []string) error {
 		return nil
 	case "defaults":
 		return reviewDefaults(ctx, c, rest)
+	case "fix":
+		fs := flag.NewFlagSet("review fix", flag.ContinueOnError)
+		agent := fs.String("agent", "", "the profile that makes the changes (default: the project's fix agent, else the pull request's own)")
+		if err := parseInterspersed(fs, rest); err != nil {
+			return err
+		}
+		if fs.NArg() != 2 {
+			return errors.New(reviewUsage)
+		}
+		n, err := strconv.Atoi(strings.TrimPrefix(fs.Arg(1), "#"))
+		if err != nil || n <= 0 {
+			return fmt.Errorf("%q is not a pull request number", fs.Arg(1))
+		}
+		r, err := c.ReviewFix(ctx, protocol.ReviewFixParams{ProjectID: fs.Arg(0), Number: n, ProfileID: *agent})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("fixing #%d (round %d's changes) in session %s\n", r.Number, r.Round, r.Fixer)
+		return nil
 	case "submit":
 		fs := flag.NewFlagSet("review submit", flag.ContinueOnError)
 		verdict := fs.String("verdict", "", "approve | changes")
@@ -196,6 +217,8 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 	rounds := fs.Int("rounds", 0, fmt.Sprintf("automatic reviews per pull request (1-%d)", settings.MaxReviewRounds))
 	_ = fs.String("merge", "", "on: merge a pull request the reviewer approved once its checks pass")
 	learnings := fs.String("learnings", "", "approve, auto or off")
+	fix := fs.String("fix", "", "changes asked for on a pull request no session works on: off, ask or auto")
+	fixAgent := fs.String("fix-agent", "", "the profile that makes them, or author (the pull request's own agent)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -236,6 +259,16 @@ func reviewDefaults(ctx context.Context, c *client.Client, args []string) error 
 				bad = fmt.Errorf("--learnings: approve, auto or off")
 			}
 			r.Learnings = *learnings
+		case "fix":
+			if !settings.ValidFix(*fix) {
+				bad = fmt.Errorf("--fix: off, ask or auto")
+			}
+			r.Fix = *fix
+		case "fix-agent":
+			r.FixAgent = *fixAgent
+			if r.FixAgent == "author" {
+				r.FixAgent = ""
+			}
 		}
 	})
 	if bad != nil {

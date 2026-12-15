@@ -276,13 +276,30 @@ type History struct {
 // each push, up to Rounds times, with Agent (a profile id; "": the
 // session's own agent); Merge merges one the reviewer approved once its
 // checks pass; Learnings (Learnings*) is what happens to the lessons a
-// reviewer proposes.
+// reviewer proposes. Fix (Fix*) is what happens when the reviewer asks
+// for changes on a pull request no session works on: nothing, a Fix
+// button, or at once: a new session with FixAgent ("": the agent that
+// worked on it) makes them and pushes.
 type Review struct {
 	Auto      bool   `json:"auto"`
 	Agent     string `json:"agent"`
 	Rounds    int    `json:"rounds"`
 	Merge     bool   `json:"merge"`
 	Learnings string `json:"learnings"`
+	Fix       string `json:"fix"`
+	FixAgent  string `json:"fixAgent"`
+}
+
+// Review.Fix values.
+const (
+	FixOff  = "off"
+	FixAsk  = "ask"
+	FixAuto = "auto"
+)
+
+// ValidFix reports whether m is a Fix* value.
+func ValidFix(m string) bool {
+	return m == FixOff || m == FixAsk || m == FixAuto
 }
 
 // Review.Learnings values: approve waits for the user, auto keeps them
@@ -312,6 +329,10 @@ func normReview(r Review) Review {
 	if r.Learnings = strings.TrimSpace(r.Learnings); !ValidLearnings(r.Learnings) {
 		r.Learnings = LearningsApprove
 	}
+	if r.Fix = strings.TrimSpace(r.Fix); !ValidFix(r.Fix) {
+		r.Fix = FixOff
+	}
+	r.FixAgent = strings.TrimSpace(r.FixAgent)
 	return r
 }
 
@@ -340,6 +361,8 @@ type fileReview struct {
 	Rounds    *int    `yaml:"rounds"`
 	Merge     *bool   `yaml:"merge"`
 	Learnings *string `yaml:"learnings"`
+	Fix       *string `yaml:"fix"`
+	FixAgent  *string `yaml:"fix_agent"`
 }
 
 type fileHistory struct {
@@ -479,6 +502,8 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"review", "rounds"}, strconv.Itoa(rv.Rounds), "!!int")
 	setKey(root, []string{"review", "merge"}, b(rv.Merge), "!!bool")
 	setKey(root, []string{"review", "learnings"}, rv.Learnings, "!!str")
+	setKey(root, []string{"review", "fix"}, rv.Fix, "!!str")
+	setKey(root, []string{"review", "fix_agent"}, rv.FixAgent, "!!str")
 	term := normTerminal(s.Terminal)
 	setKey(root, []string{"terminal", "font_family"}, term.FontFamily, "!!str")
 	setKey(root, []string{"terminal", "font_size"}, strconv.Itoa(term.FontSize), "!!int")
@@ -553,7 +578,7 @@ func Defaults() Settings {
 		MCP:      MCP{Enabled: true},
 		History:  History{Enabled: true, Keep: DefaultHistoryKeep},
 		Usage:    Usage{Enabled: true},
-		Review:   Review{Rounds: DefaultReviewRounds, Learnings: LearningsApprove},
+		Review:   Review{Rounds: DefaultReviewRounds, Learnings: LearningsApprove, Fix: FixOff},
 	}
 }
 
@@ -615,6 +640,12 @@ func Parse(data []byte) (Settings, error) {
 	}
 	if f.Review.Learnings != nil {
 		s.Review.Learnings = *f.Review.Learnings
+	}
+	if f.Review.Fix != nil {
+		s.Review.Fix = *f.Review.Fix
+	}
+	if f.Review.FixAgent != nil {
+		s.Review.FixAgent = *f.Review.FixAgent
 	}
 	s.Review = normReview(s.Review)
 	if f.History.Keep != nil {

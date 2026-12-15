@@ -79,7 +79,8 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		proj, err := s.projects.Update(cur.ID, project.Patch{Name: p.Name, Color: p.Color, Icon: p.Icon, Messages: p.Messages, AutoApproveBots: p.AutoApproveBots,
-			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings, ReviewReset: p.ReviewReset})
+			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings,
+			ReviewFix: p.ReviewFix, ReviewFixProfile: p.ReviewFixProfile, ReviewReset: p.ReviewReset})
 		if err != nil {
 			return nil, err
 		}
@@ -187,6 +188,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.reviewStart(p)
+	case protocol.MethodReviewFix:
+		p, err := decode[protocol.ReviewFixParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.reviewFix(p)
 	case protocol.MethodForgeProject:
 		p, err := decode[protocol.ForgeProjectParams](req.Params)
 		if err != nil {
@@ -611,6 +618,9 @@ type spawnExtra struct {
 	// started, when set, learns the session's id before its process
 	// starts (a reviewer may report before spawn returns).
 	started func(id string)
+	// on: the new worktree is on this branch of the host (a pull
+	// request's) instead of a new one; p.Base is then its base.
+	on *hostBranch
 }
 
 func (s *Server) spawn(p protocol.SpawnParams) (protocol.SessionInfo, error) {
@@ -682,7 +692,7 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 		if err != nil {
 			return protocol.SessionInfo{}, err
 		}
-		rec, dir, err := s.createWorktree(proj, prof.ID, id, p.Branch, p.Base)
+		rec, dir, err := s.createWorktree(proj, prof.ID, id, p.Branch, p.Base, extra.on)
 		if err != nil {
 			return protocol.SessionInfo{}, err
 		}

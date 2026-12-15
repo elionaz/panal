@@ -293,6 +293,7 @@ export const api = {
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
   reviewStartPR: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewStartPR(projectId, n, profileId),
+  reviewFix: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewFix(projectId, n, profileId),
   reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string): Promise<Review> =>
     App.ReviewStart(sessionId, worktreeId, branch, profileId),
   forgeComments: (sessionId: string, worktreeId: string, n: number, branch = ''): Promise<ForgeComment[]> =>

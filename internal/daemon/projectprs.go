@@ -172,8 +172,10 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 	owners := s.branchOwners(proj.ID)
 	item := func(pr forge.PR) protocol.ForgeProjectItem {
 		it := protocol.ForgeProjectItem{PR: pr, Review: s.latestReview(proj.ID, pr.Number)}
+		it.Fixing = it.Review != nil && it.Review.Fixer != "" && s.sessionLive(it.Review.Fixer)
 		if o, ok := owners[pr.Head]; ok && !pr.Fork {
 			it.SessionID, it.SessionName, it.WorktreeID = o.sessionID, o.name, o.worktreeID
+			it.SessionLive = o.sessionID != "" && s.sessionLive(o.sessionID)
 		}
 		return it
 	}
@@ -189,7 +191,7 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 // projectReviewer is proj's reviewer as it applies, and what it does.
 func (s *Server) projectReviewer(proj project.Project) protocol.ProjectReviewer {
 	cfg := s.reviewConfig(proj)
-	r := protocol.ProjectReviewer{Auto: cfg.Auto, Agent: cfg.Agent, Rounds: cfg.Rounds, Merge: cfg.Merge, Learnings: cfg.Learnings,
+	r := protocol.ProjectReviewer{Auto: cfg.Auto, Agent: cfg.Agent, Rounds: cfg.Rounds, Merge: cfg.Merge, Learnings: cfg.Learnings, Fix: cfg.Fix, FixAgent: cfg.FixAgent,
 		Own: proj.Review != (project.Review{}), Running: []protocol.Review{}}
 	s.reviews.mu.Lock()
 	for _, rec := range s.reviews.list {

@@ -175,6 +175,8 @@ Every key is optional; missing ones take the default value.
 | `review.rounds` | `3` | automatic reviews per pull request (1–10) |
 | `review.merge` | `false` | merge a pull request the reviewer approved once its checks pass |
 | `review.learnings` | `approve` | the lessons reviewers propose: `approve` (you decide), `auto` (kept at once) or `off` |
+| `review.fix` | `off` | changes asked for on a pull request no session works on: `off`, `ask` (a Fix button) or `auto` (a new session makes them; see [worktrees.md](worktrees.md#fixing-pull-requests-no-session-works-on)) |
+| `review.fix_agent` | `""` | the profile that makes them; empty: the agent that worked on the pull request |
 
 ```yaml
 version: 1

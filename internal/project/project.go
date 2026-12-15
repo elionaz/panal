@@ -60,7 +60,18 @@ type Review struct {
 	AutoMerge *bool   `json:"autoMerge,omitempty"`
 	Rounds    int     `json:"rounds,omitempty"`
 	Learnings string  `json:"learnings,omitempty"`
+	// Fix (Fix*; "": general) and FixProfileID ("" set: the agent that
+	// worked on the pull request).
+	Fix          string  `json:"fix,omitempty"`
+	FixProfileID *string `json:"fixProfileId,omitempty"`
 }
+
+// Review.Fix values.
+const (
+	FixOff  = settings.FixOff
+	FixAsk  = settings.FixAsk
+	FixAuto = settings.FixAuto
+)
 
 // Review.Learnings values.
 const (
@@ -82,6 +93,8 @@ const (
 	ReviewFieldMerge     = "merge"
 	ReviewFieldRounds    = "rounds"
 	ReviewFieldLearnings = "learnings"
+	ReviewFieldFix       = "fix"
+	ReviewFieldFixAgent  = "fixAgent"
 )
 
 // Resolve is the reviewer a project gets: its own fields, the general
@@ -102,6 +115,12 @@ func (r Review) Resolve(def settings.Review) settings.Review {
 	}
 	if r.Learnings != "" {
 		out.Learnings = r.Learnings
+	}
+	if r.Fix != "" {
+		out.Fix = r.Fix
+	}
+	if r.FixProfileID != nil {
+		out.FixAgent = *r.FixProfileID
 	}
 	return out
 }
@@ -135,11 +154,13 @@ type Patch struct {
 	// AutoApproveBots: see Project.AutoApproveBots.
 	AutoApproveBots *bool
 	// Review fields: see Project.Review.
-	ReviewAuto      *bool
-	ReviewProfile   *string
-	ReviewAutoMerge *bool
-	ReviewRounds    *int
-	ReviewLearnings *string
+	ReviewAuto       *bool
+	ReviewProfile    *string
+	ReviewAutoMerge  *bool
+	ReviewRounds     *int
+	ReviewLearnings  *string
+	ReviewFix        *string
+	ReviewFixProfile *string
 	// ReviewReset: Review fields (ReviewField*) that go back to the
 	// general settings; applied before the fields above.
 	ReviewReset []string
@@ -344,8 +365,12 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			p.Review.Rounds = 0
 		case ReviewFieldLearnings:
 			p.Review.Learnings = ""
+		case ReviewFieldFix:
+			p.Review.Fix = ""
+		case ReviewFieldFixAgent:
+			p.Review.FixProfileID = nil
 		default:
-			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, merge, rounds or learnings)", f)
+			return Project{}, fmt.Errorf("unknown review setting %q (auto, agent, merge, rounds, learnings, fix or fixAgent)", f)
 		}
 	}
 	if patch.ReviewAuto != nil {
@@ -370,6 +395,16 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			return Project{}, fmt.Errorf("unknown learnings mode %q (approve, auto or off)", m)
 		}
 		p.Review.Learnings = m
+	}
+	if patch.ReviewFix != nil {
+		m := strings.TrimSpace(*patch.ReviewFix)
+		if m != "" && !settings.ValidFix(m) {
+			return Project{}, fmt.Errorf("unknown fix mode %q (off, ask or auto)", m)
+		}
+		p.Review.Fix = m
+	}
+	if patch.ReviewFixProfile != nil {
+		p.Review.FixProfileID = new(strings.TrimSpace(*patch.ReviewFixProfile))
 	}
 	prev := r.projects
 	r.projects = slices.Clone(prev)

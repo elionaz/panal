@@ -179,6 +179,8 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `review.rounds` | `3` | revisiones automáticas por pull request (1–10) |
 | `review.merge` | `false` | mergear un pull request que el revisor aprobó cuando sus checks pasan |
 | `review.learnings` | `approve` | las lecciones que proponen los revisores: `approve` (tú decides), `auto` (se guardan al instante) u `off` |
+| `review.fix` | `off` | los cambios pedidos en un pull request en el que no trabaja ninguna sesión: `off`, `ask` (un botón Corregir) o `auto` (una sesión nueva los hace; ver [worktrees.md](worktrees.md#corregir-pull-requests-en-los-que-no-trabaja-ninguna-sesión)) |
+| `review.fix_agent` | `""` | el perfil que los hace; vacío: el agente que trabajó en el pull request |
 
 ```yaml
 version: 1

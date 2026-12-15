@@ -106,9 +106,12 @@ Usage:
   panal review submit --verdict approve|changes --summary TEXT [--finding T]... [--learning T]...
                                       a reviewer's verdict (inside its session)
   panal review list [--json] [project]   the latest reviews
+  panal review fix [--agent P] <project> <number>   a new session makes the changes the
+                                      reviewer asked for on a pull request no session works on
   panal review defaults [--auto on|off] [--agent P|session] [--rounds N] [--merge on|off]
-                [--learnings approve|auto|off]   the reviewer's general settings (projects
-                                      follow them unless they set their own)
+                [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author]
+                                      the reviewer's general settings (projects follow them
+                                      unless they set their own)
   panal learnings [list] [--all] [--json] [project]   lessons reviewers proposed (pending ones;
                                       --all: every state)
   panal learnings accept [--text T] <id> | reject <id> | rm <id>
@@ -421,7 +424,7 @@ func cmdProject(ctx context.Context, c *client.Client, args []string) error {
 	return fmt.Errorf("unknown project subcommand %q", args[0])
 }
 
-const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off] [--review auto|off|default] [--review-agent P|session|default] [--review-merge on|off|default] [--review-rounds N|default] [--learnings approve|auto|off|default]"
+const projectSetUsage = "usage: panal project set <id|name> [--name N] [--color C|auto] [--icon E|none] [--messages auto|manual|default] [--auto-approve-bots on|off] [--review auto|off|default] [--review-agent P|session|default] [--review-merge on|off|default] [--review-rounds N|default] [--learnings approve|auto|off|default] [--review-fix off|ask|auto|default] [--review-fix-agent P|author|default]"
 
 // cmdProjectSet renames a project or changes its sidebar badge.
 func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
@@ -438,6 +441,8 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 	reviewMerge := fs.String("review-merge", "", "on: merge a pull request the reviewer approved once its checks pass; off; default")
 	learnings := fs.String("learnings", "", "lessons reviewers propose: approve (you decide), auto (kept at once), off or default")
 	reviewRounds := fs.String("review-rounds", "", fmt.Sprintf("automatic reviews per pull request (1-%d) or default", project.MaxReviewRounds))
+	reviewFix := fs.String("review-fix", "", "changes asked for on a pull request no session works on: off, ask (a Fix button), auto (a new session makes them) or default")
+	reviewFixAgent := fs.String("review-fix-agent", "", "the profile that makes them, author (the pull request's own agent) or default")
 	if err := parseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -464,9 +469,10 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 				visitErr = err
 			}
 			params.AutoApproveBots = &on
-		case "review", "review-agent", "review-merge", "review-rounds", "learnings":
+		case "review", "review-agent", "review-merge", "review-rounds", "learnings", "review-fix", "review-fix-agent":
 			field := map[string]string{"review": project.ReviewFieldAuto, "review-agent": project.ReviewFieldAgent,
-				"review-merge": project.ReviewFieldMerge, "review-rounds": project.ReviewFieldRounds, "learnings": project.ReviewFieldLearnings}[f.Name]
+				"review-merge": project.ReviewFieldMerge, "review-rounds": project.ReviewFieldRounds, "learnings": project.ReviewFieldLearnings,
+				"review-fix": project.ReviewFieldFix, "review-fix-agent": project.ReviewFieldFixAgent}[f.Name]
 			if strings.TrimSpace(f.Value.String()) == "default" {
 				params.ReviewReset = append(params.ReviewReset, field)
 				return
@@ -498,6 +504,14 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 				params.ReviewRounds = &n
 			case "learnings":
 				params.ReviewLearnings = learnings
+			case "review-fix":
+				params.ReviewFix = reviewFix
+			case "review-fix-agent":
+				v := *reviewFixAgent
+				if v == "author" {
+					v = ""
+				}
+				params.ReviewFixProfile = &v
 			}
 		}
 	})
@@ -505,7 +519,8 @@ func cmdProjectSet(ctx context.Context, c *client.Client, args []string) error {
 		return visitErr
 	}
 	if params.Name == nil && params.Color == nil && params.Icon == nil && params.Messages == nil && params.AutoApproveBots == nil &&
-		params.ReviewAuto == nil && params.ReviewProfile == nil && params.ReviewAutoMerge == nil && params.ReviewRounds == nil && params.ReviewLearnings == nil && len(params.ReviewReset) == 0 {
+		params.ReviewAuto == nil && params.ReviewProfile == nil && params.ReviewAutoMerge == nil && params.ReviewRounds == nil && params.ReviewLearnings == nil &&
+		params.ReviewFix == nil && params.ReviewFixProfile == nil && len(params.ReviewReset) == 0 {
 		return errors.New(projectSetUsage)
 	}
 	params.ID = fs.Arg(0) // an id or a name: the daemon resolves it
@@ -541,7 +556,11 @@ func reviewSummary(r settings.Review) string {
 	} else if r.Merge {
 		rv += ", merge when approved and green"
 	}
-	return rv + ", learnings " + r.Learnings
+	rv += ", learnings " + r.Learnings
+	if r.Fix != settings.FixOff && r.Fix != "" {
+		rv += fmt.Sprintf(", fix %s (%s)", r.Fix, cmp.Or(r.FixAgent, "author's agent"))
+	}
+	return rv
 }
 
 // onOff parses an on/off flag value.

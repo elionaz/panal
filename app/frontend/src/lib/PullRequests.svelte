@@ -9,7 +9,7 @@
   import { prRef, reviewAgents, reviewView } from './forge'
   import { hasKey, t, type Params } from './i18n.svelte'
   import { reviewable, reviewerState, sortOpen } from './projectprs'
-  import { ALL_REVIEW_FIELDS } from './reviewcfg'
+  import { ALL_REVIEW_FIELDS, canFix } from './reviewcfg'
 
   interface Props {
     project: Project
@@ -29,6 +29,7 @@
   let notice = $state('')
   let loading = $state(false)
   let reviewing = $state<number | null>(null) // the pull request whose review form is open
+  let fixing = $state<number | null>(null) // the pull request whose fix form is open
   let agent = $state('')
   let busy = $state(false)
   let seq = 0
@@ -78,8 +79,30 @@
 
   function openReview(it: ForgeProjectItem) {
     reviewing = it.pr.number
+    fixing = null
     // The project's reviewer, else the session's own agent, else the first.
     agent = rv?.agent || (it.sessionId ? '' : (agents[0]?.id ?? ''))
+  }
+
+  function openFix(it: ForgeProjectItem) {
+    fixing = it.pr.number
+    reviewing = null
+    agent = rv?.fixAgent ?? '' // '': the agent that worked on it
+  }
+
+  async function startFix(it: ForgeProjectItem) {
+    busy = true
+    notice = ''
+    try {
+      const r = await api.reviewFix(project.id, it.pr.number, agent)
+      fixing = null
+      notice = t('prs.fixStarted', { ref: prRef(data?.kind, r.number) })
+      await load()
+    } catch (e) {
+      error = errorMessage(e)
+    } finally {
+      busy = false
+    }
   }
 
   async function startReview(it: ForgeProjectItem) {
@@ -129,6 +152,13 @@
           <select value={rv.agent} disabled={busy} onchange={(e) => update({ reviewProfile: e.currentTarget.value })}>
             <option value="">{t('settings.reviewSameAgent')}</option>
             {#each agents as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+          </select>
+        </label>
+        <label title={t('settings.reviewFixTitle')}>{t('settings.reviewFix')}
+          <select value={rv.fix} disabled={busy} onchange={(e) => update({ reviewFix: e.currentTarget.value })}>
+            <option value="off">{t('settings.fixOff')}</option>
+            <option value="ask">{t('settings.fixAsk')}</option>
+            <option value="auto">{t('settings.fixAuto')}</option>
           </select>
         </label>
         {#if rv.own}
@@ -184,6 +214,11 @@
             <span class="dim">{t('prs.worktree')}</span>
           {/if}
           <span class="spacer"></span>
+          {#if it.fixing && it.review?.fixer}
+            <button class="link fixing" onclick={() => it.review?.fixer && onSelect(it.review.fixer)}>{t('prs.fixing')}</button>
+          {:else if rv && canFix(it, rv.fix) && fixing !== pr.number}
+            <button class="btn" disabled={busy} title={t('prs.fixHint')} onclick={() => openFix(it)}>{t('prs.fix')}</button>
+          {/if}
           {#if reviewable(it) && reviewing !== pr.number}
             <button class="btn" disabled={busy || it.review?.state === 'running'} onclick={() => openReview(it)}>{t('pr.review')}</button>
           {/if}
@@ -199,6 +234,19 @@
             <button class="btn primary" disabled={busy || (!agent && !it.sessionId)} onclick={() => startReview(it)}>{t('prs.startReview')}</button>
             <button class="btn" onclick={() => (reviewing = null)}>{t('settings.cancel')}</button>
             {#if !it.sessionId && !it.worktreeId}<span class="dim">{t('prs.reviewNoSession')}</span>{/if}
+          </div>
+        {/if}
+        {#if fixing === pr.number}
+          <div class="form">
+            <label>{t('settings.reviewFixAgent')}
+              <select bind:value={agent}>
+                <option value="">{t('settings.fixSameAgent')}</option>
+                {#each agents as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
+              </select>
+            </label>
+            <button class="btn primary" disabled={busy} onclick={() => startFix(it)}>{t('prs.fixStart')}</button>
+            <button class="btn" onclick={() => (fixing = null)}>{t('settings.cancel')}</button>
+            <span class="dim">{t('prs.fixHint')}</span>
           </div>
         {/if}
       </div>
