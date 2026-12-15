@@ -179,6 +179,17 @@ func TestUpdateReview(t *testing.T) {
 	if _, err := r.Update(a.ID, Patch{ReviewLearnings: ptr("sometimes")}); err == nil {
 		t.Error("unknown learnings mode accepted")
 	}
+	// Fixing: its own mode and agent ("" set: the PR's own agent).
+	got, err = r.Update(a.ID, Patch{ReviewFix: ptr("auto"), ReviewFixProfile: ptr("")})
+	if res := got.Review.Resolve(settings.Review{Fix: FixAsk, FixAgent: "codex"}); err != nil || res.Fix != FixAuto || res.FixAgent != "" {
+		t.Fatalf("fix: %+v, %v", res, err)
+	}
+	if _, err := r.Update(a.ID, Patch{ReviewFix: ptr("sometimes")}); err == nil {
+		t.Error("unknown fix mode accepted")
+	}
+	if got, err = r.Update(a.ID, Patch{ReviewReset: []string{ReviewFieldFix, ReviewFieldFixAgent}}); err != nil || got.Review.Fix != "" || got.Review.FixProfileID != nil {
+		t.Fatalf("fix reset: %+v, %v", got.Review, err)
+	}
 	if _, err := r.Update(a.ID, Patch{ReviewReset: []string{"colour"}}); err == nil {
 		t.Error("unknown field reset")
 	}

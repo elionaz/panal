@@ -111,9 +111,13 @@ func compareBase(ctx context.Context, g sessGit) (ref, from string, merged bool,
 	return ref, mb, false, nil
 }
 
+// hostBranch is a branch of the host at commit (pushed to remote).
+type hostBranch struct{ branch, commit, remote string }
+
 // createWorktree makes a new worktree for session id of project proj and
-// records it. It returns the record and the session's cwd inside it.
-func (s *Server) createWorktree(proj project.Project, profileID, id, branch, base string) (worktree.Record, string, error) {
+// records it (on a new branch, or on the host's branch on). It returns
+// the record and the session's cwd inside it.
+func (s *Server) createWorktree(proj project.Project, profileID, id, branch, base string, on *hostBranch) (worktree.Record, string, error) {
 	ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
 	defer cancel()
 	if !gitx.IsRepo(ctx, proj.Path) {
@@ -141,14 +145,21 @@ func (s *Server) createWorktree(proj project.Project, profileID, id, branch, bas
 	if name == "" {
 		name = gitx.SanitizeBranch("agent/" + profileID + "-" + id[:min(4, len(id))])
 	}
-	name = gitx.UniqueBranch(ctx, repo, name)
 	root, err := s.worktreeRoot()
 	if err != nil {
 		return worktree.Record{}, "", err
 	}
 	path := filepath.Join(root, worktree.ProjectSlug(proj.Name, proj.ID), id)
-	if err := gitx.AddWorktree(ctx, repo, path, name, base); err != nil {
-		return worktree.Record{}, "", err
+	if on != nil {
+		name = on.branch
+		if err := gitx.AddWorktreeOn(ctx, repo, path, name, on.commit, on.remote); err != nil {
+			return worktree.Record{}, "", err
+		}
+	} else {
+		name = gitx.UniqueBranch(ctx, repo, name)
+		if err := gitx.AddWorktree(ctx, repo, path, name, base); err != nil {
+			return worktree.Record{}, "", err
+		}
 	}
 	rec := worktree.Record{
 		ID: id, ProjectID: proj.ID, Repo: repo, Path: path, Branch: name,

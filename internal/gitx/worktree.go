@@ -151,6 +151,58 @@ func AddWorktree(ctx context.Context, repo, path, branch, base string) error {
 	return err
 }
 
+// AddWorktreeOn adds a worktree at path on branch, a branch of the host
+// (a pull request's) that is at commit there: the local branch is
+// created at commit, or moved forward to it when it exists and is in no
+// work tree, and pushes from it go to remote's branch of the same name.
+func AddWorktreeOn(ctx context.Context, repo, path, branch, commit, remote string) error {
+	if !IsRepo(ctx, repo) {
+		return apierr.New(apierr.NotARepo, map[string]any{"dir": repo}, "%s: %w: worktree mode is not available", repo, ErrNotRepo)
+	}
+	if _, err := ResolveCommit(ctx, repo, commit+"^{commit}"); err != nil {
+		return err
+	}
+	if err := CheckBranchName(ctx, repo, branch); err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("the worktree folder already exists: %s", path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	if BranchExists(ctx, repo, branch) {
+		wts, err := ListWorktrees(ctx, repo)
+		if err != nil {
+			return err
+		}
+		for _, w := range wts {
+			if w.Branch == branch && !w.Prunable {
+				return apierr.New(apierr.BranchExists, map[string]any{"branch": branch, "dir": w.Path},
+					"branch %s is checked out in %s: work on it there", branch, w.Path)
+			}
+		}
+		if !IsAncestor(ctx, repo, "refs/heads/"+branch, commit) {
+			return apierr.New(apierr.BranchExists, map[string]any{"branch": branch},
+				"the local branch %s has commits the pull request does not: push or drop them first", branch)
+		}
+		// Only forward: everything it had is in commit.
+		if _, err := gitWrite(ctx, repo, "branch", "-f", "--", branch, commit); err != nil {
+			return err
+		}
+		if _, err := gitWrite(ctx, repo, "worktree", "add", "--", path, branch); err != nil {
+			return err
+		}
+	} else if _, err := gitWrite(ctx, repo, "worktree", "add", "-b", branch, "--", path, commit); err != nil {
+		return err
+	}
+	if _, err := gitWrite(ctx, repo, "config", "branch."+branch+".remote", remote); err != nil {
+		return err
+	}
+	_, err := gitWrite(ctx, repo, "config", "branch."+branch+".merge", "refs/heads/"+branch)
+	return err
+}
+
 // RemoveOptions configure RemoveWorktree.
 type RemoveOptions struct {
 	// Force removes even with uncommitted changes (and, with

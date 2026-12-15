@@ -406,6 +406,22 @@ subió algo después. Con checks que fallan, conflictos o reglas que lo bloquean
 te avisa. Recibes una notificación cuando termina una revisión, cuando se acaban las rondas y
 cuando se mergea un pull request (desde la app, o desde el daemon si la app está cerrada).
 
+### Corregir pull requests en los que no trabaja ninguna sesión
+
+Los cambios que pide un revisor van a la sesión que trabajó en el pull request. Cuando ya no hay
+ninguna (terminó, o alguien abrió el pull request fuera de panal), **Corregir** en los ajustes del
+revisor dice qué pasa: **Apagado** (solo queda el comentario en el pull request), **Preguntar** (un
+botón **Corregir…** a su lado en los [pull requests](#pull-requests-del-proyecto) del proyecto) o
+**Automático** (en el momento). Una sesión de agente nueva, **fix #N** en la barra lateral, hace
+entonces los cambios en la propia rama del pull request: en el worktree que dejó su sesión, o en
+uno nuevo en el último commit del pull request (una rama local con ese nombre avanza hasta él, nunca
+retrocede). Hace commit y push con `git push`, sin forzar nunca, y desde entonces es la sesión del
+pull request: los cambios de la ronda siguiente van a ella y las revisiones y merges automáticos la
+siguen. **Corrige** elige el agente (por defecto, el que trabajó en el pull request). Los pull
+requests de forks no se corrigen (su rama no está en el repositorio). Desde la CLI: `panal review
+fix <proyecto> <número> [--agent P]`, `panal review defaults --fix off|ask|auto --fix-agent
+P|author`, `panal project set <proyecto> --review-fix … --review-fix-agent …`.
+
 ### Aprendizajes
 
 Un revisor también puede proponer **aprendizajes**: reglas generales para todos los agentes del

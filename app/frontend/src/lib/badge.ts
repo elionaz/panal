@@ -27,6 +27,10 @@ export interface ProjectPatch {
   reviewRounds?: number
   /** Lessons the reviewer proposes: approve (the default), auto or off. */
   reviewLearnings?: string
+  /** Changes asked for on a pull request no session works on: off, ask
+   * or auto; the agent that makes them ('' = the pull request's own). */
+  reviewFix?: string
+  reviewFixProfile?: string
   /** Reviewer settings that go back to the general ones. */
   reviewReset?: string[]
 }

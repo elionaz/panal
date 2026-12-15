@@ -807,6 +807,8 @@ export namespace project {
 	    autoMerge?: boolean;
 	    rounds?: number;
 	    learnings?: string;
+	    fix?: string;
+	    fixProfileId?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Review(source);
@@ -820,6 +822,8 @@ export namespace project {
 	        this.autoMerge = source["autoMerge"];
 	        this.rounds = source["rounds"];
 	        this.learnings = source["learnings"];
+	        this.fix = source["fix"];
+	        this.fixProfileId = source["fixProfileId"];
 	    }
 	}
 	export class Project {
@@ -1124,6 +1128,26 @@ export namespace protocol {
 		}
 	}
 	
+	export class ForgeProjectRepo {
+	    name: string;
+	    kind?: string;
+	    tool?: string;
+	    unavailable?: string;
+	    message?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeProjectRepo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.tool = source["tool"];
+	        this.unavailable = source["unavailable"];
+	        this.message = source["message"];
+	    }
+	}
 	export class ProjectReviewer {
 	    auto: boolean;
 	    agent: string;
@@ -1131,6 +1155,8 @@ export namespace protocol {
 	    rounds: number;
 	    merge: boolean;
 	    learnings: string;
+	    fix: string;
+	    fixAgent: string;
 	    own?: boolean;
 	    running: Review[];
 	    pendingLearnings: number;
@@ -1147,6 +1173,8 @@ export namespace protocol {
 	        this.rounds = source["rounds"];
 	        this.merge = source["merge"];
 	        this.learnings = source["learnings"];
+	        this.fix = source["fix"];
+	        this.fixAgent = source["fixAgent"];
 	        this.own = source["own"];
 	        this.running = this.convertValues(source["running"], Review);
 	        this.pendingLearnings = source["pendingLearnings"];
@@ -1186,6 +1214,7 @@ export namespace protocol {
 	    profileId?: string;
 	    model?: string;
 	    reviewerWorktree?: string;
+	    fixer?: string;
 	    state: string;
 	    summary?: string;
 	    findings?: string[];
@@ -1218,6 +1247,7 @@ export namespace protocol {
 	        this.profileId = source["profileId"];
 	        this.model = source["model"];
 	        this.reviewerWorktree = source["reviewerWorktree"];
+	        this.fixer = source["fixer"];
 	        this.state = source["state"];
 	        this.summary = source["summary"];
 	        this.findings = source["findings"];
@@ -1246,32 +1276,14 @@ export namespace protocol {
 		    return a;
 		}
 	}
-	export class ForgeProjectRepo {
-	    name: string;
-	    kind?: string;
-	    tool?: string;
-	    unavailable?: string;
-	    message?: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new ForgeProjectRepo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.kind = source["kind"];
-	        this.tool = source["tool"];
-	        this.unavailable = source["unavailable"];
-	        this.message = source["message"];
-	    }
-	}
 	export class ForgeProjectItem {
 	    pr: forge.PR;
 	    repo?: string;
 	    sessionId?: string;
 	    sessionName?: string;
 	    worktreeId?: string;
+	    sessionLive?: boolean;
+	    fixing?: boolean;
 	    review?: Review;
 	
 	    static createFrom(source: any = {}) {
@@ -1285,6 +1297,8 @@ export namespace protocol {
 	        this.sessionId = source["sessionId"];
 	        this.sessionName = source["sessionName"];
 	        this.worktreeId = source["worktreeId"];
+	        this.sessionLive = source["sessionLive"];
+	        this.fixing = source["fixing"];
 	        this.review = this.convertValues(source["review"], Review);
 	    }
 	
@@ -1357,6 +1371,7 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	
 	
 	export class ForgeStatus {
 	    unavailable?: string;
@@ -1854,6 +1869,8 @@ export namespace protocol {
 	    reviewAutoMerge?: boolean;
 	    reviewRounds?: number;
 	    reviewLearnings?: string;
+	    reviewFix?: string;
+	    reviewFixProfile?: string;
 	    reviewReset?: string[];
 	
 	    static createFrom(source: any = {}) {
@@ -1874,6 +1891,8 @@ export namespace protocol {
 	        this.reviewAutoMerge = source["reviewAutoMerge"];
 	        this.reviewRounds = source["reviewRounds"];
 	        this.reviewLearnings = source["reviewLearnings"];
+	        this.reviewFix = source["reviewFix"];
+	        this.reviewFixProfile = source["reviewFixProfile"];
 	        this.reviewReset = source["reviewReset"];
 	    }
 	}
@@ -2432,6 +2451,8 @@ export namespace settings {
 	    rounds: number;
 	    merge: boolean;
 	    learnings: string;
+	    fix: string;
+	    fixAgent: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Review(source);
@@ -2445,6 +2466,8 @@ export namespace settings {
 	        this.rounds = source["rounds"];
 	        this.merge = source["merge"];
 	        this.learnings = source["learnings"];
+	        this.fix = source["fix"];
+	        this.fixAgent = source["fixAgent"];
 	    }
 	}
 	export class Sessions {

@@ -473,10 +473,19 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 	if err := s.reviewComment(r); err != nil {
 		warns = append(warns, "comment on the pull request: "+err.Error())
 	}
-	// A pull request no session worked on (someone else's): the comment
-	// is all.
-	if state == protocol.ReviewChanges && (r.Author != "" || r.WorktreeID != "") {
-		if err := s.reviewTellAuthor(caller, r); err != nil {
+	// The changes go to the session that worked on it; with none (it
+	// ended, or someone opened it outside panal), a new one may make them
+	// (reviewfix.go), else the comment is all.
+	fix := false
+	if state == protocol.ReviewChanges {
+		err := errNoAuthor
+		if r.Author != "" || r.WorktreeID != "" {
+			err = s.reviewTellAuthor(caller, r)
+		}
+		if proj, perr := s.projects.Get(r.ProjectID); errors.Is(err, errNoAuthor) && perr == nil && s.reviewConfig(proj).Fix == project.FixAuto {
+			fix, err = true, nil
+		}
+		if err != nil && (r.Author != "" || r.WorktreeID != "") {
 			warns = append(warns, "tell the session: "+err.Error())
 		}
 	}
@@ -493,6 +502,9 @@ func (s *Server) reviewSubmit(caller *session.Session, p protocol.ReviewSubmitPa
 			key = i18n.ReviewNotifyChanges
 		}
 		s.reviewNotify(proj, key, r.Number, r.Round)
+	}
+	if fix {
+		go s.reviewAutoFix(r)
 	}
 	go s.closeReviewer(caller)
 	return r.Review, nil
@@ -543,9 +555,6 @@ func (s *Server) reviewBody(r reviewRec) string {
 // reviewTellAuthor sends the findings to the session that worked on the
 // branch (or another live one in its worktree).
 func (s *Server) reviewTellAuthor(from *session.Session, r reviewRec) error {
-	if !s.messagesEnabled() {
-		return errors.New("messages between sessions are off (Settings › Messages)")
-	}
 	var to *session.Session
 	if sess, err := s.lookup(r.Author); err == nil && !sess.Suspended() && sess.Alive() {
 		to = sess
@@ -555,7 +564,10 @@ func (s *Server) reviewTellAuthor(from *session.Session, r reviewRec) error {
 		}
 	}
 	if to == nil {
-		return errors.New("no session is working on the branch any more")
+		return errNoAuthor
+	}
+	if !s.messagesEnabled() {
+		return errors.New("messages between sessions are off (Settings › Messages)")
 	}
 	l := s.lang()
 	var b strings.Builder

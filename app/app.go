@@ -1058,6 +1058,17 @@ func (a *App) ReviewStartPR(projectID string, number int, profileID, model strin
 	return out, err
 }
 
+// ReviewFix starts a session that makes the changes the latest review of
+// pull request number of projectID asked for (no session works on it).
+func (a *App) ReviewFix(projectID string, number int, profileID string) (protocol.Review, error) {
+	var out protocol.Review
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ReviewFix(ctx, protocol.ReviewFixParams{ProjectID: projectID, Number: number, ProfileID: profileID})
+		return err
+	})
+	return out, err
+}
+
 // ForgeProject lists a project's pull requests (whoever opened them)
 // and its reviewer.
 func (a *App) ForgeProject(projectID string, refresh bool) (protocol.ForgeProject, error) {

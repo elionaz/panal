@@ -12,6 +12,10 @@ export interface ReviewDefaults {
   rounds: number
   merge: boolean
   learnings: string
+  /** off | ask | auto: changes asked for on a pull request no session
+   * works on; fixAgent '' = the pull request's own agent. */
+  fix: string
+  fixAgent: string
 }
 
 export interface ReviewOwn {
@@ -21,9 +25,22 @@ export interface ReviewOwn {
   autoMerge?: boolean
   rounds?: number
   learnings?: string
+  fix?: string
+  fixProfileId?: string
 }
 
-export const REVIEW_DEFAULTS: ReviewDefaults = { auto: false, agent: '', model: '', rounds: 3, merge: false, learnings: 'approve' }
+export const REVIEW_DEFAULTS: ReviewDefaults = {
+  auto: false,
+  agent: '',
+  model: '',
+  rounds: 3,
+  merge: false,
+  learnings: 'approve',
+  fix: 'off',
+  fixAgent: '',
+}
+
+const FIX_MODES = ['off', 'ask', 'auto']
 
 /** The general settings as the daemon sent them (missing: the defaults). */
 export function reviewDefaults(r: Partial<ReviewDefaults> | null | undefined): ReviewDefaults {
@@ -34,6 +51,8 @@ export function reviewDefaults(r: Partial<ReviewDefaults> | null | undefined): R
     rounds: r?.rounds && r.rounds >= 1 && r.rounds <= 10 ? r.rounds : 3,
     merge: !!r?.merge,
     learnings: r?.learnings || 'approve',
+    fix: r?.fix && FIX_MODES.includes(r.fix) ? r.fix : 'off',
+    fixAgent: r?.fixAgent ?? '',
   }
 }
 
@@ -49,12 +68,14 @@ export function resolveReview(own: ReviewOwn | null | undefined, def: ReviewDefa
     rounds: own?.rounds && own.rounds > 0 ? own.rounds : def.rounds,
     merge: own?.autoMerge ?? def.merge,
     learnings: own?.learnings || def.learnings,
+    fix: own?.fix || def.fix,
+    fixAgent: own?.fixProfileId ?? def.fixAgent,
   }
 }
 
-export type ReviewField = 'auto' | 'agent' | 'model' | 'rounds' | 'merge' | 'learnings'
+export type ReviewField = 'auto' | 'agent' | 'model' | 'rounds' | 'merge' | 'learnings' | 'fix' | 'fixAgent'
 
-export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'model', 'rounds', 'merge', 'learnings']
+export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'model', 'rounds', 'merge', 'learnings', 'fix', 'fixAgent']
 
 /** The value a project's select shows for field: GENERAL when it follows
  * the general settings. Agent "" is the session's own agent. */
@@ -74,6 +95,10 @@ export function ownValue(own: ReviewOwn | null | undefined, field: ReviewField):
       return own?.rounds && own.rounds > 0 ? String(own.rounds) : GENERAL
     case 'learnings':
       return own?.learnings || GENERAL
+    case 'fix':
+      return own?.fix || GENERAL
+    case 'fixAgent':
+      return own?.fixProfileId === undefined ? GENERAL : own.fixProfileId
   }
 }
 
@@ -93,10 +118,24 @@ export function reviewPatch(field: ReviewField, value: string): ProjectPatch {
       return { reviewRounds: Math.min(10, Math.max(1, Number(value) || 3)) }
     case 'learnings':
       return { reviewLearnings: value }
+    case 'fix':
+      return { reviewFix: value }
+    case 'fixAgent':
+      return { reviewFixProfile: value }
   }
 }
 
 /** The project sets some field of its own. */
 export function hasOwnReview(own: ReviewOwn | null | undefined): boolean {
   return ALL_REVIEW_FIELDS.some((f) => ownValue(own, f) !== GENERAL)
+}
+
+/** A Fix button for an open pull request item: the reviewer asked for
+ * changes, no live session got them, nobody is fixing them already, and
+ * the project fixes (ask, or auto: it may have failed). */
+export function canFix(
+  item: { repo?: string; sessionLive?: boolean; fixing?: boolean; review?: { state: string } | null; pr: { fork?: boolean } },
+  fix: string,
+): boolean {
+  return fix !== 'off' && item.review?.state === 'changes' && !item.sessionLive && !item.fixing && !item.pr.fork && !item.repo
 }

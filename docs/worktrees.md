@@ -395,6 +395,22 @@ pushed since. With checks failing, conflicts or rules that block it, panal does 
 tells you. You get a notification when a review ends, when the rounds are used up and when a pull
 request is merged (from the app, or from the daemon while the app is closed).
 
+### Fixing pull requests no session works on
+
+The changes a reviewer asks for go to the session that worked on the pull request. When there is
+none any more (it ended, or someone opened the pull request outside panal), **Fix** in the
+reviewer's settings says what happens: **Off** (the comment on the pull request is all), **Ask**
+(a **Fix…** button next to it in the project's [pull requests](#pull-requests-of-the-project)) or
+**Automatic** (at once). A new agent session, **fix #N** in the sidebar, then makes the changes on
+the pull request's own branch: in the worktree its session left, or in a new one at the pull
+request's latest commit (a local branch of that name is moved forward to it, never back). It
+commits and pushes with `git push`, never forcing, and from then on it is the pull request's
+session: the next round's changes go to it, and automatic reviews and merges follow it. **Fixed
+by** picks the agent (by default the one that worked on the pull request). Pull requests from forks
+are not fixed (their branch is not in the repository). From the CLI: `panal review fix <project>
+<number> [--agent P]`, `panal review defaults --fix off|ask|auto --fix-agent P|author`, `panal
+project set <project> --review-fix … --review-fix-agent …`.
+
 ### Learnings
 
 A reviewer can also propose **learnings**: general rules for every agent of the project ("run

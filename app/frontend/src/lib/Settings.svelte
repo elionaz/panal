@@ -412,6 +412,7 @@
   let reviewDef = $state<ReviewDefaults>(reviewDefaults(null))
   const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
   const LEARN_MODES = ['approve', 'auto', 'off']
+  const FIX_MODES = ['off', 'ask', 'auto']
   async function saveReviewDefaults(patch: Partial<ReviewDefaults>) {
     reviewError = ''
     const prev = reviewDef
@@ -432,6 +433,8 @@
   const takesModel = (id: string) => !!id && !!profiles.find((p) => p.id === id)?.takesModel
   const learnLabel = (m: string) =>
     m === 'auto' ? t('settings.learnAuto') : m === 'off' ? t('settings.learnOff') : t('settings.learnApprove')
+  const fixLabel = (m: string) => (m === 'auto' ? t('settings.fixAuto') : m === 'ask' ? t('settings.fixAsk') : t('settings.fixOff'))
+  const fixAgentLabel = (id: string) => (id ? (reviewers.find((a) => a.id === id)?.name ?? id) : t('settings.fixSameAgent'))
 
   /** Lessons reviewers proposed (learning.*): pending ones to decide,
    * accepted ones (they make up each project's learnings topic). */
@@ -1555,6 +1558,8 @@
                 <th>{t('settings.reviewRounds')}</th>
                 <th>{t('settings.reviewMerge')}</th>
                 <th>{t('settings.reviewLearnings')}</th>
+                <th title={t('settings.reviewFixTitle')}>{t('settings.reviewFix')}</th>
+                <th>{t('settings.reviewFixAgent')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -1586,6 +1591,17 @@
                 <td>
                   <select value={reviewDef.learnings} onchange={(e) => saveReviewDefaults({ learnings: e.currentTarget.value })}>
                     {#each LEARN_MODES as m (m)}<option value={m}>{learnLabel(m)}</option>{/each}
+                  </select>
+                </td>
+                <td>
+                  <select value={reviewDef.fix} onchange={(e) => saveReviewDefaults({ fix: e.currentTarget.value })}>
+                    {#each FIX_MODES as m (m)}<option value={m}>{fixLabel(m)}</option>{/each}
+                  </select>
+                </td>
+                <td>
+                  <select value={reviewDef.fixAgent} onchange={(e) => saveReviewDefaults({ fixAgent: e.currentTarget.value })}>
+                    <option value="">{t('settings.fixSameAgent')}</option>
+                    {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
                   </select>
                 </td>
                 <td></td>
@@ -1633,6 +1649,21 @@
                       onchange={(e) => setReview(p.id, reviewPatch('learnings', e.currentTarget.value))}>
                       <option value={GENERAL}>{t('settings.reviewGeneral', { v: learnLabel(reviewDef.learnings) })}</option>
                       {#each LEARN_MODES as m (m)}<option value={m}>{learnLabel(m)}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'fix') !== GENERAL} value={ownValue(p.review, 'fix')}
+                      onchange={(e) => setReview(p.id, reviewPatch('fix', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: fixLabel(reviewDef.fix) })}</option>
+                      {#each FIX_MODES as m (m)}<option value={m}>{fixLabel(m)}</option>{/each}
+                    </select>
+                  </td>
+                  <td>
+                    <select class:own={ownValue(p.review, 'fixAgent') !== GENERAL} value={ownValue(p.review, 'fixAgent')}
+                      onchange={(e) => setReview(p.id, reviewPatch('fixAgent', e.currentTarget.value))}>
+                      <option value={GENERAL}>{t('settings.reviewGeneral', { v: fixAgentLabel(reviewDef.fixAgent) })}</option>
+                      <option value="">{t('settings.fixSameAgent')}</option>
+                      {#each reviewers as a (a.id)}<option value={a.id}>{a.name || a.id}</option>{/each}
                     </select>
                   </td>
                   <td>

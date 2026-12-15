@@ -126,6 +126,8 @@ const (
 	ReviewNotifyFailed      = "review.notifyFailed"      // %d, %d: round
 	ReviewNotifyLimit       = "review.notifyLimit"       // %d, %d: rounds
 	ReviewNotifyStartFailed = "review.notifyStartFailed" // %d, %s: why
+	ReviewNotifyFixing      = "review.notifyFixing"      // %d
+	ReviewNotifyFixFailed   = "review.notifyFixFailed"   // %d, %s: why
 	ReviewNotifyChecks      = "review.notifyChecks"      // %d
 	ReviewNotifyBlocked     = "review.notifyBlocked"     // %d
 	ReviewNotifyMerged      = "review.notifyMerged"      // %d
@@ -183,6 +185,8 @@ var messages = map[string]map[Lang]string{
 	ReviewNotifyLimit: {EN: "Pull request #%d has new commits, but its %d automatic reviews are used up: review it yourself",
 		ES: "El pull request #%d tiene commits nuevos, pero ya usó sus %d revisiones automáticas: revísalo tú"},
 	ReviewNotifyStartFailed: {EN: "Could not start the review of pull request #%d: %s", ES: "No se pudo empezar la revisión del pull request #%d: %s"},
+	ReviewNotifyFixing:      {EN: "No session works on pull request #%d: a new one makes the changes the reviewer asked for", ES: "Ninguna sesión trabaja en el pull request #%d: una nueva hace los cambios que pidió el revisor"},
+	ReviewNotifyFixFailed:   {EN: "Could not start fixing pull request #%d: %s", ES: "No se pudo empezar a corregir el pull request #%d: %s"},
 	ReviewNotifyChecks: {EN: "Pull request #%d is approved but its checks fail: it is not merged",
 		ES: "El pull request #%d está aprobado pero sus checks fallan: no se mergea"},
 	ReviewNotifyBlocked: {EN: "Pull request #%d is approved but the host does not let it merge (conflicts or rules)",

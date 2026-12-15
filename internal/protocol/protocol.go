@@ -167,6 +167,9 @@ const (
 	MethodReviewStart  = "review.start"
 	MethodReviewSubmit = "review.submit"
 	MethodReviewList   = "review.list"
+	// review.fix starts a session that makes the changes the latest
+	// review of a pull request no session works on asked for.
+	MethodReviewFix = "review.fix"
 
 	// Learnings reviewers proposed for every session of a project: the
 	// accepted ones become an instructions topic of the project.
@@ -362,6 +365,10 @@ type ProjectUpdateParams struct {
 	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
 	// ReviewLearnings: approve | auto | off (project.Review.Learnings).
 	ReviewLearnings *string `json:"reviewLearnings,omitempty"`
+	// ReviewFix: off | ask | auto (project.Review.Fix); ReviewFixProfile:
+	// the agent that makes the changes ("": the pull request's own).
+	ReviewFix        *string `json:"reviewFix,omitempty"`
+	ReviewFixProfile *string `json:"reviewFixProfile,omitempty"`
 	// ReviewReset: reviewer settings that go back to the general ones
 	// (auto, agent, merge, rounds, learnings).
 	ReviewReset []string `json:"reviewReset,omitempty"`
@@ -1396,6 +1403,14 @@ type ReviewStartParams struct {
 	Model string `json:"model,omitempty"`
 }
 
+// ReviewFixParams: pull request Number of ProjectID; ProfileID ("": the
+// project's fix agent, else the one that worked on it).
+type ReviewFixParams struct {
+	ProjectID string `json:"projectId"`
+	Number    int    `json:"number"`
+	ProfileID string `json:"profileId,omitempty"`
+}
+
 // Review verdicts (ReviewSubmitParams.Verdict).
 const (
 	VerdictApprove = "approve"
@@ -1429,25 +1444,28 @@ const (
 // Review is one review of a pull request: the reviewer session's verdict
 // on HeadSHA. Round counts the reviews of the same pull request.
 type Review struct {
-	ID         string   `json:"id"`
-	ProjectID  string   `json:"projectId"`
-	Number     int      `json:"number"`
-	Title      string   `json:"title,omitempty"`
-	URL        string   `json:"url,omitempty"`
-	Branch     string   `json:"branch"`
-	Base       string   `json:"base,omitempty"`
-	HeadSHA    string   `json:"headSha"`
-	Round      int      `json:"round"`
-	Author     string   `json:"author,omitempty"`     // the session that worked on it
-	WorktreeID string   `json:"worktreeId,omitempty"` // its worktree
-	Reviewer   string   `json:"reviewer,omitempty"`   // the reviewer session
-	ProfileID  string   `json:"profileId,omitempty"`  // the reviewer's agent
-	Model      string   `json:"model,omitempty"`      // and its model ("": the agent's default)
-	ReviewerWT string   `json:"reviewerWorktree,omitempty"`
-	State      string   `json:"state"` // Review*
-	Summary    string   `json:"summary,omitempty"`
-	Findings   []string `json:"findings,omitempty"`
-	Learnings  []string `json:"learnings,omitempty"`
+	ID         string `json:"id"`
+	ProjectID  string `json:"projectId"`
+	Number     int    `json:"number"`
+	Title      string `json:"title,omitempty"`
+	URL        string `json:"url,omitempty"`
+	Branch     string `json:"branch"`
+	Base       string `json:"base,omitempty"`
+	HeadSHA    string `json:"headSha"`
+	Round      int    `json:"round"`
+	Author     string `json:"author,omitempty"`     // the session that worked on it
+	WorktreeID string `json:"worktreeId,omitempty"` // its worktree
+	Reviewer   string `json:"reviewer,omitempty"`   // the reviewer session
+	ProfileID  string `json:"profileId,omitempty"`  // the reviewer's agent
+	Model      string `json:"model,omitempty"`      // and its model ("": the agent's default)
+	ReviewerWT string `json:"reviewerWorktree,omitempty"`
+	// Fixer: the session panal started to make the changes asked for
+	// (review.fix), when no session worked on the pull request.
+	Fixer     string   `json:"fixer,omitempty"`
+	State     string   `json:"state"` // Review*
+	Summary   string   `json:"summary,omitempty"`
+	Findings  []string `json:"findings,omitempty"`
+	Learnings []string `json:"learnings,omitempty"`
 	// Error: why a failed review failed; Warning: a step after the verdict
 	// that did not work (the comment, the message).
 	Error     string    `json:"error,omitempty"`
@@ -1543,11 +1561,15 @@ type ForgeProjectItem struct {
 	PR forge.PR `json:"pr"`
 	// Repo: the subfolder whose repository it is (ForgeProject.Repos);
 	// empty for the project's folder.
-	Repo        string  `json:"repo,omitempty"`
-	SessionID   string  `json:"sessionId,omitempty"`
-	SessionName string  `json:"sessionName,omitempty"`
-	WorktreeID  string  `json:"worktreeId,omitempty"`
-	Review      *Review `json:"review,omitempty"`
+	Repo        string `json:"repo,omitempty"`
+	SessionID   string `json:"sessionId,omitempty"`
+	SessionName string `json:"sessionName,omitempty"`
+	WorktreeID  string `json:"worktreeId,omitempty"`
+	// SessionLive: SessionID runs (it gets the reviewer's changes).
+	SessionLive bool `json:"sessionLive,omitempty"`
+	// Fixing: Review.Fixer runs (it makes the changes asked for).
+	Fixing bool    `json:"fixing,omitempty"`
+	Review *Review `json:"review,omitempty"`
 }
 
 // ProjectReviewer is a project's reviewer as it applies (its own
@@ -1560,6 +1582,8 @@ type ProjectReviewer struct {
 	Rounds    int    `json:"rounds"`
 	Merge     bool   `json:"merge"`
 	Learnings string `json:"learnings"`
+	Fix       string `json:"fix"`
+	FixAgent  string `json:"fixAgent"`
 	// Own: the project sets some of them itself.
 	Own bool `json:"own,omitempty"`
 	// Running: reviews in progress.

@@ -300,6 +300,7 @@ export const api = {
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
   reviewStartPR: (projectId: string, n: number, profileId: string, model = ''): Promise<Review> =>
     App.ReviewStartPR(projectId, n, profileId, model),
+  reviewFix: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewFix(projectId, n, profileId),
   reviewStart: (sessionId: string, worktreeId: string, branch: string, profileId: string, model = ''): Promise<Review> =>
     App.ReviewStart(sessionId, worktreeId, branch, profileId, model),
   forgeComments: (sessionId: string, worktreeId: string, n: number, branch = ''): Promise<ForgeComment[]> =>

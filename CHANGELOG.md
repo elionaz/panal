@@ -10,6 +10,13 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Fix pull requests no session works on**: when the reviewer asks for changes on a pull request
+  whose session ended, or that someone opened outside panal, a new agent session can make them on
+  the pull request's own branch and push them, and then stays as its session for the next rounds.
+  *Fix* in Settings → Agents → Pull request reviewer (general, or per project): off, ask (a
+  *Fix…* button in the project's pull requests) or automatic; *Fixed by* picks the agent. Also
+  `panal review fix <project> <number>`.
+
 - **Choose each agent's model**: the reviewer (General row and each project in Settings → Agents →
   Pull request reviewer, and the reviewer at the top of a project's pull requests) and a new
   session (**+** → agent → *Model*) can run any model the agent offers, or the agent's default.

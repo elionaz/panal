@@ -705,6 +705,14 @@ func (c *Client) ReviewStart(ctx context.Context, p protocol.ReviewStartParams) 
 	return r, err
 }
 
+// ReviewFix starts a session that makes the changes the latest review of
+// a pull request no session works on asked for.
+func (c *Client) ReviewFix(ctx context.Context, p protocol.ReviewFixParams) (protocol.Review, error) {
+	var r protocol.Review
+	err := c.Call(ctx, protocol.MethodReviewFix, p, &r)
+	return r, err
+}
+
 // ReviewSubmit reports a reviewer session's verdict (from inside it).
 func (c *Client) ReviewSubmit(ctx context.Context, p protocol.ReviewSubmitParams) (protocol.Review, error) {
 	var r protocol.Review

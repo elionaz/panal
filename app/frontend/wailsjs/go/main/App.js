@@ -294,6 +294,10 @@ export function ResumeHistory(arg1, arg2, arg3) {
   return window['go']['main']['App']['ResumeHistory'](arg1, arg2, arg3);
 }
 
+export function ReviewFix(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ReviewFix'](arg1, arg2, arg3);
+}
+
 export function ReviewStart(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['ReviewStart'](arg1, arg2, arg3, arg4, arg5);
 }

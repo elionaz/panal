@@ -91,7 +91,8 @@ It's all plain git and your own `gh` / `glab` login. Details in
   uses your own `gh` / `glab` login; panal stores no tokens. *Review…* has another of your agents
   review it in a worktree of its own: its verdict is posted on the pull request and the changes it
   asks for go back to the session that made it. Per project, panal can do it by itself on every
-  pull request and push, merge the approved ones once their checks pass, and keep the reviewer's
+  pull request and push, merge the approved ones once their checks pass, have a new session make
+  the changes asked for when no session works on a pull request any more, and keep the reviewer's
   learnings (with your approval or automatically) as instructions for the project's next sessions
   ([automatic reviews](docs/worktrees.md#automatic-reviews)). The PR button in a project's header
   lists every open pull request of its repository (or of the repositories in its subfolders),

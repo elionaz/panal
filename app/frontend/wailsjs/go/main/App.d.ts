@@ -156,6 +156,8 @@ export function ResumeAll():Promise<protocol.SessionBatch>;
 
 export function ResumeHistory(arg1:string,arg2:number,arg3:number):Promise<protocol.SessionInfo>;
 
+export function ReviewFix(arg1:string,arg2:number,arg3:string):Promise<protocol.Review>;
+
 export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<protocol.Review>;
 
 export function ReviewStartPR(arg1:string,arg2:number,arg3:string,arg4:string):Promise<protocol.Review>;
