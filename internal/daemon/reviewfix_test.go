@@ -119,6 +119,41 @@ func TestReviewFix(t *testing.T) {
 	if again.WorktreeID != fixer.WorktreeID {
 		t.Fatalf("not in the worktree it left: %+v", again)
 	}
+
+	// A live session in another worktree went through the pull request's
+	// branch and is on its own now: the changes are its own business, no
+	// second agent is started in its folder, and the item has it live.
+	if k, err := c.Kill(ctx, again.ID); err != nil || k.State != "exited" {
+		t.Fatalf("kill: %+v, %v", k, err)
+	}
+	if _, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: fixer.WorktreeID, Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat", Mode: protocol.ModeWorktree, Branch: "feat/a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, other.WorktreePath, "switch", "-q", "people/fix")
+	waitFor(t, "the worktree to note the branch", func() bool {
+		_, _ = c.Notify(ctx, other.ID, "idle")
+		res, _ := c.ForgeProject(ctx, proj.ID, false)
+		for _, it := range res.Open {
+			if it.PR.Number == 20 && it.WorktreeID == other.WorktreeID {
+				return true
+			}
+		}
+		return false
+	})
+	gitT(t, other.WorktreePath, "switch", "-q", "feat/a")
+	res, _ = c.ForgeProject(ctx, proj.ID, false)
+	for _, it := range res.Open {
+		if it.PR.Number == 20 && (it.SessionID != "" || !it.SessionLive) {
+			t.Fatalf("#20: %+v", it)
+		}
+	}
+	if _, err := c.ReviewFix(ctx, protocol.ReviewFixParams{ProjectID: proj.ID, Number: 20}); err == nil || !strings.Contains(err.Error(), "a session works on") {
+		t.Fatalf("fixed under a live session: %v", err)
+	}
 }
 
 func ptrS(s string) *string { return &s }
