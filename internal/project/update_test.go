@@ -203,3 +203,41 @@ func TestUpdateReview(t *testing.T) {
 		t.Fatalf("reset: %+v, %v", got.Review, err)
 	}
 }
+
+// The general model goes with the general agent; a project sets its own,
+// or resets it.
+func TestUpdateReviewModel(t *testing.T) {
+	r, err := Open(filepath.Join(t.TempDir(), "projects.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := r.Add(t.TempDir(), "api")
+	def := settings.Review{Agent: "claude", Model: "opus", Rounds: 3, Learnings: LearningsApprove}
+	if got := a.Review.Resolve(def); got.Model != "opus" {
+		t.Fatalf("inherited: %+v", got)
+	}
+	// Another agent of its own: that agent's default, not opus.
+	got, err := r.Update(a.ID, Patch{ReviewProfile: ptr("opencode")})
+	if err != nil || got.Review.Resolve(def).Model != "" {
+		t.Fatalf("own agent: %+v, %v", got.Review, err)
+	}
+	// The same agent as the general one keeps the general model.
+	if got, err = r.Update(a.ID, Patch{ReviewProfile: ptr("claude")}); err != nil || got.Review.Resolve(def).Model != "opus" {
+		t.Fatalf("same agent: %+v, %v", got.Review, err)
+	}
+	if got, err = r.Update(a.ID, Patch{ReviewModel: ptr(" sonnet ")}); err != nil || got.Review.Resolve(def).Model != "sonnet" {
+		t.Fatalf("own model: %+v, %v", got.Review, err)
+	}
+	for _, bad := range []string{"-x", "a b"} {
+		if _, err := r.Update(a.ID, Patch{ReviewModel: ptr(bad)}); err == nil {
+			t.Errorf("model %q accepted", bad)
+		}
+	}
+	// The session's own agent: no model.
+	if got, err = r.Update(a.ID, Patch{ReviewProfile: ptr("")}); err != nil || got.Review.Resolve(def).Model != "" {
+		t.Fatalf("session's agent: %+v, %v", got.Review, err)
+	}
+	if got, err = r.Update(a.ID, Patch{ReviewReset: []string{ReviewFieldAgent, ReviewFieldModel}}); err != nil || got.Review != (Review{}) {
+		t.Fatalf("reset: %+v, %v", got.Review, err)
+	}
+}

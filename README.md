@@ -96,6 +96,11 @@ It's all plain git and your own `gh` / `glab` login. Details in
   ([automatic reviews](docs/worktrees.md#automatic-reviews)). The PR button in a project's header
   lists every open pull request of its repository, whoever opened it, with its reviewer at the top
   ([pull requests of the project](docs/worktrees.md#pull-requests-of-the-project)).
+- **Any model of each agent**: a new session (**+** → agent → *Model*) and the reviewer run the
+  agent's default or any model it offers. panal asks the agent itself for the list (`opencode
+  models`, `cursor-agent models`, codex's cache; Claude Code's `opus`/`sonnet`/`haiku`/`fable`
+  aliases always name the latest), so new models appear by themselves
+  ([models](docs/configuration.md#models)).
 - **Messages between sessions**: the agents of a project can write to each other
   (`panal msg send`, `panal wait`); Claude Code gets its messages by itself, other agents
   read them with `panal msg read`. Each project is **automatic** (messages reach and wake their
@@ -314,6 +319,7 @@ panal project add ~/Dev/myapp           # -> <projectId>  myapp  /Users/me/Dev/m
 panal profiles                          # catalog agents, installed or not
 panal spawn myapp claude                # -> <sessionId>
 panal spawn --worktree myapp codex      # -> <sessionId>  <branch>  <folder>
+panal models opencode                   # the models it offers; then: panal spawn --model <id> …
 panal ls                                # state, attention, activity, branch…
 panal attach <sessionId>                # Ctrl-\ to detach; the session keeps running
 panal stop                              # refuses while sessions are live (use --force)

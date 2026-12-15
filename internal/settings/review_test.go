@@ -25,11 +25,19 @@ func TestReviewSettings(t *testing.T) {
 	if s, _ := Load(path); s.Review.Rounds != DefaultReviewRounds || s.Review.Learnings != LearningsApprove {
 		t.Fatalf("normalized: %+v", s.Review)
 	}
-	s.Review = Review{Auto: true, Agent: "claude", Rounds: 2, Learnings: LearningsOff}
+	s.Review = Review{Auto: true, Agent: "claude", Model: "opus", Rounds: 2, Learnings: LearningsOff}
 	if err := Save(path, s); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := Load(path); got.Review != s.Review {
 		t.Fatalf("round trip: %+v", got.Review)
+	}
+	// A model only goes with an agent.
+	s.Review = Review{Model: "opus", Rounds: 2, Learnings: LearningsOff}
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(path); got.Review.Model != "" {
+		t.Fatalf("model without agent: %+v", got.Review)
 	}
 }

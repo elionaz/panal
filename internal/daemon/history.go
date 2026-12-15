@@ -207,7 +207,7 @@ func (s *Server) historyResume(p protocol.HistoryResumeParams) (protocol.Session
 		}
 	}
 	resume := &sessionstore.Resume{Agent: e.Resume.Agent, SessionID: e.Resume.SessionID, At: time.Now().UTC()}
-	args, mode := restartArgs(lp.prof, s.agentArgs(lp, proj), resume)
+	args, mode := restartArgs(lp.prof, s.agentArgs(lp, proj), resume, nil)
 	s.mu.Lock()
 	id := newID()
 	for s.sessions[id] != nil {

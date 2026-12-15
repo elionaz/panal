@@ -67,9 +67,11 @@ func TestReviewFlow(t *testing.T) {
 	profiles := testProfiles + `- id: fakereview
   cmd: /usr/bin/env
   args: ["sh", "-c", "` + submit + `"]
+  model_flag: --model
 - id: slowreview
   cmd: /usr/bin/env
   args: ["sh", "-c", "sleep 30"]
+  model_flag: --model
 `
 	if err := os.WriteFile(p.Profiles(), []byte(profiles), 0o600); err != nil {
 		t.Fatal(err)
@@ -105,9 +107,15 @@ func TestReviewFlow(t *testing.T) {
 
 	// Round 1: changes asked; comment posted, the author told, the
 	// reviewer and its worktree gone.
-	r, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "fakereview"})
+	if _, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "fakereview", Model: "--yolo"}); err == nil {
+		t.Fatal("a flag as the reviewer's model")
+	}
+	r, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "fakereview", Model: "sonnet"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if r.Model != "sonnet" {
+		t.Fatalf("review model %q", r.Model)
 	}
 	// A quick reviewer may give its verdict before start returns.
 	if r.Number != 12 || r.Round != 1 || r.HeadSHA != head || r.Reviewer == "" || r.Author != author.ID ||
@@ -136,7 +144,7 @@ func TestReviewFlow(t *testing.T) {
 	})
 	logged, _ := os.ReadFile(ghLog)
 	if !strings.Contains(string(logged), "pr comment 12 -R acme/app --body ### ✋ panal review (round 1): changes requested") ||
-		!strings.Contains(string(logged), "- fix a.txt") {
+		!strings.Contains(string(logged), "- fix a.txt") || !strings.Contains(string(logged), "fakereview · sonnet") {
 		t.Fatalf("gh calls:\n%s", logged)
 	}
 	var ms []mailbox.Message
@@ -182,7 +190,8 @@ func TestReviewFlow(t *testing.T) {
 	if err != nil || r2.Round != 2 {
 		t.Fatalf("round 2: %+v, %v", r2, err)
 	}
-	if info := findSession(t, c, r2.Reviewer); info.Origin != protocol.OriginReviewer || info.Name != "review #12" || r2.State != protocol.ReviewRunning {
+	if info := findSession(t, c, r2.Reviewer); info.Origin != protocol.OriginReviewer || info.Name != "review #12" || r2.State != protocol.ReviewRunning ||
+		r2.Model != "" || strings.Contains(strings.Join(info.Args, " "), "--model") {
 		t.Fatalf("reviewer session: %+v (%s)", info, r2.State)
 	}
 	if _, err := c.ReviewStart(ctx, protocol.ReviewStartParams{ForgeRef: ref, ProfileID: "slowreview"}); !hasCode(err, apierr.ReviewRunning) {

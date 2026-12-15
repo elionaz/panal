@@ -48,6 +48,9 @@ type Record struct {
 	Name string `json:"name,omitempty"`
 	// Model is the agent's model as last reported (empty: unknown).
 	Model string `json:"model,omitempty"`
+	// LaunchModel is the model chosen when it was started (empty: the
+	// agent's default); a resume asks for it again.
+	LaunchModel string `json:"launchModel,omitempty"`
 	// ContinuedFrom: the sessions whose work this one continues.
 	ContinuedFrom []string `json:"continuedFrom,omitempty"`
 	// Origin: the outside bot that asked for it (empty: the user).

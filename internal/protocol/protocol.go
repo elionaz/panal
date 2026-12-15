@@ -79,6 +79,7 @@ const (
 	MethodProfileReorder  = "profile.reorder"
 	MethodProfileRescan   = "profile.rescan"
 	MethodProfileInstall  = "profile.install"
+	MethodProfileModels   = "profile.models"
 	MethodSettingsGet     = "settings.get"
 	MethodSettingsSave    = "settings.save"
 	MethodEventsSubscribe = "events.subscribe"
@@ -271,6 +272,28 @@ type ProfileList struct {
 	Profiles []profile.Profile `json:"profiles"`
 }
 
+// ProfileModelsParams asks for the models profile ProfileID offers
+// (cached a while; Refresh asks the agent again).
+type ProfileModelsParams struct {
+	ProfileID string `json:"profileId"`
+	Refresh   bool   `json:"refresh,omitempty"`
+}
+
+// ProfileModels is what profile.models returns. Models are listed live
+// from the agent (its command, its cache file or its aliases), so new
+// ones show up by themselves. TakesModel: a model can be chosen at all;
+// Listed: the agent has a list (else the model is typed); Error: why the
+// list could not be read (a model can still be typed). The agent's own
+// default (no model) is not in Models.
+type ProfileModels struct {
+	ProfileID  string          `json:"profileId"`
+	TakesModel bool            `json:"takesModel"`
+	Listed     bool            `json:"listed"`
+	Models     []profile.Model `json:"models"`
+	Error      string          `json:"error,omitempty"`
+	FetchedAt  time.Time       `json:"fetchedAt,omitzero"`
+}
+
 // CatalogInfo is a catalog entry plus detection.
 type CatalogInfo struct {
 	profile.CatalogEntry
@@ -331,8 +354,10 @@ type ProjectUpdateParams struct {
 	AutoApproveBots *bool `json:"autoApproveBots,omitempty"`
 	// Review settings: see project.Project.Review (ReviewProfile "" is
 	// the session's own agent, ReviewRounds 0 the default).
-	ReviewAuto      *bool   `json:"reviewAuto,omitempty"`
-	ReviewProfile   *string `json:"reviewProfile,omitempty"`
+	ReviewAuto    *bool   `json:"reviewAuto,omitempty"`
+	ReviewProfile *string `json:"reviewProfile,omitempty"`
+	// ReviewModel: the reviewer's model ("": the agent's default).
+	ReviewModel     *string `json:"reviewModel,omitempty"`
 	ReviewAutoMerge *bool   `json:"reviewAutoMerge,omitempty"`
 	ReviewRounds    *int    `json:"reviewRounds,omitempty"`
 	// ReviewLearnings: approve | auto | off (project.Review.Learnings).
@@ -381,6 +406,9 @@ type SpawnParams struct {
 	// takes one (Claude Code, codex), else typed as a line pointing at a
 	// file with it once the agent waits for input.
 	Prompt string `json:"prompt,omitempty"`
+	// Model is the agent's model (profile.models lists them; "": the
+	// agent's default). It is kept when the session is resumed.
+	Model string `json:"model,omitempty"`
 }
 
 // GitInfo is a session's (or worktree's) change summary, refreshed lazily
@@ -1361,6 +1389,8 @@ type HandoffParams struct {
 type ReviewStartParams struct {
 	ForgeRef
 	ProfileID string `json:"profileId,omitempty"`
+	// Model: the reviewer's model ("": the agent's default).
+	Model string `json:"model,omitempty"`
 }
 
 // Review verdicts (ReviewSubmitParams.Verdict).
@@ -1409,6 +1439,7 @@ type Review struct {
 	WorktreeID string   `json:"worktreeId,omitempty"` // its worktree
 	Reviewer   string   `json:"reviewer,omitempty"`   // the reviewer session
 	ProfileID  string   `json:"profileId,omitempty"`  // the reviewer's agent
+	Model      string   `json:"model,omitempty"`      // and its model ("": the agent's default)
 	ReviewerWT string   `json:"reviewerWorktree,omitempty"`
 	State      string   `json:"state"` // Review*
 	Summary    string   `json:"summary,omitempty"`
@@ -1504,6 +1535,7 @@ type ForgeProjectItem struct {
 type ProjectReviewer struct {
 	Auto      bool   `json:"auto"`
 	Agent     string `json:"agent"`
+	Model     string `json:"model,omitempty"`
 	Rounds    int    `json:"rounds"`
 	Merge     bool   `json:"merge"`
 	Learnings string `json:"learnings"`

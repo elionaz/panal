@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 
@@ -52,6 +54,19 @@ type Profile struct {
 	// and codex resume theirs by id). E.g. ["--continue"]. Empty: the
 	// plain command.
 	ResumeArgs []string `json:"resumeArgs,omitempty"`
+	// ModelFlag is the flag that passes a chosen model (--model X); empty
+	// when the agent takes none on its command line.
+	ModelFlag string `json:"modelFlag,omitempty"`
+	// Where the agent's models are listed, the first one set: ModelsCmd
+	// (arguments to Cmd that print one model per line, "id" or
+	// "id - Name"), ModelsFile (codex's JSON cache, $VARS and ~
+	// expanded) or ModelAliases (a fixed list). None: the model is typed.
+	ModelsCmd    []string `json:"modelsCmd,omitempty"`
+	ModelsFile   string   `json:"modelsFile,omitempty"`
+	ModelAliases []string `json:"modelAliases,omitempty"`
+	// TakesModel: a session can be started with a chosen model (through
+	// ModelFlag, or opencode's inline config).
+	TakesModel bool `json:"takesModel,omitempty"`
 
 	Source  string `json:"source"`
 	Extends string `json:"extends,omitempty"`
@@ -92,6 +107,10 @@ type Entry struct {
 	IdleSeconds       float64            `yaml:"idle_seconds,omitempty" json:"idleSeconds,omitempty"`
 	AttentionPatterns *[]string          `yaml:"attention_patterns,omitempty" json:"attentionPatterns,omitempty"`
 	ResumeArgs        *[]string          `yaml:"resume_args,omitempty" json:"resumeArgs,omitempty"`
+	// ModelFlag and ModelsCmd: see Profile (`model_flag: none` takes no
+	// model).
+	ModelFlag string    `yaml:"model_flag,omitempty" json:"modelFlag,omitempty"`
+	ModelsCmd *[]string `yaml:"models_cmd,omitempty" json:"modelsCmd,omitempty"`
 }
 
 // isStub reports whether the entry only pins the position of an id.
@@ -252,6 +271,7 @@ func (r *resolver) build(id string) Profile {
 		p = Profile{
 			ID: c.ID, Name: c.Name, Cmd: c.command(r.look), Args: c.Args, Status: c.Status,
 			SetupHooks: c.SetupHooks, AttentionPatterns: c.AttentionPatterns, ResumeArgs: c.ResumeArgs,
+			ModelFlag: c.ModelFlag, ModelsCmd: c.ModelsCmd, ModelsFile: c.ModelsFile, ModelAliases: c.ModelAliases,
 			Homepage: c.Homepage, Install: c.Install, Source: SourceCatalog,
 		}
 		if hasUser && !e.isStub() {
@@ -279,6 +299,8 @@ func (r *resolver) build(id string) Profile {
 		p.Args = slices.Clone(p.Args)
 		p.AttentionPatterns = slices.Clone(p.AttentionPatterns)
 		p.ResumeArgs = slices.Clone(p.ResumeArgs)
+		p.ModelsCmd = slices.Clone(p.ModelsCmd)
+		p.ModelAliases = slices.Clone(p.ModelAliases)
 		if p.Env != nil {
 			env := make(map[string]string, len(p.Env))
 			for k, v := range p.Env {
@@ -304,6 +326,7 @@ func (r *resolver) finish(p Profile, e Entry, errMsg string) Profile {
 		}
 	}
 	p.Error = errMsg
+	p.TakesModel = p.ModelFlag != "" || (p.SetupHooks == "opencode" && e.ModelFlag != "none")
 	if mode, err := status.ParseMode(string(p.Status)); err == nil {
 		p.Status = mode
 	}
@@ -347,6 +370,16 @@ func overlay(p Profile, e Entry) Profile {
 	if e.ResumeArgs != nil {
 		p.ResumeArgs = slices.Clone(*e.ResumeArgs)
 	}
+	if e.ModelFlag != "" {
+		p.ModelFlag = e.ModelFlag
+	}
+	if p.ModelFlag == "none" {
+		p.ModelFlag = ""
+	}
+	if e.ModelsCmd != nil {
+		// Its own command replaces the catalog's file or aliases.
+		p.ModelsCmd, p.ModelsFile, p.ModelAliases = slices.Clone(*e.ModelsCmd), "", nil
+	}
 	return p
 }
 
@@ -364,6 +397,9 @@ func validate(p Profile) error {
 	}
 	if p.IdleSeconds < 0 {
 		return errors.New("idle_seconds must be positive")
+	}
+	if f := p.ModelFlag; f != "" && (!strings.HasPrefix(f, "-") || strings.IndexFunc(f, unicode.IsSpace) >= 0) {
+		return fmt.Errorf("model_flag %q: want a flag such as --model or -m (or none)", f)
 	}
 	if _, err := p.Patterns(); err != nil {
 		return err
@@ -411,4 +447,25 @@ func (p Profile) Environ() []string {
 		out = append(out, k+"="+os.ExpandEnv(v))
 	}
 	return out
+}
+
+// MaxModel bounds a chosen model's length.
+const MaxModel = 200
+
+// CheckModel validates a chosen model and returns it trimmed ("" is the
+// agent's default). A model is one command-line argument: it cannot look
+// like a flag, nor hold spaces or control characters.
+func CheckModel(m string) (string, error) {
+	m = strings.TrimSpace(m)
+	switch {
+	case m == "":
+		return "", nil
+	case len(m) > MaxModel:
+		return "", fmt.Errorf("model %.40q…: longer than %d characters", m, MaxModel)
+	case strings.HasPrefix(m, "-"):
+		return "", fmt.Errorf("model %q: cannot start with '-'", m)
+	case strings.IndexFunc(m, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0:
+		return "", fmt.Errorf("model %q: no spaces or control characters", m)
+	}
+	return m, nil
 }

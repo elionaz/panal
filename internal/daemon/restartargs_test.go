@@ -59,8 +59,29 @@ func TestRestartArgs(t *testing.T) {
 		{"custom resume_args", custom, nil, nil, []string{"--fast", "--resume", "last"}, protocol.ResumeArgs},
 		{"shell", shell, nil, nil, []string{}, protocol.ResumeFresh},
 	}
+	// A chosen model (modelLaunch) follows the profile args.
+	opus := []string{"--model", "sonnet"}
+	withModel := []struct {
+		name string
+		prof profile.Profile
+		inj  []string
+		r    *sessionstore.Resume
+		want []string
+	}{
+		{"claude with id and model", claude, claudeInj, ref("claude", "u-1"),
+			[]string{"--settings", "/h/claude-settings.json", "--resume", "u-1", "--model", "opus", "--model", "sonnet"}},
+		{"codex with thread id and model", codex, codexInj, ref("codex", "t-9"),
+			[]string{"resume", "-c", "notify=[...]", "-m", "o3", "--model", "sonnet", "t-9"}},
+		{"hermes with id and model", hermes, nil, ref("hermes", "h1"), []string{"--cli", "--model", "sonnet", "--resume", "h1"}},
+		{"cursor without id and model", cursor, nil, nil, []string{"--model", "sonnet", "--continue"}},
+	}
+	for _, c := range withModel {
+		if got, _ := restartArgs(c.prof, c.inj, c.r, opus); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
 	for _, c := range cases {
-		got, mode := restartArgs(c.prof, c.inj, c.r)
+		got, mode := restartArgs(c.prof, c.inj, c.r, nil)
 		if !reflect.DeepEqual(got, c.want) || mode != c.mode {
 			t.Errorf("%s: got %q (%s), want %q (%s)", c.name, got, mode, c.want, c.mode)
 		}

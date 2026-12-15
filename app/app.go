@@ -623,6 +623,23 @@ type SpawnOptions struct {
 	// TrustSetup / SkipSetup answer a setup_untrusted refusal.
 	TrustSetup bool `json:"trustSetup"`
 	SkipSetup  bool `json:"skipSetup"`
+	// Model is the agent's model ("": the agent's default).
+	Model string `json:"model"`
+}
+
+// ProfileModels lists the models a profile's agent offers (refresh: ask
+// the agent again instead of the daemon's recent copy).
+func (a *App) ProfileModels(profileID string, refresh bool) (protocol.ProfileModels, error) {
+	var out protocol.ProfileModels
+	// A models command may take a few seconds.
+	err := a.callTimeout(15*time.Second, func(ctx context.Context) (err error) {
+		out, err = a.client.ProfileModels(ctx, protocol.ProfileModelsParams{ProfileID: profileID, Refresh: refresh})
+		return err
+	})
+	if out.Models == nil {
+		out.Models = []profile.Model{}
+	}
+	return out, err
 }
 
 // SpawnIn launches a session in the project folder, a new worktree or an
@@ -634,7 +651,7 @@ func (a *App) SpawnIn(projectID, profileID string, cols, rows int, o SpawnOption
 		info, err = a.client.Spawn(ctx, protocol.SpawnParams{
 			ProjectID: projectID, ProfileID: profileID, Cols: clampDim(cols), Rows: clampDim(rows),
 			Mode: o.Mode, Branch: o.Branch, Base: o.Base, WorktreeID: o.WorktreeID,
-			TrustSetup: o.TrustSetup, SkipSetup: o.SkipSetup,
+			TrustSetup: o.TrustSetup, SkipSetup: o.SkipSetup, Model: o.Model,
 		})
 		return err
 	})
@@ -1019,11 +1036,11 @@ func (a *App) ForgeStatus(sessionID, worktreeID, branch string) (protocol.ForgeS
 
 // ReviewStart has another agent session (profileID; "" = the session's
 // own agent) review the pull request of the branch.
-func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID string) (protocol.Review, error) {
+func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID, model string) (protocol.Review, error) {
 	var out protocol.Review
 	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
 		out, err = a.client.ReviewStart(ctx, protocol.ReviewStartParams{
-			ForgeRef: protocol.ForgeRef{SessionID: sessionID, WorktreeID: worktreeID, Branch: branch}, ProfileID: profileID})
+			ForgeRef: protocol.ForgeRef{SessionID: sessionID, WorktreeID: worktreeID, Branch: branch}, ProfileID: profileID, Model: model})
 		return err
 	})
 	return out, err
@@ -1031,11 +1048,11 @@ func (a *App) ReviewStart(sessionID, worktreeID, branch, profileID string) (prot
 
 // ReviewStartPR reviews pull request number of a project's repository,
 // whoever opened it.
-func (a *App) ReviewStartPR(projectID string, number int, profileID string) (protocol.Review, error) {
+func (a *App) ReviewStartPR(projectID string, number int, profileID, model string) (protocol.Review, error) {
 	var out protocol.Review
 	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
 		out, err = a.client.ReviewStart(ctx, protocol.ReviewStartParams{
-			ForgeRef: protocol.ForgeRef{ProjectID: projectID, Number: number}, ProfileID: profileID})
+			ForgeRef: protocol.ForgeRef{ProjectID: projectID, Number: number}, ProfileID: profileID, Model: model})
 		return err
 	})
 	return out, err

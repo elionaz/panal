@@ -21,6 +21,8 @@ export interface ProjectPatch {
    * (0 = the default). */
   reviewAuto?: boolean
   reviewProfile?: string
+  /** The reviewer's model ('' = the agent's default). */
+  reviewModel?: string
   reviewAutoMerge?: boolean
   reviewRounds?: number
   /** Lessons the reviewer proposes: approve (the default), auto or off. */

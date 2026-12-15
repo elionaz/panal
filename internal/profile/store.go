@@ -71,9 +71,15 @@ func (s *Store) Save(e Entry) ([]Profile, error) {
 		}
 	}
 	// Fields an editor may not know about keep their current value.
-	if e.ResumeArgs == nil {
-		if i := slices.IndexFunc(es, func(x Entry) bool { return x.ID == e.ID }); i >= 0 {
+	if i := slices.IndexFunc(es, func(x Entry) bool { return x.ID == e.ID }); i >= 0 {
+		if e.ResumeArgs == nil {
 			e.ResumeArgs = es[i].ResumeArgs
+		}
+		if e.ModelFlag == "" {
+			e.ModelFlag = es[i].ModelFlag
+		}
+		if e.ModelsCmd == nil {
+			e.ModelsCmd = es[i].ModelsCmd
 		}
 	}
 	e = minimize(e, base, inCatalog || e.Extends != "")
@@ -237,6 +243,12 @@ func minimize(e Entry, base Profile, inherits bool) Entry {
 	}
 	if e.ResumeArgs != nil && slices.Equal(*e.ResumeArgs, base.ResumeArgs) {
 		e.ResumeArgs = nil
+	}
+	if e.ModelFlag == base.ModelFlag || (e.ModelFlag == "none" && base.ModelFlag == "" && !base.TakesModel) {
+		e.ModelFlag = ""
+	}
+	if e.ModelsCmd != nil && slices.Equal(*e.ModelsCmd, base.ModelsCmd) && base.ModelsFile == "" && base.ModelAliases == nil {
+		e.ModelsCmd = nil
 	}
 	if e.Status == base.Status || (e.Status == "heuristic" && base.Status == "") {
 		e.Status = ""

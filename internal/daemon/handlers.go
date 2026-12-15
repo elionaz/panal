@@ -3,6 +3,7 @@ package daemon
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,7 +80,7 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		proj, err := s.projects.Update(cur.ID, project.Patch{Name: p.Name, Color: p.Color, Icon: p.Icon, Messages: p.Messages, AutoApproveBots: p.AutoApproveBots,
-			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings, ReviewReset: p.ReviewReset})
+			ReviewAuto: p.ReviewAuto, ReviewProfile: p.ReviewProfile, ReviewModel: p.ReviewModel, ReviewAutoMerge: p.ReviewAutoMerge, ReviewRounds: p.ReviewRounds, ReviewLearnings: p.ReviewLearnings, ReviewReset: p.ReviewReset})
 		if err != nil {
 			return nil, err
 		}
@@ -113,6 +114,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.profileInstall(p)
+	case protocol.MethodProfileModels:
+		p, err := decode[protocol.ProfileModelsParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.profileModels(p)
 	case protocol.MethodHermesStatus, protocol.MethodHermesConnect, protocol.MethodHermesDisconnect:
 		return s.hermes(req.Method)
 	case protocol.MethodProfileCatalog:
@@ -266,6 +273,9 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			if err := json.Unmarshal(req.Params, &st); err != nil {
 				return nil, fmt.Errorf("bad params: %w", err)
 			}
+		}
+		if _, err := profile.CheckModel(st.Review.Model); err != nil {
+			return nil, fmt.Errorf("review model: %w", err)
 		}
 		if err := settings.Save(s.cfg.Paths.Settings(), st); err != nil {
 			return nil, err
@@ -635,6 +645,14 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 		return protocol.SessionInfo{}, err
 	}
 	prof := lp.prof
+	model, err := profile.CheckModel(p.Model)
+	if err != nil {
+		return protocol.SessionInfo{}, err
+	}
+	modelArgs, err := modelLaunch(prof, model)
+	if err != nil {
+		return protocol.SessionInfo{}, err
+	}
 	if strings.TrimSpace(p.Prompt) != "" {
 		if prof.ID == "shell" || shells[filepath.Base(lp.cmd)] {
 			return protocol.SessionInfo{}, fmt.Errorf("a shell takes no first task: pick an agent")
@@ -723,8 +741,8 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 
 	info, err := s.startSession(startSpec{
 		id: id, proj: proj, lp: lp, cwd: cwd, g: g, cols: p.Cols, rows: p.Rows,
-		args:  append(append(s.agentArgs(lp, proj), prof.Args...), extra.args...),
-		setup: setup, setupTitle: extra.setupTitle,
+		args:  concat(s.agentArgs(lp, proj), prof.Args, modelArgs, extra.args),
+		setup: setup, setupTitle: extra.setupTitle, model: model,
 	})
 	if err != nil {
 		s.mu.Lock()
@@ -762,6 +780,9 @@ type startSpec struct {
 	scrollback []byte
 	createdAt  time.Time
 	resume     *sessionstore.Resume
+	// model is the model chosen for it ("": the agent's default), kept in
+	// its record for a resume.
+	model string
 	// setup is a command run in the terminal before the agent (a new
 	// worktree's setup, an agent install; see setupLaunch) and setupTitle
 	// how it is announced there.
@@ -780,6 +801,11 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 	env := append(append(prof.Environ(), sp.lp.inj.Env...), s.agentEnv(sp.lp, proj)...)
 	env = append(env, portEnv(s.sessionPort(id))...)
 	env = append(env, s.browserEnv(id)...)
+	if kv, err := opencodeModelEnv(prof, env, sp.model); err != nil {
+		return protocol.SessionInfo{}, err
+	} else if kv != "" {
+		env = append(env, kv)
+	}
 	var launch []string
 	if sp.setup != "" {
 		launch = setupLaunch(sp.lp.cmd, sp.args)
@@ -830,12 +856,12 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 	if old != nil {
 		old.Release() // attached viewers of the suspended session reattach
 	}
-	if m := argsModel(sp.args); m != "" && s.sessionModel(id) == "" {
+	if m := cmp.Or(normModel(sp.model), argsModel(sp.args)); m != "" && s.sessionModel(id) == "" {
 		s.namesMu.Lock()
 		s.models[id] = m
 		s.namesMu.Unlock()
 	}
-	s.recordSession(sess, g, sp.resume)
+	s.recordSession(sess, g, sp.resume, sp.model)
 	s.log.Info("session spawned", "id", id, "project", proj.Name, "profile", prof.ID, "pid", sess.Pid, "mode", g.Mode, "cwd", sp.cwd,
 		"resumed", old != nil)
 	s.requestGit(id)
