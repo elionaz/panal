@@ -325,6 +325,14 @@ export const es: Dict = {
   'settings.usage.enabled': 'Mostrar el uso y los límites del plan de los agentes',
   'settings.usage.enabledHelp':
     'Las sesiones de Claude Code informan su contexto, costo y límites del plan (bloque de 5 horas y semanal, en los planes Pro y Max) con una línea de estado que agrega panal, que después corre la tuya, así que lo que ves ahí no cambia. Las sesiones de codex informan los límites de su plan cuando termina un turno (desde el archivo de sesión de codex); las de opencode, lo que cuestan sus pasos. Aplica a las sesiones que empiecen después del cambio.',
+  'settings.ctxGuard': 'Cuidar el contexto de cada sesión',
+  'settings.ctxGuardHelp':
+    'Cuando el contexto de una sesión pasa el umbral. Compactar escribe /compact en una sesión de Claude Code cuando termina su turno (nunca mientras trabaja ni sobre lo que estás escribiendo), mucho antes que la compactación de Claude cerca del límite; los demás agentes reciben el aviso. En los dos casos, una sesión de Claude compactada recupera lo que panal sabe de ella: su tarea, rama, pull request y revisión.',
+  'settings.ctxGuard.off': 'Apagado',
+  'settings.ctxGuard.warn': 'Avisarme',
+  'settings.ctxGuard.compact': 'Compactar al terminar el turno',
+  'settings.ctxThreshold': 'Umbral de contexto',
+  'settings.ctxThresholdHelp': 'Qué tan lleno puede estar el contexto antes de que panal actúe, una vez cada vez que lo pasa.',
   'settings.h.head': 'Sesiones pasadas',
   'settings.h.enabled': 'Guardar las sesiones de agente que terminan',
   'settings.h.enabledHelp': 'Sus prompts y el texto de su terminal se pueden buscar (el reloj de la barra lateral); lo que parece una clave o un token se tapa. Se guardan las últimas {n} (history.keep). Los shells no se guardan.',

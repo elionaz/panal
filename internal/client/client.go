@@ -767,9 +767,11 @@ func (c *Client) MsgTake(ctx context.Context, intro bool) (protocol.MsgTakeResul
 }
 
 // MsgTakePeek is MsgTake without marking them delivered (see MsgAck).
-func (c *Client) MsgTakePeek(ctx context.Context, intro bool) (protocol.MsgTakeResult, error) {
+// With recap (a conversation just compacted) it also asks for the
+// session's recap.
+func (c *Client) MsgTakePeek(ctx context.Context, intro, recap bool) (protocol.MsgTakeResult, error) {
 	var r protocol.MsgTakeResult
-	err := c.Call(ctx, protocol.MethodMsgTake, protocol.MsgTakeParams{Intro: intro, Peek: true}, &r)
+	err := c.Call(ctx, protocol.MethodMsgTake, protocol.MsgTakeParams{Intro: intro, Peek: true, Recap: recap}, &r)
 	return r, err
 }
 

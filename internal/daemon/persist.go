@@ -526,6 +526,7 @@ func (s *Server) discard(id string) (protocol.SessionInfo, error) {
 	s.setName(id, "")
 	s.forgetModel(id)
 	s.forgetUsage(id)
+	s.forgetGuard(id)
 	s.forgetPort(id)
 	go s.browserForget(id)
 	s.forgetHandoff(id)

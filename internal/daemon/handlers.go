@@ -994,6 +994,7 @@ func (s *Server) kill(id string) (protocol.SessionInfo, error) {
 		s.setName(id, "")
 		s.forgetModel(id)
 		s.forgetUsage(id)
+		s.forgetGuard(id)
 		s.forgetPort(id)
 		s.forgetMessages(sess)
 		go s.browserForget(id)

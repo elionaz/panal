@@ -107,10 +107,13 @@ const (
 	NotifyDone       = "notify.done"
 	NotifyError      = "notify.error"
 	NotifyStall      = "notify.stall"
-	NotifyStallAgo   = "notify.stallAgo"   // %s: duration
-	NotifyLaunch     = "notify.launch"     // %s: who asks (Grok Bot), %s: agent, %s: project
-	NotifyLaunchAuto = "notify.launchAuto" // %s: the bot, %s: agent, %s: project
-	NotifyAttention  = "notify.attention"
+	NotifyStallAgo   = "notify.stallAgo" // %s: duration
+	// NotifyContextWarn: a session's context passed the context guard's
+	// threshold (%d: percent).
+	NotifyContextWarn = "notify.contextWarn"
+	NotifyLaunch      = "notify.launch"     // %s: who asks (Grok Bot), %s: agent, %s: project
+	NotifyLaunchAuto  = "notify.launchAuto" // %s: the bot, %s: agent, %s: project
+	NotifyAttention   = "notify.attention"
 
 	// A review's comment on the pull request and its message to the
 	// session that worked on it (internal/daemon/review.go).
@@ -165,15 +168,16 @@ const (
 )
 
 var messages = map[string]map[Lang]string{
-	NotifyPermission: {EN: "Needs your approval", ES: "Necesita tu aprobación"},
-	NotifyQuestion:   {EN: "Waiting for your answer", ES: "Está esperando tu respuesta"},
-	NotifyDone:       {EN: "Finished", ES: "Terminó"},
-	NotifyError:      {EN: "Finished with an error", ES: "Terminó con un error"},
-	NotifyStall:      {EN: "Stalled? No activity", ES: "¿Trabado? Sin actividad"},
-	NotifyStallAgo:   {EN: "for %s", ES: "hace %s"},
-	NotifyLaunch:     {EN: "%s asks to start %s in %s: open panal to approve it", ES: "%s pide abrir %s en %s: abre panal para aprobarlo"},
-	NotifyLaunchAuto: {EN: "%s started %s in %s (approved by the project's setting)", ES: "%s abrió %s en %s (aprobado por el ajuste del proyecto)"},
-	NotifyAttention:  {EN: "Needs your attention", ES: "Necesita tu atención"},
+	NotifyPermission:  {EN: "Needs your approval", ES: "Necesita tu aprobación"},
+	NotifyQuestion:    {EN: "Waiting for your answer", ES: "Está esperando tu respuesta"},
+	NotifyDone:        {EN: "Finished", ES: "Terminó"},
+	NotifyError:       {EN: "Finished with an error", ES: "Terminó con un error"},
+	NotifyStall:       {EN: "Stalled? No activity", ES: "¿Trabado? Sin actividad"},
+	NotifyStallAgo:    {EN: "for %s", ES: "hace %s"},
+	NotifyContextWarn: {EN: "Context at %d%%: compact it (/compact) or go on in a new session", ES: "Contexto al %d%%: compáctalo (/compact) o sigue en una sesión nueva"},
+	NotifyLaunch:      {EN: "%s asks to start %s in %s: open panal to approve it", ES: "%s pide abrir %s en %s: abre panal para aprobarlo"},
+	NotifyLaunchAuto:  {EN: "%s started %s in %s (approved by the project's setting)", ES: "%s abrió %s en %s (aprobado por el ajuste del proyecto)"},
+	NotifyAttention:   {EN: "Needs your attention", ES: "Necesita tu atención"},
 
 	ReviewApproved: {EN: "✅ panal review (round %d): approved", ES: "✅ Revisión de panal (ronda %d): aprobado"},
 	ReviewChanges:  {EN: "✋ panal review (round %d): changes requested", ES: "✋ Revisión de panal (ronda %d): se piden cambios"},

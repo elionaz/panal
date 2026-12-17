@@ -182,6 +182,8 @@ Every key is optional; missing ones take the default value.
 | `history.enabled` | `true` | keep ended agent sessions, searchable; see [Past sessions](#past-sessions) |
 | `history.keep` | `300` | how many ended sessions are kept (1–5000); the oldest go first |
 | `usage.enabled` | `true` | Claude Code sessions report their context, cost and plan limits through a status line panal adds (yours still runs), and codex sessions their plan limits; see [Usage and plan limits](#usage-and-plan-limits) |
+| `usage.context_guard` | `off` | what panal does when a session's context passes `usage.context_threshold`: `off`, `warn` (a notification) or `compact` (`/compact` into a Claude Code session once its turn ends); see [Looking after the context](#looking-after-the-context) |
+| `usage.context_threshold` | `75` | how full a session's context gets (percent, 30 to 95) before the context guard acts |
 | `review.auto` | `false` | another agent reviews each open pull request of the agent sessions by itself, and again after each push; see [worktrees.md](worktrees.md#automatic-reviews) |
 | `review.agent` | `""` | the reviewer's profile; empty: the session's own agent |
 | `review.model` | `""` | the reviewer agent's model ([models](#models)); empty: the agent's default. It goes with `review.agent`: a project with an agent of its own uses that agent's default unless it sets a model too |
@@ -244,7 +246,7 @@ fields a client doesn't send keep their value. If the file can't be parsed, the 
 (and this is logged); saving replaces it.
 
 **Settings → Git** edits `git.editor`, `git.worktree_dir` and `git.default_mode`. **Settings →
-General** edits `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled` and `history.enabled` (saved right away). **Settings →
+General** edits `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled`, `usage.context_guard`, `usage.context_threshold` and `history.enabled` (saved right away). **Settings →
 Appearance** edits `ui.appearance` and `terminal.*`, with a live preview; changes apply to the open
 terminals at once and are saved right away.
 
@@ -503,3 +505,26 @@ Not measured: other agents (Gemini CLI, Cursor and the rest don't write this any
 read), and usage outside panal's sessions only shows up once a session reports again.
 Turn it off with `usage.enabled: false` (or in **Settings → General**); it applies to sessions
 started afterwards.
+
+### Looking after the context
+
+A long conversation fills the agent's context window, and an agent near the limit works worse;
+Claude Code compacts it by itself only close to the limit, often in the middle of the work.
+**Settings → General → Look after each session's context** (`usage.context_guard`) acts earlier,
+when a session's context passes `usage.context_threshold` (75% unless set):
+
+- `warn`: a notification, once each time the context passes the threshold (in the window: no
+  badge, no sound).
+- `compact`: panal types `/compact` (with what to keep: the task, the decisions and why, the
+  current state, what is left) into a **Claude Code** session once its turn ends. It holds back
+  the way automatic message delivery does: only idle at its prompt, never while it waits for an
+  approval or an answer, never over text you have typed and not sent, never right after typing,
+  and after the messages waiting for the session. Once per crossing: the context has to fall
+  below the threshold again first. Agents panal can't compact (Hermes) get the notification
+  instead.
+
+Whatever compacted it (panal, `/compact` or Claude's own compaction), a Claude conversation gets
+back, with its standing instructions, **what panal knows of the session**: the task as you first
+asked it and your latest prompt, its folder and branch (uncommitted files, commits ahead), and
+its pull request with panal's review (the changes asked for, or the approval). This needs no
+setting.

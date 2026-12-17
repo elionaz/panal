@@ -59,6 +59,7 @@ func (s *Server) setUsage(sess *session.Session, u protocol.Usage) {
 		s.usageAt[sess.ID] = now
 	}
 	s.namesMu.Unlock()
+	s.contextGuard(sess, u)
 	if had && sameUsage(old, u) {
 		return
 	}

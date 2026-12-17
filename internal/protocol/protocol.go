@@ -1050,6 +1050,10 @@ const (
 	// id, Source the bot (an origin), ProfileID and SessionName the agent
 	// and its name, ProjectName where.
 	EventLaunch = "launch.changed"
+	// EventSessionContext: a session's context passed the context guard's
+	// threshold (Source "warn", Raised: notify) or panal compacted it
+	// (Source "compact"); Usage is its usage then (usage.context_guard).
+	EventSessionContext = "session.context"
 	// EventReview: a review of ProjectID started or ended (review.list).
 	EventReview = "review.changed"
 	// EventForgeProject: the open pull requests of ProjectID changed
@@ -1211,6 +1215,9 @@ type MsgTakeParams struct {
 	// Peek: return them without marking them delivered; msg.ack does,
 	// once they were handed over (agent hooks).
 	Peek bool `json:"peek,omitempty"`
+	// Recap (with Intro): the session's conversation was just compacted;
+	// MsgTakeResult.Recap says what panal knows of it.
+	Recap bool `json:"recap,omitempty"`
 }
 
 // MsgAckParams marks the calling session's messages IDs delivered.
@@ -1237,6 +1244,10 @@ type MsgTakeResult struct {
 	// MCP: the session has panal's MCP server (peers, msg_send, msg_read,
 	// wait…), so the intro points at its tools.
 	MCP bool `json:"mcp,omitempty"`
+	// Recap (asked with Recap): what panal knows of the session (its task,
+	// folder and branch, pull request and review), so a compacted
+	// conversation gets the facts back; "" when there is nothing to say.
+	Recap string `json:"recap,omitempty"`
 }
 
 // InstructionsParams: ProjectID (id or name) also composes what a session

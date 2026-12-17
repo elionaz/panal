@@ -259,6 +259,45 @@ type Usage struct {
 	// (5-hour and weekly), session cost and context through a status line
 	// panal adds, which then runs the user's own status line command.
 	Enabled bool `json:"enabled"`
+	// ContextGuard is what panal does when a session's context passes
+	// ContextThreshold (percent): ContextGuardOff (default),
+	// ContextGuardWarn (a notification) or ContextGuardCompact (Claude
+	// Code sessions get /compact once their turn ends).
+	// (omitempty: an older client's patch of usage leaves them as they are.)
+	ContextGuard     string `json:"contextGuard,omitempty"`
+	ContextThreshold int    `json:"contextThreshold,omitempty"`
+}
+
+// usage.context_guard values.
+const (
+	ContextGuardOff     = "off"
+	ContextGuardWarn    = "warn"
+	ContextGuardCompact = "compact"
+)
+
+// DefaultContextThreshold is usage.context_threshold when unset; it is
+// kept between MinContextThreshold and MaxContextThreshold.
+const (
+	DefaultContextThreshold = 75
+	MinContextThreshold     = 30
+	MaxContextThreshold     = 95
+)
+
+// normContextGuard: off, warn or compact (anything else is off).
+func normContextGuard(g string) string {
+	switch g = strings.TrimSpace(g); g {
+	case ContextGuardWarn, ContextGuardCompact:
+		return g
+	}
+	return ContextGuardOff
+}
+
+// normContextThreshold bounds usage.context_threshold (0: the default).
+func normContextThreshold(n int) int {
+	if n <= 0 {
+		return DefaultContextThreshold
+	}
+	return min(max(n, MinContextThreshold), MaxContextThreshold)
 }
 
 // History configures the archive of ended agent sessions (see
@@ -386,7 +425,9 @@ type fileMCP struct {
 }
 
 type fileUsage struct {
-	Enabled *bool `yaml:"enabled"`
+	Enabled          *bool   `yaml:"enabled"`
+	ContextGuard     *string `yaml:"context_guard"`
+	ContextThreshold *int    `yaml:"context_threshold"`
 }
 
 type fileBrowser struct {
@@ -507,6 +548,8 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"history", "enabled"}, b(s.History.Enabled), "!!bool")
 	setKey(root, []string{"history", "keep"}, strconv.Itoa(normKeep(s.History.Keep)), "!!int")
 	setKey(root, []string{"usage", "enabled"}, b(s.Usage.Enabled), "!!bool")
+	setKey(root, []string{"usage", "context_guard"}, normContextGuard(s.Usage.ContextGuard), "!!str")
+	setKey(root, []string{"usage", "context_threshold"}, strconv.Itoa(normContextThreshold(s.Usage.ContextThreshold)), "!!int")
 	rv := normReview(s.Review)
 	setKey(root, []string{"review", "auto"}, b(rv.Auto), "!!bool")
 	setKey(root, []string{"review", "agent"}, rv.Agent, "!!str")
@@ -590,7 +633,7 @@ func Defaults() Settings {
 		Browser:  Browser{Enabled: true, Headless: true},
 		MCP:      MCP{Enabled: true},
 		History:  History{Enabled: true, Keep: DefaultHistoryKeep},
-		Usage:    Usage{Enabled: true},
+		Usage:    Usage{Enabled: true, ContextGuard: ContextGuardOff, ContextThreshold: DefaultContextThreshold},
 		Review:   Review{Rounds: DefaultReviewRounds, Learnings: LearningsApprove, Fix: FixOff},
 	}
 }
@@ -643,6 +686,12 @@ func Parse(data []byte) (Settings, error) {
 	set(&s.MCP.Enabled, f.MCP.Enabled)
 	set(&s.History.Enabled, f.History.Enabled)
 	set(&s.Usage.Enabled, f.Usage.Enabled)
+	if f.Usage.ContextGuard != nil {
+		s.Usage.ContextGuard = normContextGuard(*f.Usage.ContextGuard)
+	}
+	if f.Usage.ContextThreshold != nil {
+		s.Usage.ContextThreshold = normContextThreshold(*f.Usage.ContextThreshold)
+	}
 	set(&s.Review.Auto, f.Review.Auto)
 	set(&s.Review.Merge, f.Review.Merge)
 	set(&s.Review.Block, f.Review.Block)

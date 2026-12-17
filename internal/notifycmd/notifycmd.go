@@ -245,7 +245,7 @@ func deliverInbox(ctx context.Context, sock string, h inboxHook, stdout io.Write
 	if err != nil {
 		return err
 	}
-	r, err := c.MsgTakePeek(ctx, h.start)
+	r, err := c.MsgTakePeek(ctx, h.start, h.recap)
 	if err != nil {
 		return err
 	}

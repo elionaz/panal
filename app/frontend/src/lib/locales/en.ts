@@ -346,6 +346,14 @@ export const en = {
   'settings.usage.enabled': 'Show the agents’ usage and plan limits',
   'settings.usage.enabledHelp':
     'Claude Code sessions report their context, cost and plan limits (5-hour and weekly, on Pro and Max plans) through a status line panal adds, which then runs your own status line, so what you see there doesn’t change. codex sessions report their plan limits when a turn ends (from codex’s own session file); opencode sessions, what their steps cost. Applies to sessions started after the change.',
+  'settings.ctxGuard': 'Look after each session’s context',
+  'settings.ctxGuardHelp':
+    'When a session’s context passes the threshold. Compact types /compact into a Claude Code session once its turn ends (never while it works or over what you are typing), well before Claude’s own compaction near the limit; other agents get the notice. Either way, a Claude session that was compacted gets back what panal knows of it: its task, branch, pull request and review.',
+  'settings.ctxGuard.off': 'Off',
+  'settings.ctxGuard.warn': 'Notify me',
+  'settings.ctxGuard.compact': 'Compact when the turn ends',
+  'settings.ctxThreshold': 'Context threshold',
+  'settings.ctxThresholdHelp': 'How full the context window gets before panal acts, once each time it passes.',
   'settings.h.head': 'Past sessions',
   'settings.h.enabled': 'Keep ended agent sessions',
   'settings.h.enabledHelp': 'Their prompts and terminal text stay searchable (the clock in the sidebar); secrets that look like keys or tokens are masked. The last {n} are kept (history.keep). Shells are not kept.',
