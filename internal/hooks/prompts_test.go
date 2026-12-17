@@ -17,6 +17,7 @@ func TestPrompts(t *testing.T) {
 		`{"type":"user","isMeta":true,"message":{"role":"user","content":"meta note"}}`,
 		`{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}`,
 		`{"type":"user","message":{"role":"user","content":"from a hook"},"origin":{"kind":"hook"}}`,
+		`{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued from a previous conversation..."}}`,
 		`not json "user" "content":"x"`,
 		`{"type":"user","message":{"role":"user","content":"  second\nprompt  "}}`,
 		`{"type":"user","message":{"role":"user","content":"  second\nprompt  "}}`,

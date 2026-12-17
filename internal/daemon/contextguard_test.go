@@ -176,6 +176,20 @@ func TestContextGuardCompact(t *testing.T) {
 	if err := st.Input([]byte{0x03}); err != nil {
 		t.Fatal(err)
 	}
+	for deadline := time.Now().Add(5 * time.Second); out.compacts() < 2 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	// A message right after /compact (within the quiet time): Deliver
+	// says the session is busy, and the automatic delivery waits, then
+	// still wakes it up.
+	typed := time.Now()
+	if _, err := c.MsgSend(ctx, protocol.MsgSendParams{To: b.ID, Body: "after compact"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.MsgDeliver(ctx, b.ID); err == nil && time.Since(typed) < 200*time.Millisecond {
+		t.Fatal("Deliver right after /compact reported success")
+	}
+	out.waitNudges(t, 1, "message after /compact")
 	out.waitCompacts(t, 2, "draft cleared")
 }
 
@@ -196,10 +210,19 @@ func TestContextRecap(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
+	// Its transcript: the first prompt, a message nudge, a compaction's
+	// summary (a user line too) and the latest prompt.
+	transcript := dir + "/t.jsonl"
+	os.WriteFile(transcript, []byte(strings.Join([]string{
+		`{"type":"user","message":{"role":"user","content":"fix the login bug"}}`,
+		`{"type":"user","message":{"role":"user","content":"[panal] There are new messages for you from other sessions of this project."}}`,
+		`{"type":"user","message":{"role":"user","content":"now add tests"}}`,
+		`{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued from a previous conversation..."}}`,
+	}, "\n")), 0o600)
 	hook := func(source string) string {
 		t.Helper()
 		in, outf := dir+"/"+source+".in", dir+"/"+source+".json"
-		os.WriteFile(in, []byte(`{"hook_event_name":"SessionStart","source":"`+source+`"}`), 0o600)
+		os.WriteFile(in, []byte(`{"hook_event_name":"SessionStart","source":"`+source+`","session_id":"abc-123","transcript_path":"`+transcript+`"}`), 0o600)
 		runIn(t, c, sh.ID, cli+" notify --from-hook claude < "+in+" > "+outf+" 2>/dev/null")
 		raw, _ := os.ReadFile(outf)
 		var v struct {
@@ -210,13 +233,16 @@ func TestContextRecap(t *testing.T) {
 		_ = json.Unmarshal(raw, &v)
 		return v.H.Ctx
 	}
+	if got := hook("startup"); strings.Contains(got, "compacted") { // also records the transcript
+		t.Fatalf("startup got the recap:\n%s", got)
+	}
 	got := hook("compact")
 	if !strings.Contains(got, "your conversation was just compacted") || !strings.Contains(got, "on branch feat/recap") ||
-		!strings.Contains(got, sh.WorktreePath) || !strings.Contains(got, "a git worktree of your own") {
+		!strings.Contains(got, sh.WorktreePath) || !strings.Contains(got, "a git worktree of your own") ||
+		!strings.Contains(got, "as your user first asked it:\n  > fix the login bug") ||
+		!strings.Contains(got, "latest prompt:\n  > now add tests") ||
+		strings.Contains(got, "There are new messages") || strings.Contains(got, "continued from a previous") {
 		t.Fatalf("recap:\n%s", got)
-	}
-	if got := hook("startup"); strings.Contains(got, "compacted") {
-		t.Fatalf("startup got the recap:\n%s", got)
 	}
 }
 

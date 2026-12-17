@@ -191,7 +191,7 @@ func (s *Server) compactNow(id string) {
 	l := s.nudgeLockFor(id)
 	l.Lock()
 	defer l.Unlock()
-	why := s.compactBlock(sess, l.last)
+	why := s.compactBlock(sess, l.last, l.compact)
 	if why == "" {
 		if err := s.typeLine(sess, compactLine); err != nil {
 			if !errors.Is(err, errNudgeInterrupted) {
@@ -212,7 +212,7 @@ func (s *Server) compactNow(id string) {
 	if why != "" {
 		return // the next turn end checks again
 	}
-	l.last = time.Now()
+	l.compact = time.Now()
 	s.guard.mu.Lock()
 	o.compacted = true
 	s.guard.mu.Unlock()
@@ -227,8 +227,8 @@ func (s *Server) compactNow(id string) {
 }
 
 // compactBlock is why sess can't get /compact now ("" when it can);
-// lastNudge is when something was last typed into it by panal.
-func (s *Server) compactBlock(sess *session.Session, lastNudge time.Time) string {
+// lastNudge and lastCompact are when panal last typed into it.
+func (s *Server) compactBlock(sess *session.Session, lastNudge, lastCompact time.Time) string {
 	if sess.Suspended() {
 		return "gone"
 	}
@@ -243,7 +243,7 @@ func (s *Server) compactBlock(sess *session.Session, lastNudge time.Time) string
 	if s.autoDeliverBlock(sess, lastNudge) == "" {
 		return "messages first"
 	}
-	if time.Since(lastNudge) < autoQuiet.get() {
+	if time.Since(lastNudge) < autoQuiet.get() || time.Since(lastCompact) < autoQuiet.get() {
 		return holdTyping
 	}
 	if draft, at := sess.Draft(); draft {

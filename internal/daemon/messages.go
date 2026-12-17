@@ -496,6 +496,10 @@ func (s *Server) msgDeliver(caller *session.Session, id string) (map[string]any,
 	l := s.nudgeLockFor(sess.ID)
 	l.Lock()
 	defer l.Unlock()
+	// The context guard just typed /compact: the agent is busy with it.
+	if time.Since(l.compact) < autoQuiet.get() {
+		return nil, errNotIdle
+	}
 	// An automatic nudge just went in: a second line would garble the
 	// first (it is still idle until the agent reports its turn).
 	if time.Since(l.last) < autoQuiet.get() {

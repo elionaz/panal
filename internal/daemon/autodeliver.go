@@ -102,6 +102,10 @@ func (s *Server) forgetAuto(id string) {
 type nudgeLock struct {
 	sync.Mutex
 	last time.Time
+	// compact: when the context guard typed /compact. Not a nudge (the
+	// messages were not announced): for a while after it nothing else is
+	// typed, and a delivery waits (holdTyping, retried) instead.
+	compact time.Time
 }
 
 func (s *Server) nudgeLockFor(id string) *nudgeLock {
@@ -221,6 +225,9 @@ func (s *Server) autoDeliverNow(id string) string {
 	l.Lock()
 	defer l.Unlock()
 	why := s.autoDeliverBlock(sess, l.last)
+	if why == "" && time.Since(l.compact) < autoQuiet.get() {
+		why = holdTyping
+	}
 	if why == "" {
 		why = s.takeAutoSlot(sess)
 	}

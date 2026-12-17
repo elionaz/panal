@@ -79,7 +79,10 @@ func prompt(line []byte) string {
 		Type      string `json:"type"`
 		Sidechain bool   `json:"isSidechain"`
 		Meta      bool   `json:"isMeta"`
-		Origin    *struct {
+		// Summary: the summary a compaction left (a user line, with no
+		// isMeta or origin).
+		Summary bool `json:"isCompactSummary"`
+		Origin  *struct {
 			Kind string `json:"kind"`
 		} `json:"origin"`
 		Message struct {
@@ -87,7 +90,7 @@ func prompt(line []byte) string {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
 	}
-	if json.Unmarshal(line, &l) != nil || l.Type != "user" || l.Message.Role != "user" || l.Sidechain || l.Meta {
+	if json.Unmarshal(line, &l) != nil || l.Type != "user" || l.Message.Role != "user" || l.Sidechain || l.Meta || l.Summary {
 		return ""
 	}
 	if l.Origin != nil && l.Origin.Kind != "" && l.Origin.Kind != "human" {
