@@ -347,6 +347,9 @@ func (s *Server) msgTake(caller *session.Session, p protocol.MsgTakeParams) (pro
 		if proj, err := s.projects.Get(caller.ProjectID); err == nil {
 			res.Instructions = s.sessionInstructions(proj)
 		}
+		if p.Recap {
+			res.Recap = s.sessionRecap(caller)
+		}
 	}
 	if !res.Enabled {
 		return res, nil
@@ -593,7 +596,12 @@ func (s *Server) nudge(sess *session.Session) error {
 	if s.hookDelivers(sess.ProfileID) {
 		key = i18n.MsgNudgeHook
 	}
-	line := i18n.T(st.UI.Lang(), key)
+	return s.typeLine(sess, i18n.T(st.UI.Lang(), key))
+}
+
+// typeLine types line into sess and submits it, unless someone typed
+// meanwhile (errNudgeInterrupted: both are left there for them to see).
+func (s *Server) typeLine(sess *session.Session, line string) error {
 	if _, err := sess.Write([]byte(line)); err != nil {
 		return err
 	}

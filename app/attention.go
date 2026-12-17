@@ -113,6 +113,13 @@ func (a *App) onDaemonEvent(e protocol.Event) {
 			a.notifyReview(e)
 		}
 		return
+	case protocol.EventSessionContext:
+		// The context guard's warning (the daemon wrote the text): a
+		// heads-up like a stall, no badge.
+		if e.Raised {
+			a.notify(e)
+		}
+		return
 	case protocol.EventSessionRemoved:
 		a.att.mu.Lock()
 		delete(a.att.unread, e.SessionID)

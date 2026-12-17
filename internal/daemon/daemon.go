@@ -80,6 +80,7 @@ type Notification struct {
 // Server is the daemon.
 type Server struct {
 	auto       autoDeliver
+	guard      ctxGuard          // the context guard (contextguard.go)
 	trust      *repoconfig.Trust // worktree setup commands the user allowed
 	browsers   browserState      // each session's own Chrome (browser.go)
 	flist      forgeListCache    // forge.list answers (forgelist.go)
@@ -649,6 +650,7 @@ func (s *Server) publishState(id, projectName, profileID string, c status.Change
 	// error: rate limit, overload), which a nudge would only repeat.
 	if c.To == status.Idle && c.From != status.Idle && ev.AttentionKind != string(status.KindError) {
 		s.scheduleAutoDeliver(id)
+		s.scheduleCompact(id, ctxCompactDelay.get())
 	}
 	if ev.Raised && s.bus.uiCount() == 0 {
 		s.fallbackNotify(ev)

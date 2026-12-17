@@ -349,6 +349,8 @@ type ClaudeHook struct {
 	// AgentID: set when the event fired inside a subagent (its tool
 	// calls), not the main conversation.
 	AgentID string `json:"agent_id"`
+	// Source (SessionStart): startup, resume, clear or compact.
+	Source string `json:"source"`
 }
 
 // ClaudeEvent decodes the fields of ClaudeHook from a payload.

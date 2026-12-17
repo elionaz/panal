@@ -21,6 +21,21 @@ func SetAutoTiming(delay, quiet, retry time.Duration) func() {
 	}
 }
 
+// SetContextTiming shortens how long the context guard waits after a
+// turn end and between retries.
+func SetContextTiming(delay, retry time.Duration) func() {
+	d, r := ctxCompactDelay.get(), ctxRetry.get()
+	ctxCompactDelay.set(delay)
+	ctxRetry.set(retry)
+	return func() {
+		ctxCompactDelay.set(d)
+		ctxRetry.set(r)
+	}
+}
+
+// RecapReview is recapReview.
+var RecapReview = recapReview
+
 // SetReviewCloseDelay shortens how long a reviewer stays after its
 // verdict; the returned func restores it.
 func SetReviewCloseDelay(d time.Duration) func() {

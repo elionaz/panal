@@ -2492,6 +2492,8 @@ export namespace settings {
 	}
 	export class Usage {
 	    enabled: boolean;
+	    contextGuard?: string;
+	    contextThreshold?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Usage(source);
@@ -2500,6 +2502,8 @@ export namespace settings {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.enabled = source["enabled"];
+	        this.contextGuard = source["contextGuard"];
+	        this.contextThreshold = source["contextThreshold"];
 	    }
 	}
 	export class Terminal {

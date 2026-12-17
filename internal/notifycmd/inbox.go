@@ -37,6 +37,9 @@ type inboxHook struct {
 	// start: the session starts (or is cleared, resumed, compacted); it
 	// gets the instructions and the introduction too.
 	start bool
+	// recap: a start after the conversation was compacted; it gets the
+	// session's recap too.
+	recap bool
 	// stop: the turn would end; blocking it keeps the turn going.
 	stop bool
 	// hold: nothing may be added here (a subagent's context, or a turn a
@@ -72,6 +75,7 @@ func inboxHookFor(agent string, payload []byte) (inboxHook, bool) {
 
 func claudeInbox(h hooks.ClaudeHook) inboxHook {
 	ih := inboxHook{agent: hooks.AgentClaude, event: h.Event, start: h.Event == evSessionStart, stop: h.Event == evStop}
+	ih.recap = ih.start && h.Source == "compact"
 	ih.hold = h.AgentID != "" || (ih.stop && h.StopActive)
 	return ih
 }
@@ -91,6 +95,9 @@ func hookOutput(h inboxHook, r protocol.MsgTakeResult) ([]byte, []int) {
 	// The user's standing instructions, also when messages are off.
 	if h.start && r.Instructions != "" {
 		ctx = append(ctx, r.Instructions)
+	}
+	if h.recap && r.Recap != "" {
+		ctx = append(ctx, r.Recap)
 	}
 	if !r.Enabled {
 		r.Messages = nil

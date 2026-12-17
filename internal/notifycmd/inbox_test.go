@@ -110,3 +110,18 @@ func TestIntroMCP(t *testing.T) {
 		t.Fatalf("without MCP: %s", without)
 	}
 }
+
+// A start after a compaction gets the recap; other starts and other
+// events don't.
+func TestClaudeOutputRecap(t *testing.T) {
+	r := protocol.MsgTakeResult{Self: "me", Recap: "panal: your conversation was just compacted."}
+	out, _ := claudeOutput(hooks.ClaudeHook{Event: evSessionStart, Source: "compact"}, r)
+	if !strings.Contains(string(out), "just compacted") {
+		t.Fatalf("compact: %s", out)
+	}
+	for _, h := range []hooks.ClaudeHook{{Event: evSessionStart, Source: "startup"}, {Event: evPostToolUse, Source: "compact"}} {
+		if out, _ := claudeOutput(h, r); strings.Contains(string(out), "compacted") {
+			t.Fatalf("%+v: %s", h, out)
+		}
+	}
+}

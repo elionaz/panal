@@ -187,6 +187,8 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 | `history.enabled` | `true` | guardar las sesiones de agente que terminan, para buscarlas; ver [Sesiones pasadas](#sesiones-pasadas) |
 | `history.keep` | `300` | cuántas sesiones terminadas se guardan (1–5000); las más viejas se van primero |
 | `usage.enabled` | `true` | las sesiones de Claude Code informan su contexto, costo y límites del plan con una línea de estado que agrega panal (la tuya sigue corriendo), y las de codex los límites de su plan; ver [Uso y límites del plan](#uso-y-límites-del-plan) |
+| `usage.context_guard` | `off` | qué hace panal cuando el contexto de una sesión pasa `usage.context_threshold`: `off`, `warn` (una notificación) o `compact` (`/compact` en una sesión de Claude Code cuando termina su turno); ver [Cuidar el contexto](#cuidar-el-contexto) |
+| `usage.context_threshold` | `75` | qué tan lleno puede estar el contexto de una sesión (porcentaje, de 30 a 95) antes de que actúe el cuidado del contexto |
 | `review.auto` | `false` | otro agente revisa solo cada pull request abierto de las sesiones de agente, y otra vez después de cada push; ver [worktrees.md](worktrees.md#revisiones-automáticas) |
 | `review.agent` | `""` | el perfil del revisor; vacío: el agente de la sesión |
 | `review.model` | `""` | el modelo del agente revisor ([modelos](#modelos)); vacío: el predeterminado del agente. Va con `review.agent`: un proyecto con agente propio usa el predeterminado de ese agente salvo que también defina un modelo |
@@ -250,7 +252,7 @@ archivo no se puede interpretar se usan los valores por defecto (y se anota en e
 se reemplaza.
 
 *Ajustes → Git* edita `git.editor`, `git.worktree_dir` y `git.default_mode`. *Ajustes → General*
-edita `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled` y `history.enabled` (se guardan al momento). *Ajustes → Apariencia* edita
+edita `ui.language`, `sessions.restore`, `messages.enabled`, `messages.auto_deliver`, `browser.enabled`, `browser.headless`, `mcp.enabled`, `usage.enabled`, `usage.context_guard`, `usage.context_threshold` y `history.enabled` (se guardan al momento). *Ajustes → Apariencia* edita
 `ui.appearance` y `terminal.*`, con vista previa; los cambios se aplican al momento a las terminales
 abiertas y se guardan enseguida.
 
@@ -520,3 +522,26 @@ Lo que no se mide: otros agentes (Gemini CLI, Cursor y los demás no escriben es
 que panal pueda leer), y el uso fuera de las sesiones de panal solo aparece cuando una sesión vuelve
 a informar. Se apaga con `usage.enabled: false` (o en *Ajustes → General*); aplica a
 las sesiones que empiecen después.
+
+### Cuidar el contexto
+
+Una conversación larga llena la ventana de contexto del agente, y un agente cerca del límite
+trabaja peor; Claude Code la compacta solo cerca del límite, muchas veces a mitad del trabajo.
+*Ajustes → General → Cuidar el contexto de cada sesión* (`usage.context_guard`) actúa antes,
+cuando el contexto de una sesión pasa `usage.context_threshold` (75% si no se cambia):
+
+- `warn`: una notificación, una vez cada vez que el contexto pasa el umbral (en la ventana: sin
+  insignia ni sonido).
+- `compact`: panal escribe `/compact` (con qué conservar: la tarea, las decisiones y por qué, el
+  estado actual, lo que falta) en una sesión de **Claude Code** cuando termina su turno. Se
+  contiene como la entrega automática de mensajes: solo en reposo en su prompt, nunca mientras
+  espera una aprobación o una respuesta, nunca sobre texto que escribiste y no enviaste, nunca
+  justo después de escribir, y después de los mensajes que esperan a la sesión. Una vez por
+  cruce: antes el contexto tiene que volver a bajar del umbral. Los agentes que panal no puede
+  compactar (Hermes) reciben la notificación.
+
+Sea quien sea que la compactó (panal, `/compact` o la compactación de Claude), una conversación
+de Claude recupera, junto con sus instrucciones fijas, **lo que panal sabe de la sesión**: la
+tarea como la pediste primero y tu último prompt, su carpeta y rama (archivos sin commitear,
+commits adelante), y su pull request con la revisión de panal (los cambios pedidos o la
+aprobación). No hace falta ningún ajuste.

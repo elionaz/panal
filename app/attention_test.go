@@ -173,6 +173,17 @@ func TestAppAttentionNotifications(t *testing.T) {
 	if n, _, _ := fd.snapshot(); n[2].Title != "web · api" {
 		t.Fatalf("renamed note title %q", n[2].Title)
 	}
+	// The context guard's warning: a quiet note, in the UI language.
+	os.WriteFile(p.Settings(), []byte("ui:\n  language: es\nusage:\n  context_guard: warn\n  context_threshold: 70\n"), 0o600)
+	pct := 81.6
+	if _, err := a.client.NotifyEvent(ctx, protocol.NotifyParams{SessionID: id, Usage: &protocol.Usage{Agent: "claude", ContextPct: &pct}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "context note", func() bool { n, _, _ := fd.snapshot(); return len(n) == 4 })
+	if n, _, _ := fd.snapshot(); n[3].Kind != "context" || n[3].Sound || n[3].Title != "web · api" ||
+		n[3].Body != "Contexto al 82%: compáctalo (/compact) o sigue en una sesión nueva" {
+		t.Fatalf("context note %+v", n[3])
+	}
 }
 
 func TestAppStallNotificationAndTail(t *testing.T) {

@@ -8,6 +8,17 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Look after each session's context**: *Settings → General* (`usage.context_guard`,
+  `usage.context_threshold`, 75% unless set). `warn` notifies once each time a session's context
+  passes the threshold; `compact` types `/compact` into a Claude Code session once its turn ends
+  (never while it works, over unsent text or before its waiting messages), well before Claude's
+  own compaction near the limit; other agents get the notification.
+- **A compacted Claude conversation gets back what panal knows of the session**: its task (first
+  and latest prompt), folder and branch, pull request and panal's review, with its standing
+  instructions, whatever compacted it.
+
 ## [1.11.0] - 2026-12-15
 
 ### Added

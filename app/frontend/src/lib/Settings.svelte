@@ -362,17 +362,25 @@
     }
   }
 
-  /** Claude Code's usage through panal's status line (usage.enabled). */
+  /** Claude Code's usage through panal's status line (usage.enabled), and
+   * the context guard (usage.context_guard / context_threshold). */
   let usageOn = $state(true)
+  let ctxGuard = $state('off')
+  let ctxThreshold = $state(75)
   let usageError = $state<string | null>(null)
-  async function saveUsage(enabled: boolean) {
-    const prev = usageOn
-    usageOn = enabled
+  const ctxThresholds = $derived([...new Set([50, 60, 70, 75, 80, 85, 90, ctxThreshold])].sort((a, b) => a - b))
+  async function saveUsage(patch: { enabled?: boolean; contextGuard?: string; contextThreshold?: number }) {
+    const prev = { enabled: usageOn, contextGuard: ctxGuard, contextThreshold: ctxThreshold }
+    const next = { ...prev, ...patch }
+    ;({ enabled: usageOn, contextGuard: ctxGuard, contextThreshold: ctxThreshold } = next)
     usageError = null
     try {
-      usageOn = (await api.saveSettings({ usage: { enabled } })).usage?.enabled ?? enabled
+      const u = (await api.saveSettings({ usage: next })).usage
+      usageOn = u?.enabled ?? next.enabled
+      ctxGuard = u?.contextGuard || next.contextGuard
+      ctxThreshold = u?.contextThreshold || next.contextThreshold
     } catch (e) {
-      usageOn = prev
+      ;({ enabled: usageOn, contextGuard: ctxGuard, contextThreshold: ctxThreshold } = prev)
       usageError = errorMessage(e)
     }
   }
@@ -888,6 +896,8 @@
     browserCfg = s.browser ?? { enabled: true, headless: true, path: '' }
     mcpOn = s.mcp?.enabled ?? true
     usageOn = s.usage?.enabled ?? true
+    ctxGuard = s.usage?.contextGuard || 'off'
+    ctxThreshold = s.usage?.contextThreshold || 75
     historyCfg = s.history ?? { enabled: true, keep: 300 }
     reviewDef = reviewDefaults(s.review)
     setAppearance(s.ui?.appearance)
@@ -1101,12 +1111,39 @@
         </label>
         {#if mcpError}<div class="error">{mcpError}</div>{/if}
         <label class="check">
-          <input type="checkbox" checked={usageOn} onchange={(e) => void saveUsage(e.currentTarget.checked)} />
+          <input type="checkbox" checked={usageOn} onchange={(e) => void saveUsage({ enabled: e.currentTarget.checked })} />
           <span>
             <b>{t('settings.usage.enabled')}</b>
             <em>{@html th('settings.usage.enabledHelp')}</em>
           </span>
         </label>
+        <label class="field">
+          <span>
+            <b>{t('settings.ctxGuard')}</b>
+            <em>{t('settings.ctxGuardHelp')}</em>
+          </span>
+          <select class="lang" value={ctxGuard} disabled={!usageOn} onchange={(e) => void saveUsage({ contextGuard: e.currentTarget.value })}>
+            <option value="off">{t('settings.ctxGuard.off')}</option>
+            <option value="warn">{t('settings.ctxGuard.warn')}</option>
+            <option value="compact">{t('settings.ctxGuard.compact')}</option>
+          </select>
+        </label>
+        {#if ctxGuard !== 'off'}
+          <label class="field">
+            <span>
+              <b>{t('settings.ctxThreshold')}</b>
+              <em>{t('settings.ctxThresholdHelp')}</em>
+            </span>
+            <select
+              class="lang"
+              value={String(ctxThreshold)}
+              disabled={!usageOn}
+              onchange={(e) => void saveUsage({ contextThreshold: Number(e.currentTarget.value) })}
+            >
+              {#each ctxThresholds as n (n)}<option value={String(n)}>{n}%</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if usageError}<div class="error">{usageError}</div>{/if}
 
         <h3 class="group">{t('settings.b.head')}</h3>

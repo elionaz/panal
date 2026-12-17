@@ -116,7 +116,8 @@ func TestSaveRoundTrip(t *testing.T) {
 		Git: Git{Editor: "cursor -n", WorktreeDir: "~/wt", DefaultMode: ModeWorktree}, UI: UI{Language: "es", Appearance: AppearanceLight},
 		Sessions: Sessions{Restore: RestoreAlways},
 		Terminal: Terminal{FontFamily: "Menlo", FontSize: 14, LineHeight: 1.2, CursorStyle: "bar", Theme: "silent-alarm"},
-		History:  History{Enabled: false, Keep: 120}, Review: Review{Rounds: 2, Learnings: LearningsAuto, Fix: FixOff}}
+		History:  History{Enabled: false, Keep: 120}, Review: Review{Rounds: 2, Learnings: LearningsAuto, Fix: FixOff},
+		Usage: Usage{ContextGuard: ContextGuardWarn, ContextThreshold: 60}}
 	if err := Save(p, want); err != nil {
 		t.Fatal(err)
 	}
@@ -345,5 +346,32 @@ func TestUsageDefaults(t *testing.T) {
 	}
 	if st, _ := Load(p); !st.Usage.Enabled {
 		t.Fatalf("usage.enabled not saved")
+	}
+}
+
+func TestContextGuard(t *testing.T) {
+	d := Defaults()
+	if d.Usage.ContextGuard != ContextGuardOff || d.Usage.ContextThreshold != DefaultContextThreshold {
+		t.Fatalf("defaults %+v", d.Usage)
+	}
+	for in, want := range map[string]Usage{
+		"usage:\n  context_guard: compact\n  context_threshold: 80\n": {Enabled: true, ContextGuard: ContextGuardCompact, ContextThreshold: 80},
+		"usage:\n  context_guard: warn\n  context_threshold: 5\n":     {Enabled: true, ContextGuard: ContextGuardWarn, ContextThreshold: MinContextThreshold},
+		"usage:\n  context_guard: loud\n  context_threshold: 120\n":   {Enabled: true, ContextGuard: ContextGuardOff, ContextThreshold: MaxContextThreshold},
+		"usage:\n  context_threshold: 0\n":                            {Enabled: true, ContextGuard: ContextGuardOff, ContextThreshold: DefaultContextThreshold},
+	} {
+		s, err := Parse([]byte(in))
+		if err != nil || s.Usage != want {
+			t.Errorf("%q: %+v %v", in, s.Usage, err)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "settings.yaml")
+	st := Defaults()
+	st.Usage.ContextGuard, st.Usage.ContextThreshold = "nope", 99
+	if err := Save(p, st); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(p); got.Usage.ContextGuard != ContextGuardOff || got.Usage.ContextThreshold != MaxContextThreshold {
+		t.Fatalf("saved %+v", got.Usage)
 	}
 }
