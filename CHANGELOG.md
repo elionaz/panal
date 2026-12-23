@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-22
+
 ### Added
 
 - **Overview: only active**: a toggle that keeps the sessions that need you (an approval, a
@@ -29,6 +31,11 @@ within a major version; before it, minor releases could include breaking changes
   over, and on `Used` for the sessions' cost), and **⟳** to read it again (codex's from its files,
   no quota spent). An agent's plan usage stays after its last session is gone and across daemon
   restarts (`usage-plans.json`); `panal usage` shows it too, and takes `--refresh`.
+
+### Fixed
+
+- `panal stop` could print a connection error instead of stopping cleanly when no session was
+  running: the daemon now answers before it stops.
 
 ## [1.11.0] - 2026-12-15
 
@@ -941,7 +948,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/elionaz/panal/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/elionaz/panal/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/elionaz/panal/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/elionaz/panal/compare/v1.8.0...v1.9.0
