@@ -399,12 +399,13 @@ func (s *Server) forgeNeeds(p protocol.ForgeNeedsParams) protocol.ForgeNeeds {
 		}()
 	}
 	wg.Wait()
-	out := protocol.ForgeNeeds{Open: []protocol.ForgeProjectItem{}, Merged: []protocol.ForgeProjectItem{}, Counts: map[string]int{}}
+	out := protocol.ForgeNeeds{Open: []protocol.ForgeProjectItem{}, Merged: []protocol.ForgeProjectItem{}, Counts: map[string]int{}, Fixes: map[string]string{}}
 	for i, res := range results {
 		if !oks[i] {
 			continue
 		}
 		out.Counts[projs[i].ID] = len(res.Open)
+		out.Fixes[projs[i].ID] = res.Reviewer.Fix
 		for _, it := range res.Open {
 			if panalPR(it) {
 				it.ProjectID = projs[i].ID
@@ -455,7 +456,10 @@ func (s *Server) projectPRLoop() {
 		}
 		for _, proj := range s.projects.List() {
 			if s.projectPRWatched(proj) {
-				s.projectPRsFetch(proj, false)
+				// forge.project, not only the fetch: it also tells whether
+				// an open pull request of panal's is left (a merged one
+				// stops the watch with no app connected).
+				_, _ = s.forgeProject(protocol.ForgeProjectParams{ProjectID: proj.ID})
 			}
 		}
 	}

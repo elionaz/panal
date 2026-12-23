@@ -7,12 +7,14 @@
   import { api, attentionLabel, errorMessage, sessionTitle, type ForgeProjectItem, type Project, type Session } from './api'
   import { prRef } from './forge'
   import { t } from './i18n.svelte'
-  import { failReasons, needsList } from './needs'
+  import { failReasons, needFix, needsList } from './needs'
 
   interface Props {
     projects: Project[]
     sessions: Session[]
     items: ForgeProjectItem[]
+    /** Each project's reviewer fix setting (forge.needs). */
+    fixes: Record<string, string>
     loading: boolean
     error: string
     onRefresh: () => void
@@ -23,7 +25,7 @@
     onClose: () => void
   }
 
-  let { projects, sessions, items, loading, error, onRefresh, onSelect, onOpenChanges, onClose }: Props = $props()
+  let { projects, sessions, items, fixes, loading, error, onRefresh, onSelect, onOpenChanges, onClose }: Props = $props()
 
   let busy = $state('')
   let notice = $state('')
@@ -105,7 +107,7 @@
         <span class="spacer"></span>
         {#if it.fixing && it.review?.fixer}
           <button class="link" onclick={() => it.review?.fixer && onSelect(it.review.fixer)}>{t('prs.fixing')}</button>
-        {:else if !ready && it.review?.state === 'changes'}
+        {:else if !ready && needFix(it, fixes)}
           <button class="btn" disabled={!!busy} title={t('needs.fixHint')} onclick={() => fix(it)}>{t('needs.fix')}</button>
         {/if}
         {#if hasPlace(it)}

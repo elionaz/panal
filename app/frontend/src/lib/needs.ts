@@ -3,6 +3,7 @@
 // merge; and each session's stage in the sidebar.
 import { needsAttention, type ForgeProjectItem, type Session } from './api'
 import { reviewView } from './forge'
+import { canFix } from './reviewcfg'
 
 export type PRNeed = 'failing' | 'ready'
 
@@ -37,6 +38,13 @@ export function prNeed(it: ForgeProjectItem): PRNeed | null {
   const rv = reviewView(it.review, pr)
   if (rv && (rv.stale || rv.state !== 'approved')) return null
   return 'ready'
+}
+
+/** Fix is offered as in the project's pull requests view: changes asked
+ * for, no live session gets them, not a fork nor a subfolder's repository,
+ * and the project fixes (fixes: each project's setting, forge.needs). */
+export function needFix(it: ForgeProjectItem, fixes: Record<string, string> | undefined): boolean {
+  return canFix(it, fixes?.[it.projectId ?? ''] ?? 'off')
 }
 
 /** Attention first the ones that block an agent (a permission, a question). */
@@ -78,7 +86,7 @@ function ownItem(s: Session, items: readonly ForgeProjectItem[]): ForgeProjectIt
   const branch = s.branch ?? ''
   return (
     items.find((it) => it.sessionId === s.id) ??
-    (branch ? items.find((it) => it.projectId === s.projectId && it.pr.head === branch) : undefined)
+    (branch ? items.find((it) => it.projectId === s.projectId && it.pr.head === branch && !it.pr.fork && !it.repo) : undefined)
   )
 }
 

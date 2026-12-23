@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ForgeProjectItem, Session } from './api'
-import { failReasons, needsList, prNeed, sessionStage } from './needs'
+import { failReasons, needFix, needsList, prNeed, sessionStage } from './needs'
 
 const item = (pr: Record<string, unknown> = {}, extra: Partial<ForgeProjectItem> = {}) =>
   ({
@@ -48,6 +48,23 @@ describe('prNeed', () => {
   })
 })
 
+describe('needFix', () => {
+  const changes = (extra: Partial<ForgeProjectItem> = {}, pr: Record<string, unknown> = {}) =>
+    item({ checks: { state: 'passing' }, ...pr }, { review: review('changes'), ...extra })
+  it('offers Fix only where the daemon fixes', () => {
+    expect(needFix(changes(), { p: 'ask' })).toBe(true)
+    // A live session gets the reviewer's changes itself.
+    expect(needFix(changes({ sessionLive: true }), { p: 'ask' })).toBe(false)
+    expect(needFix(changes({}, { fork: true }), { p: 'ask' })).toBe(false)
+    expect(needFix(changes({ repo: 'web' }), { p: 'ask' })).toBe(false)
+    expect(needFix(changes({ fixing: true }), { p: 'ask' })).toBe(false)
+    expect(needFix(changes(), { p: 'off' })).toBe(false)
+    // A project the daemon said nothing about.
+    expect(needFix(changes(), {})).toBe(false)
+    expect(needFix(item(), { p: 'ask' })).toBe(false)
+  })
+})
+
 describe('needsList', () => {
   it('lists blocked agents first, then the pull requests to fix, then the ready ones', () => {
     const ss = [
@@ -71,6 +88,9 @@ describe('sessionStage', () => {
     expect(sessionStage(sess('c', { branch: 'feat/x' }), [item({ checks: { state: 'pending' } })], [])?.stage).toBe('pr')
     // Another project's branch of the same name is not the session's.
     expect(sessionStage(sess('d', { branch: 'feat/x', projectId: 'q' }), [item()], [])).toBeNull()
+    // A fork's or a subfolder repository's branch of the same name is not either.
+    expect(sessionStage(sess('e', { branch: 'feat/x' }), [item({ fork: true })], [])).toBeNull()
+    expect(sessionStage(sess('f', { branch: 'feat/x' }), [item({}, { repo: 'web' })], [])).toBeNull()
   })
 
   it('is merged when only a merged one is there, and null without any', () => {

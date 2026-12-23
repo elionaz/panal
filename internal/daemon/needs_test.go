@@ -96,8 +96,8 @@ func TestForgeNeeds(t *testing.T) {
 	if len(res.Merged) != 1 || res.Merged[0].PR.Number != 7 || res.Merged[0].SessionID != ids[1] {
 		t.Fatalf("merged: %+v", res.Merged)
 	}
-	if res.Counts[proj.ID] != 2 {
-		t.Fatalf("counts: %+v", res.Counts)
+	if res.Counts[proj.ID] != 2 || res.Fixes[proj.ID] == "" {
+		t.Fatalf("counts / fixes: %+v %+v", res.Counts, res.Fixes)
 	}
 
 	// No live session left: the open pull request of panal's keeps the

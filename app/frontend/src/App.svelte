@@ -125,6 +125,7 @@
    * view, and how many things wait for the user (sidebar). */
   let needOpen = $state<ForgeProjectItem[]>([])
   let needMerged = $state<ForgeProjectItem[]>([])
+  let needFixes = $state<Record<string, string>>({})
   let needsView = $state(false)
   let needsLoading = $state(false)
   let needsError = $state('')
@@ -138,6 +139,7 @@
       if (my !== needsSeq) return
       needOpen = r.open ?? []
       needMerged = r.merged ?? []
+      needFixes = r.fixes ?? {}
       prCounts = { ...prCounts, ...(r.counts ?? {}) }
       needsError = ''
     } catch (e) {
@@ -848,6 +850,7 @@
       if (historyOpen) closeHistory()
       convoProject = null // what fn opens takes the conversation's place
       prsProject = null
+      needsView = false // openNeeds sets it again
       return fn(...args)
     }
   }
@@ -1539,6 +1542,7 @@
         {projects}
         {sessions}
         items={needOpen}
+        fixes={needFixes}
         loading={needsLoading}
         error={needsError}
         onRefresh={() => loadNeeds(true)}

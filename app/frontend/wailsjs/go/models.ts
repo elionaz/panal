@@ -1258,6 +1258,7 @@ export namespace protocol {
 	    open: ForgeProjectItem[];
 	    merged: ForgeProjectItem[];
 	    counts: Record<string, number>;
+	    fixes: Record<string, string>;
 	
 	    static createFrom(source: any = {}) {
 	        return new ForgeNeeds(source);
@@ -1268,6 +1269,7 @@ export namespace protocol {
 	        this.open = this.convertValues(source["open"], ForgeProjectItem);
 	        this.merged = this.convertValues(source["merged"], ForgeProjectItem);
 	        this.counts = source["counts"];
+	        this.fixes = source["fixes"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

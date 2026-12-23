@@ -1572,6 +1572,9 @@ type ForgeNeeds struct {
 	Open   []ForgeProjectItem `json:"open"`
 	Merged []ForgeProjectItem `json:"merged"`
 	Counts map[string]int     `json:"counts"`
+	// Fixes: each project's reviewer fix setting (ProjectReviewer.Fix), for
+	// the Fix button.
+	Fixes map[string]string `json:"fixes"`
 }
 
 type ForgeProjectParams struct {
