@@ -10,6 +10,9 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Overview: only active**: a toggle that keeps the sessions that need you (an approval, a
+  question, a finished turn not seen yet) or are working, and hides the idle, suspended and exited
+  ones; remembered.
 - **Look after each session's context**: *Settings → General* (`usage.context_guard`,
   `usage.context_threshold`, 75% unless set). `warn` notifies once each time a session's context
   passes the threshold; `compact` types `/compact` into a Claude Code session once its turn ends

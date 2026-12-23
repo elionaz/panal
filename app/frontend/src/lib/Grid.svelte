@@ -7,7 +7,7 @@
   import { api, changesLabel, needsAttention, sessionTitle, type DaemonEvent, type Project, type Session } from './api'
   import { activityText, progressOf, stateLabel, timerInfo } from './activity'
   import { t } from './i18n.svelte'
-  import { overviewSessions } from './overview'
+  import { isActive, loadActiveOnly, overviewSessions, saveActiveOnly } from './overview'
   import ProgressBar from './ProgressBar.svelte'
   import ProjectBadge from './ProjectBadge.svelte'
 
@@ -30,10 +30,14 @@
   const TAIL_EVERY = 1500
 
   let allProjects = $state(false)
+  // Only the sessions that need the user or are working.
+  let activeOnly = $state(loadActiveOnly())
+  $effect(() => saveActiveOnly(activeOnly))
   let tails = $state<Record<string, string[]>>({})
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
-  const shown = $derived(overviewSessions(sessions, projectId, allProjects))
+  const listed = $derived(overviewSessions(sessions, projectId, allProjects))
+  const shown = $derived(activeOnly ? listed.filter(isActive) : listed)
   const title = $derived(allProjects || !projectId ? t('grid.allSessions') : projectName(projectId))
 
   // Tail refresh: sessions with news are marked dirty and fetched at most
@@ -102,17 +106,30 @@
   <header class="head">
     <span class="title">{title}</span>
     <span class="count">{t('grid.count', { n: shown.length })}</span>
-    {#if projectId}
-      <label class="toggle">
-        <input type="checkbox" bind:checked={allProjects} />
-        {t('grid.allProjects')}
+    <div class="toggles">
+      <label class="toggle" title={t('grid.activeOnlyTitle')}>
+        <input type="checkbox" bind:checked={activeOnly} />
+        {t('grid.activeOnly')}
       </label>
-    {/if}
+      {#if projectId}
+        <label class="toggle">
+          <input type="checkbox" bind:checked={allProjects} />
+          {t('grid.allProjects')}
+        </label>
+      {/if}
+    </div>
     <button class="close" title={t('grid.close')} onclick={onClose}>×</button>
   </header>
 
   {#if shown.length === 0}
-    <div class="empty">{allProjects || !projectId ? t('grid.empty') : t('grid.emptyProject')}</div>
+    <div class="empty">
+      {#if activeOnly && listed.length}
+        {t('grid.emptyActive', { n: listed.length })}
+        <button class="link" onclick={() => (activeOnly = false)}>{t('grid.showAll')}</button>
+      {:else}
+        {allProjects || !projectId ? t('grid.empty') : t('grid.emptyProject')}
+      {/if}
+    </div>
   {:else}
     <div class="cards">
       {#each shown as s (s.id)}
@@ -215,8 +232,18 @@
     color: var(--muted);
     font-size: 12px;
   }
-  .toggle {
+  .toggles {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .link {
+    margin-left: 6px;
+    color: var(--blue);
+    text-decoration: underline;
+  }
+  .toggle {
     display: flex;
     align-items: center;
     gap: 6px;
