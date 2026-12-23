@@ -201,6 +201,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.reviewFix(p)
+	case protocol.MethodForgeNeeds:
+		p, err := decode[protocol.ForgeNeedsParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.forgeNeeds(p), nil
 	case protocol.MethodForgeProject:
 		p, err := decode[protocol.ForgeProjectParams](req.Params)
 		if err != nil {

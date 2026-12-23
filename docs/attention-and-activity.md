@@ -365,3 +365,26 @@ Each card shows the profile, state, attention, activity, timers,
 progress, branch and the last 8 lines of output as plain text (RPC `session.tail`, refreshed when
 events arrive and at most every 1.5 s per session). Clicking a card opens the session; Esc or ⌘0
 closes the overview.
+
+### Needs me
+
+**Needs me**, below the overview in the sidebar (with how many things wait), lists across projects
+what is your turn:
+
+- **Agents waiting**: sessions asking for an approval or an answer first, then finished turns and
+  errors you haven't seen. Clicking one opens it.
+- **Pull requests to fix**: panal's open pull requests (a session's or worktree's branch, or one
+  panal reviewed) with red checks, conflicts or changes asked for (on the host, or by panal's
+  reviewer at the pull request's commit). **Fix** sends the reviewer's findings to an agent;
+  **Open** goes to the session's (or worktree's) changes.
+- **Ready to merge**: not a draft, checks green (or none), nothing blocking on the host, no review
+  asked for, and panal's review, if there was one, approved at its commit. **Merge…** opens the
+  changes, where the pull request is merged.
+
+Pull requests with checks running or a review under way wait until it's your turn. Other people's
+pull requests stay in the project's [pull requests](worktrees.md#pull-requests-of-the-project).
+↻ asks the code hosts again; otherwise the list follows the 2-minute refresh. Esc closes it.
+
+Each session with a pull request shows its **stage** in its second line: `PR #12` (open, nothing
+for you yet), `✗ to fix`, `✓ ready` or `merged`; the tooltip says why, and clicking it opens the
+session's changes.

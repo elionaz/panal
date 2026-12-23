@@ -358,8 +358,12 @@ from a fork: for one no session works on, the verdict is only posted as a commen
 project's reviewer: what it is doing (on request, automatic, reviewing #N), its agent and rounds,
 switches for automatic reviews and merge when approved for this project (↺ goes back to the general
 settings), and the learnings waiting for you. The list is asked of the host at most once a minute
-(↻ asks again); while the project has agent sessions open, panal keeps the count in the sidebar
-current. Over the socket, `forge.project`.
+(↻ asks again); every 2 minutes, while the project has agent sessions open, an automatic reviewer
+or an open pull request of panal's (a session's or worktree's branch, or one panal reviewed), panal
+asks again and tells the app when the count or what one shows (its commit, checks, conflicts, the
+host's review) changes: the count in the sidebar, the
+[Needs me](attention-and-activity.md#needs-me) view and each session's stage stay current. Over
+the socket, `forge.project`, and `forge.needs` for panal's pull requests of every project.
 
 A project folder that is not a git repository itself but holds some in its direct subfolders (say
 `ios/`, `android/` and `api/`, each with its own remote; hidden folders and `node_modules` aside)

@@ -58,6 +58,7 @@ export type Review = Omit<protocol.Review, 'convertValues'>
 export type Learning = Omit<protocol.Learning, 'convertValues'>
 export type ForgeProject = Omit<protocol.ForgeProject, 'convertValues'>
 export type ForgeProjectItem = Omit<protocol.ForgeProjectItem, 'convertValues'>
+export type ForgeNeeds = Omit<protocol.ForgeNeeds, 'convertValues'>
 export type ProjectReviewer = Omit<protocol.ProjectReviewer, 'convertValues'>
 export type ForgeList = Omit<protocol.ForgeList, 'convertValues'>
 export type ForgeListItem = Omit<protocol.ForgeListItem, 'convertValues'>
@@ -302,6 +303,8 @@ export const api = {
   learnings: (projectId = ''): Promise<Learning[]> => App.Learnings(projectId),
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
+  /** Every project's pull requests of panal's (the "Needs me" view, each session's stage). */
+  forgeNeeds: (refresh = false): Promise<ForgeNeeds> => App.ForgeNeeds(refresh),
   reviewStartPR: (projectId: string, n: number, profileId: string, model = ''): Promise<Review> =>
     App.ReviewStartPR(projectId, n, profileId, model),
   reviewFix: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewFix(projectId, n, profileId),

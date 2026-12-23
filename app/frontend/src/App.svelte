@@ -9,6 +9,8 @@
   import { isShellSession, showMessagesTab } from './lib/messages'
   import { ackOnView } from './lib/attention'
   import Grid from './lib/Grid.svelte'
+  import NeedsMe from './lib/NeedsMe.svelte'
+  import { needsList } from './lib/needs'
   import ProgressBar from './lib/ProgressBar.svelte'
   import Settings from './lib/Settings.svelte'
   import History from './lib/History.svelte'
@@ -74,6 +76,7 @@
     rememberedMode,
     sessionTitle,
     type DaemonEvent,
+    type ForgeProjectItem,
     type LaunchRequest,
     type Profile,
     type Project,
@@ -118,6 +121,60 @@
   let prsProject = $state<string | null>(null)
   let prsStamp = $state(0)
   let prCounts = $state<Record<string, number>>({})
+  /** "Needs me": panal's pull requests of every project (forge.needs), the
+   * view, and how many things wait for the user (sidebar). */
+  let needOpen = $state<ForgeProjectItem[]>([])
+  let needMerged = $state<ForgeProjectItem[]>([])
+  let needFixes = $state<Record<string, string>>({})
+  let needsView = $state(false)
+  let needsLoading = $state(false)
+  let needsError = $state('')
+  const needsCount = $derived(needsList(sessions, needOpen).total)
+  let needsSeq = 0
+  async function loadNeeds(refresh = false) {
+    const my = ++needsSeq
+    needsLoading = true
+    try {
+      const r = await api.forgeNeeds(refresh)
+      if (my !== needsSeq) return
+      needOpen = r.open ?? []
+      needMerged = r.merged ?? []
+      needFixes = r.fixes ?? {}
+      prCounts = { ...prCounts, ...(r.counts ?? {}) }
+      needsError = ''
+    } catch (e) {
+      // Quietly when closed: an older daemon doesn't know forge.needs.
+      if (my === needsSeq) needsError = errorMessage(e)
+    } finally {
+      if (my === needsSeq) needsLoading = false
+    }
+  }
+  let needsTimer: ReturnType<typeof setTimeout> | undefined
+  /** Pull requests changed somewhere: ask again, once for a burst. */
+  function needsSoon() {
+    clearTimeout(needsTimer)
+    needsTimer = setTimeout(() => void loadNeeds(), 1000)
+  }
+  function openNeeds() {
+    gridOpen = false
+    needsView = true
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    void loadNeeds(true)
+  }
+  function closeNeeds() {
+    needsView = false
+    terms.focus()
+  }
+  /** A pull request's session (its Changes, where it is merged) or worktree. */
+  function openNeedChanges(it: ForgeProjectItem) {
+    needsView = false
+    if (it.sessionId && sessions.some((s) => s.id === it.sessionId)) {
+      select(it.sessionId)
+      setView('changes')
+    } else if (it.worktreeId) {
+      openOrphan(it.worktreeId)
+    }
+  }
   /** Each agent's plan usage as the daemon kept it (usage.plans). */
   let keptPlans = $state<Usage[]>([])
   /** usage.enabled: the usage line (and its ⟳) shows even before any report. */
@@ -618,6 +675,7 @@
   async function refreshAll() {
     refreshLaunches()
     void loadPlans()
+    void loadNeeds()
     const [ps, profs] = await Promise.all([guard(api.listProjects()), guard(api.listProfiles())])
     if (ps) projects = ps
     if (profs) profiles = profs
@@ -792,6 +850,7 @@
       if (historyOpen) closeHistory()
       convoProject = null // what fn opens takes the conversation's place
       prsProject = null
+      needsView = false // openNeeds sets it again
       return fn(...args)
     }
   }
@@ -997,6 +1056,7 @@
       case 'review.changed':
         reviewStamp++
         if (ev.projectId && ev.projectId === prsProject) prsStamp++
+        needsSoon()
         break
       case 'learning.changed':
         learnStamp++
@@ -1013,6 +1073,7 @@
       case 'forge.project.changed':
         if (ev.projectId && ev.prCount !== undefined) prCounts = { ...prCounts, [ev.projectId]: ev.prCount }
         if (ev.projectId && ev.projectId === prsProject) prsStamp++
+        needsSoon()
         break
       case 'message.changed':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, msgPending: ev.msgPending ?? 0, msgHold: ev.msgHold ?? '' } : s))
@@ -1076,7 +1137,7 @@
       bumpFont(sc.delta)
       return
     }
-    if (settingsOpen || historyOpen || convoProject || prsProject) return
+    if (settingsOpen || historyOpen || convoProject || prsProject || needsView) return
     const covered = gridOpen || !!orphanView
     switch (sc.kind) {
       case 'grid':
@@ -1249,6 +1310,12 @@
     })}
     onOpenGrid={leavingSettings(openGrid)}
     overviewOpen={gridOpen && !gridProjectId}
+    {needsCount}
+    {needOpen}
+    {needMerged}
+    {needsView}
+    onOpenNeeds={leavingSettings(openNeeds)}
+    onOpenSessionChanges={leavingSettings((it: ForgeProjectItem) => openNeedChanges(it))}
     {now}
     {worktrees}
     onOpenWorktree={leavingSettings(openOrphan)}
@@ -1467,6 +1534,24 @@
         {now}
         onOpen={openFromGrid}
         onClose={closeGrid}
+      />
+    {/if}
+
+    {#if needsView && !settingsOpen && !historyOpen}
+      <NeedsMe
+        {projects}
+        {sessions}
+        items={needOpen}
+        fixes={needFixes}
+        loading={needsLoading}
+        error={needsError}
+        onRefresh={() => loadNeeds(true)}
+        onSelect={(id) => {
+          needsView = false
+          if (sessions.some((s) => s.id === id)) select(id)
+        }}
+        onOpenChanges={openNeedChanges}
+        onClose={closeNeeds}
       />
     {/if}
 

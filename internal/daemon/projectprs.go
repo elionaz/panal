@@ -29,14 +29,16 @@ import (
 // ones changes (the sidebar shows it).
 
 const (
-	projPRTTL    = time.Minute
 	projPROpen   = 50
 	projPRRecent = 10
 	// projPRRepos bounds the subfolder repositories looked at.
 	projPRRepos = 20
 )
 
-var projPRPoll = newDur(2 * time.Minute)
+var (
+	projPRPoll = newDur(2 * time.Minute)
+	projPRTTL  = newDur(time.Minute)
+)
 
 // projPRRepo is what one repository's host said.
 type projPRRepo struct {
@@ -70,6 +72,27 @@ type projPRCache struct {
 	mu     sync.Mutex
 	m      map[string]projPREntry // by project id
 	counts map[string]int         // open pull requests last told to the app
+	sigs   map[string]string      // what they showed then (openSig)
+	// panal: the project had an open pull request of panal's (a session's
+	// or worktree's branch, or reviewed) when last listed: the loop keeps
+	// watching it with no live session (the "Needs me" view).
+	panal map[string]bool
+}
+
+// openSig is what the app shows of the open pull requests that answered:
+// a change (a new commit, checks, conflicts, the host's review) is told.
+func (e projPREntry) openSig() string {
+	var b strings.Builder
+	for _, r := range e.repos {
+		if r.err != nil {
+			continue
+		}
+		for _, pr := range r.open {
+			fmt.Fprintf(&b, "%s#%d %s %s %s %d/%d/%d %t %t %s|", r.name, pr.Number, pr.State, pr.HeadSHA, pr.Checks.State,
+				pr.Checks.Passed, pr.Checks.Failed, pr.Checks.Pending, pr.Conflicts, pr.Blocked, pr.Review)
+		}
+	}
+	return b.String()
 }
 
 func (s *Server) projectPRForget(projectID string) {
@@ -167,7 +190,7 @@ func (s *Server) projectPRsFetch(proj project.Project, refresh bool) projPREntry
 	s.pprs.mu.Lock()
 	e, ok := s.pprs.m[proj.ID]
 	s.pprs.mu.Unlock()
-	if ok && !refresh && time.Since(e.at) < projPRTTL {
+	if ok && !refresh && time.Since(e.at) < projPRTTL.get() {
 		return e
 	}
 	ctx, cancel := context.WithTimeout(s.bg, gitPushTO)
@@ -190,15 +213,16 @@ func (s *Server) projectPRsFetch(proj project.Project, refresh bool) projPREntry
 		return f.Kind(), f.Tool(), l, err
 	})
 	count, counted := e.openCount()
+	sig := e.openSig()
 	s.pprs.mu.Lock()
 	if s.pprs.m == nil {
-		s.pprs.m, s.pprs.counts = map[string]projPREntry{}, map[string]int{}
+		s.pprs.m, s.pprs.counts, s.pprs.sigs = map[string]projPREntry{}, map[string]int{}, map[string]string{}
 	}
 	s.pprs.m[proj.ID] = e
 	n, told := s.pprs.counts[proj.ID]
-	changed := counted && (!told || n != count)
+	changed := counted && (!told || n != count || s.pprs.sigs[proj.ID] != sig)
 	if changed {
-		s.pprs.counts[proj.ID] = count
+		s.pprs.counts[proj.ID], s.pprs.sigs[proj.ID] = count, sig
 	}
 	s.pprs.mu.Unlock()
 	if changed {
@@ -334,13 +358,68 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 		return it
 	}
 	open, recent := mergeRepoPRs(e.repos)
+	panal := false
 	for _, rp := range open {
-		res.Open = append(res.Open, item(rp))
+		it := item(rp)
+		panal = panal || panalPR(it)
+		res.Open = append(res.Open, it)
 	}
 	for _, rp := range recent {
 		res.Recent = append(res.Recent, item(rp))
 	}
+	s.pprs.mu.Lock()
+	if s.pprs.panal == nil {
+		s.pprs.panal = map[string]bool{}
+	}
+	s.pprs.panal[proj.ID] = panal
+	s.pprs.mu.Unlock()
 	return res, nil
+}
+
+// panalPR reports whether it is panal's: a session's or worktree's branch,
+// or a pull request panal reviewed.
+func panalPR(it protocol.ForgeProjectItem) bool {
+	return it.SessionID != "" || it.WorktreeID != "" || it.Review != nil
+}
+
+// forgeNeeds is forge.needs: every project's pull requests of panal's (all
+// projects asked at once; one that fails or has no code host is left out).
+func (s *Server) forgeNeeds(p protocol.ForgeNeedsParams) protocol.ForgeNeeds {
+	projs := s.projects.List()
+	results := make([]protocol.ForgeProject, len(projs))
+	oks := make([]bool, len(projs))
+	var wg sync.WaitGroup
+	for i, proj := range projs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			res, err := s.forgeProject(protocol.ForgeProjectParams{ProjectID: proj.ID, Refresh: p.Refresh})
+			oks[i] = err == nil && res.Unavailable == ""
+			results[i] = res
+		}()
+	}
+	wg.Wait()
+	out := protocol.ForgeNeeds{Open: []protocol.ForgeProjectItem{}, Merged: []protocol.ForgeProjectItem{}, Counts: map[string]int{}, Fixes: map[string]string{}}
+	for i, res := range results {
+		if !oks[i] {
+			continue
+		}
+		out.Counts[projs[i].ID] = len(res.Open)
+		out.Fixes[projs[i].ID] = res.Reviewer.Fix
+		for _, it := range res.Open {
+			if panalPR(it) {
+				it.ProjectID = projs[i].ID
+				out.Open = append(out.Open, it)
+			}
+		}
+		for _, it := range res.Recent {
+			if it.PR.State == forge.StateMerged && (it.SessionID != "" || it.WorktreeID != "") {
+				it.ProjectID = projs[i].ID
+				out.Merged = append(out.Merged, it)
+			}
+		}
+	}
+	return out
 }
 
 // projectReviewer is proj's reviewer as it applies, and what it does.
@@ -365,8 +444,9 @@ func (s *Server) projectReviewer(proj project.Project) protocol.ProjectReviewer 
 	return r
 }
 
-// projectPRLoop keeps the open counts of projects with live agent
-// sessions current.
+// projectPRLoop keeps what the app shows of the open pull requests of
+// projects with live agent sessions, an automatic reviewer or an open
+// pull request of panal's current.
 func (s *Server) projectPRLoop() {
 	for {
 		select {
@@ -376,7 +456,10 @@ func (s *Server) projectPRLoop() {
 		}
 		for _, proj := range s.projects.List() {
 			if s.projectPRWatched(proj) {
-				s.projectPRsFetch(proj, false)
+				// forge.project, not only the fetch: it also tells whether
+				// an open pull request of panal's is left (a merged one
+				// stops the watch with no app connected).
+				_, _ = s.forgeProject(protocol.ForgeProjectParams{ProjectID: proj.ID})
 			}
 		}
 	}
@@ -384,6 +467,12 @@ func (s *Server) projectPRLoop() {
 
 func (s *Server) projectPRWatched(proj project.Project) bool {
 	if s.reviewConfig(proj).Auto {
+		return true
+	}
+	s.pprs.mu.Lock()
+	panal := s.pprs.panal[proj.ID]
+	s.pprs.mu.Unlock()
+	if panal {
 		return true
 	}
 	for _, sess := range s.projectSessions(proj.ID) {

@@ -8,6 +8,17 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Needs me**: a sidebar row (with how many things wait) that lists across projects what is your
+  turn: agents asking for an approval or an answer or with a finished turn not seen yet, panal's
+  pull requests with red checks, conflicts or changes asked for (with **Fix**), and those ready to
+  merge. Each session with a pull request shows its stage in the sidebar (`PR #12`, `✗ to fix`,
+  `✓ ready`, `merged`).
+- The app is told when an open pull request's checks, conflicts, commit or review change, not only
+  when their number does, and projects with an open pull request of panal's stay refreshed every 2
+  minutes with no live session. The sidebar's pull request counts show from the start.
+
 ### Fixed
 
 - Re-running a release whose last step failed (an expired Homebrew tap token) no longer stops at

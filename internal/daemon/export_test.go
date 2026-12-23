@@ -124,6 +124,13 @@ func SetProjectPRPoll(d time.Duration) func() {
 	return func() { projPRPoll.set(old) }
 }
 
+// SetProjectPRTTL sets how long what the hosts said is reused.
+func SetProjectPRTTL(d time.Duration) func() {
+	old := projPRTTL.get()
+	projPRTTL.set(d)
+	return func() { projPRTTL.set(old) }
+}
+
 // OwnRepo is ownRepo: remoteURL is one of the remotes of the repository
 // in dir.
 var OwnRepo = ownRepo

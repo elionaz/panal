@@ -85,6 +85,9 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
 - **Actividad en vivo**: qué está haciendo cada agente ("Editando main.go"), cronómetro del turno,
   aviso de «¿trabado?», barras de progreso (OSC 9;4) y una **Vista general** de todas las sesiones
   (⌘0).
+- **Me necesita**: una sola lista de lo que te toca en todos los proyectos (agentes esperando, pull
+  requests con checks en rojo o conflictos, pull requests listos para mergear), y la etapa del pull
+  request de cada sesión en la barra lateral.
 - **Worktrees de git por sesión**: los agentes nuevos empiezan por defecto en su propia rama y
   carpeta, así los que trabajan en paralelo nunca comparten cambios. Un `.panal.yaml` en el
   repositorio copia `.env` y otros archivos fuera de git a cada worktree nuevo y corre un setup

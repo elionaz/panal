@@ -1130,78 +1130,6 @@ export namespace protocol {
 		}
 	}
 	
-	export class ForgeProjectRepo {
-	    name: string;
-	    kind?: string;
-	    tool?: string;
-	    unavailable?: string;
-	    message?: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new ForgeProjectRepo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.kind = source["kind"];
-	        this.tool = source["tool"];
-	        this.unavailable = source["unavailable"];
-	        this.message = source["message"];
-	    }
-	}
-	export class ProjectReviewer {
-	    auto: boolean;
-	    agent: string;
-	    model?: string;
-	    rounds: number;
-	    merge: boolean;
-	    learnings: string;
-	    fix: string;
-	    fixAgent: string;
-	    block: boolean;
-	    own?: boolean;
-	    running: Review[];
-	    pendingLearnings: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ProjectReviewer(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.auto = source["auto"];
-	        this.agent = source["agent"];
-	        this.model = source["model"];
-	        this.rounds = source["rounds"];
-	        this.merge = source["merge"];
-	        this.learnings = source["learnings"];
-	        this.fix = source["fix"];
-	        this.fixAgent = source["fixAgent"];
-	        this.block = source["block"];
-	        this.own = source["own"];
-	        this.running = this.convertValues(source["running"], Review);
-	        this.pendingLearnings = source["pendingLearnings"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	export class Review {
 	    id: string;
 	    projectId: string;
@@ -1282,6 +1210,7 @@ export namespace protocol {
 	}
 	export class ForgeProjectItem {
 	    pr: forge.PR;
+	    projectId?: string;
 	    repo?: string;
 	    sessionId?: string;
 	    sessionName?: string;
@@ -1297,6 +1226,7 @@ export namespace protocol {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.pr = this.convertValues(source["pr"], forge.PR);
+	        this.projectId = source["projectId"];
 	        this.repo = source["repo"];
 	        this.sessionId = source["sessionId"];
 	        this.sessionName = source["sessionName"];
@@ -1304,6 +1234,114 @@ export namespace protocol {
 	        this.sessionLive = source["sessionLive"];
 	        this.fixing = source["fixing"];
 	        this.review = this.convertValues(source["review"], Review);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ForgeNeeds {
+	    open: ForgeProjectItem[];
+	    merged: ForgeProjectItem[];
+	    counts: Record<string, number>;
+	    fixes: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeNeeds(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.open = this.convertValues(source["open"], ForgeProjectItem);
+	        this.merged = this.convertValues(source["merged"], ForgeProjectItem);
+	        this.counts = source["counts"];
+	        this.fixes = source["fixes"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ForgeProjectRepo {
+	    name: string;
+	    kind?: string;
+	    tool?: string;
+	    unavailable?: string;
+	    message?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeProjectRepo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.tool = source["tool"];
+	        this.unavailable = source["unavailable"];
+	        this.message = source["message"];
+	    }
+	}
+	export class ProjectReviewer {
+	    auto: boolean;
+	    agent: string;
+	    model?: string;
+	    rounds: number;
+	    merge: boolean;
+	    learnings: string;
+	    fix: string;
+	    fixAgent: string;
+	    block: boolean;
+	    own?: boolean;
+	    running: Review[];
+	    pendingLearnings: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectReviewer(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.auto = source["auto"];
+	        this.agent = source["agent"];
+	        this.model = source["model"];
+	        this.rounds = source["rounds"];
+	        this.merge = source["merge"];
+	        this.learnings = source["learnings"];
+	        this.fix = source["fix"];
+	        this.fixAgent = source["fixAgent"];
+	        this.block = source["block"];
+	        this.own = source["own"];
+	        this.running = this.convertValues(source["running"], Review);
+	        this.pendingLearnings = source["pendingLearnings"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

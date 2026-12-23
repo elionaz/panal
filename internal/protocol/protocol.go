@@ -109,9 +109,13 @@ const (
 
 	// Pull requests on the code host (GitHub through gh, GitLab through
 	// glab), for a session's or worktree's branch.
-	MethodForgeStatus   = "forge.status"
-	MethodForgeList     = "forge.list"
-	MethodForgeProject  = "forge.project"
+	MethodForgeStatus  = "forge.status"
+	MethodForgeList    = "forge.list"
+	MethodForgeProject = "forge.project"
+	// forge.needs: the pull requests of every project that are panal's
+	// (a session's or worktree's branch, or reviewed by panal), for the
+	// "Needs me" view and each session's stage.
+	MethodForgeNeeds    = "forge.needs"
 	MethodForgeComments = "forge.comments"
 	MethodForgeMerge    = "forge.merge"
 	MethodForgeCreate   = "forge.create"
@@ -1061,7 +1065,8 @@ const (
 	// EventReview: a review of ProjectID started or ended (review.list).
 	EventReview = "review.changed"
 	// EventForgeProject: the open pull requests of ProjectID changed
-	// (forge.project); PRCount is how many are open.
+	// (forge.project): how many, or what one shows (its commit, checks,
+	// conflicts, the host's review); PRCount is how many are open.
 	EventForgeProject = "forge.project.changed"
 	// EventLearnings: the learnings of ProjectID changed (learning.list);
 	// Raised: a new one waits for the user.
@@ -1552,6 +1557,26 @@ type LearningDecideParams struct {
 
 // ForgeProjectParams asks for a project's pull requests; Refresh skips
 // the cached answer.
+// ForgeNeedsParams asks for forge.needs; Refresh asks the hosts again
+// instead of the cache.
+type ForgeNeedsParams struct {
+	Refresh bool `json:"refresh,omitempty"`
+}
+
+// ForgeNeeds is forge.needs's result: the open pull requests of every
+// project that are panal's, the merged ones of its sessions' branches
+// among the latest (a session's "merged" stage), and each project's open
+// count (the sidebar's, all pull requests). Projects without a code host
+// panal can ask are left out.
+type ForgeNeeds struct {
+	Open   []ForgeProjectItem `json:"open"`
+	Merged []ForgeProjectItem `json:"merged"`
+	Counts map[string]int     `json:"counts"`
+	// Fixes: each project's reviewer fix setting (ProjectReviewer.Fix), for
+	// the Fix button.
+	Fixes map[string]string `json:"fixes"`
+}
+
 type ForgeProjectParams struct {
 	ProjectID string `json:"projectId"`
 	Refresh   bool   `json:"refresh,omitempty"`
@@ -1595,6 +1620,8 @@ type ForgeProjectRepo struct {
 // session whose branch it is (if any) and the reviewer's latest review.
 type ForgeProjectItem struct {
 	PR forge.PR `json:"pr"`
+	// ProjectID: whose project it is (forge.needs; forge.project leaves it out).
+	ProjectID string `json:"projectId,omitempty"`
 	// Repo: the subfolder whose repository it is (ForgeProject.Repos);
 	// empty for the project's folder.
 	Repo        string `json:"repo,omitempty"`

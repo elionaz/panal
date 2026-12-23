@@ -54,6 +54,8 @@ export function ForgeList(arg1:string,arg2:string,arg3:boolean):Promise<protocol
 
 export function ForgeMerge(arg1:string,arg2:string,arg3:string,arg4:number,arg5:string,arg6:string,arg7:boolean,arg8:boolean):Promise<protocol.ForgeStatus>;
 
+export function ForgeNeeds(arg1:boolean):Promise<protocol.ForgeNeeds>;
+
 export function ForgeProject(arg1:string,arg2:boolean):Promise<protocol.ForgeProject>;
 
 export function ForgeStatus(arg1:string,arg2:string,arg3:string):Promise<protocol.ForgeStatus>;

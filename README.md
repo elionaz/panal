@@ -81,6 +81,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
   signals), with native macOS notifications, a Dock badge and sidebar markers.
 - **Live activity**: what each agent is doing ("Editing main.go"), a turn timer, a "stalled?"
   warning, progress bars (OSC 9;4) and an **Overview** of every session (⌘0).
+- **Needs me**: one list of what is your turn across projects (agents waiting, pull requests with
+  red checks or conflicts, pull requests ready to merge), and each session's pull request stage in
+  the sidebar.
 - **Per-session git worktrees**: new agents start on their own branch and folder by default, so
   agents working in parallel never share changes. A `.panal.yaml` in the repository copies
   `.env` and other untracked files into each new worktree and runs a setup (`npm install`) before
