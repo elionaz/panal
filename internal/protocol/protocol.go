@@ -175,6 +175,10 @@ const (
 	// accepted ones become an instructions topic of the project.
 	MethodLearningList   = "learning.list"
 	MethodLearningDecide = "learning.decide"
+
+	// usage.plans is the newest plan usage of each agent's account, kept
+	// once its sessions are gone (UsagePlansParams).
+	MethodUsagePlans = "usage.plans"
 )
 
 // Origins: who asked for a session when it was not the user (an outside
@@ -1062,6 +1066,8 @@ const (
 	// EventLearnings: the learnings of ProjectID changed (learning.list);
 	// Raised: a new one waits for the user.
 	EventLearnings = "learning.changed"
+	// EventUsagePlans: an agent's plan usage changed (usage.plans).
+	EventUsagePlans = "usage.plans.changed"
 )
 
 // Event is pushed to events.subscribe streams.
@@ -1513,6 +1519,19 @@ type Learning struct {
 	// Dropped: accepted, but left out of the project's topic, which was
 	// full (the newest are kept).
 	Dropped bool `json:"dropped,omitempty"`
+}
+
+// UsagePlansParams asks for the newest plan usage of each agent; Refresh
+// reads what the agents wrote on disk again first (codex's rollout files),
+// without asking any model.
+type UsagePlansParams struct {
+	Refresh bool `json:"refresh,omitempty"`
+}
+
+// UsagePlansResult: one Usage per agent (plan windows only, the ones that
+// did not start over yet), by agent name.
+type UsagePlansResult struct {
+	Plans []Usage `json:"plans"`
 }
 
 // LearningListParams: a project's learnings ("" for all), newest first;

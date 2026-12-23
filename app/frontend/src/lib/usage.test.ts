@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveWindow, planUsage, usageLevel, pct, until, usd, agentLabel, unusualSpan, FIVE_HOURS, WEEK, totalCost, type Usage } from './usage'
+import { liveWindow, peak, planUsage, usageLevel, pct, until, usd, agentLabel, unusualSpan, FIVE_HOURS, WEEK, totalCost, type Usage } from './usage'
 
 const now = Date.parse('2026-12-04T12:00:00Z')
 const zero = '0001-01-01T00:00:00Z'
@@ -19,6 +19,28 @@ describe('planUsage', () => {
     const stale: Usage = { agent: 'claude', fiveHour: { usedPct: 99, resetsAt: '2026-12-04T11:59:00Z' }, at: '2026-12-04T07:00:00Z' }
     const costOnly: Usage = { agent: 'claude', costUsd: 1, contextPct: 30, at: '2026-12-04T11:59:00Z' }
     expect(planUsage([{ usage: stale }, { usage: costOnly }], now)).toEqual([])
+  })
+  it('adds what the daemon kept, newest wins', () => {
+    const kept: Usage = { agent: 'claude', fiveHour: { usedPct: 70, resetsAt: '2026-12-04T15:00:00Z' }, at: '2026-12-04T11:00:00Z' }
+    const grok: Usage = { agent: 'grok', weekly: { usedPct: 24 }, at: '2026-12-03T11:00:00Z' }
+    const live: Usage = { agent: 'claude', fiveHour: { usedPct: 72, resetsAt: '2026-12-04T15:00:00Z' }, at: '2026-12-04T11:50:00Z' }
+    expect(planUsage([], now, [kept, grok]).map((p) => [p.agent, p.fiveHour?.usedPct ?? p.weekly?.usedPct])).toEqual([
+      ['claude', 70],
+      ['grok', 24],
+    ])
+    expect(planUsage([{ usage: live }], now, [kept]).map((p) => p.fiveHour?.usedPct)).toEqual([72])
+    const old: Usage = { ...live, at: '2026-12-04T10:00:00Z' }
+    expect(planUsage([{ usage: old }], now, [kept]).map((p) => p.fiveHour?.usedPct)).toEqual([70])
+  })
+})
+
+describe('peak', () => {
+  it('is the window closest to its limit', () => {
+    expect(peak({ fiveHour: { usedPct: 59 }, weekly: { usedPct: 80 } })).toEqual({ w: { usedPct: 80 }, weekly: true })
+    expect(peak({ fiveHour: { usedPct: 59 }, weekly: { usedPct: 12 } })).toEqual({ w: { usedPct: 59 }, weekly: false })
+    expect(peak({ fiveHour: { usedPct: 30 }, weekly: { usedPct: 30 } })?.weekly).toBe(false)
+    expect(peak({ weekly: { usedPct: 5 } })?.weekly).toBe(true)
+    expect(peak({})).toBeNull()
   })
 })
 

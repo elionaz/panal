@@ -18,6 +18,7 @@
   import Sidebar from './lib/Sidebar.svelte'
   import ProjectBadge from './lib/ProjectBadge.svelte'
   import type { ProjectPatch } from './lib/badge'
+  import type { Usage } from './lib/usage'
   import Welcome from './lib/Welcome.svelte'
   import { activityText, mergeLive, progressOf, timerInfo } from './lib/activity'
   import { shortBranch } from './lib/branch'
@@ -117,6 +118,16 @@
   let prsProject = $state<string | null>(null)
   let prsStamp = $state(0)
   let prCounts = $state<Record<string, number>>({})
+  /** Each agent's plan usage as the daemon kept it (usage.plans). */
+  let keptPlans = $state<Usage[]>([])
+  async function loadPlans(refresh = false) {
+    // Quietly: an older daemon doesn't know usage.plans.
+    try {
+      keptPlans = await api.usagePlans(refresh)
+    } catch {
+      /* keep what is shown */
+    }
+  }
   let convoStamp = $state(0)
   let defaultAutoMessages = $state(true)
   const msgWaiting = $derived.by(() => {
@@ -604,6 +615,7 @@
 
   async function refreshAll() {
     refreshLaunches()
+    void loadPlans()
     const [ps, profs] = await Promise.all([guard(api.listProjects()), guard(api.listProfiles())])
     if (ps) projects = ps
     if (profs) profiles = profs
@@ -987,6 +999,9 @@
         learnStamp++
         if (ev.projectId && ev.projectId === prsProject) prsStamp++
         break
+      case 'usage.plans.changed':
+        void loadPlans()
+        break
       case 'forge.project.changed':
         if (ev.projectId && ev.prCount !== undefined) prCounts = { ...prCounts, [ev.projectId]: ev.prCount }
         if (ev.projectId && ev.projectId === prsProject) prsStamp++
@@ -1216,6 +1231,8 @@
       convoStamp++
     })}
     {prCounts}
+    {keptPlans}
+    onRefreshUsage={() => loadPlans(true)}
     onOpenPRs={leavingSettings((id: string) => {
       historyOpen = false
       prsProject = id

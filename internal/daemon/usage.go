@@ -59,6 +59,7 @@ func (s *Server) setUsage(sess *session.Session, u protocol.Usage) {
 		s.usageAt[sess.ID] = now
 	}
 	s.namesMu.Unlock()
+	s.notePlan(u)
 	s.contextGuard(sess, u)
 	if had && sameUsage(old, u) {
 		return
@@ -105,6 +106,7 @@ func (s *Server) restoreUsage(id string, u *protocol.Usage, conversation bool) {
 	s.namesMu.Lock()
 	s.usage[id] = k
 	s.namesMu.Unlock()
+	s.notePlan(k)
 }
 
 // codexStartUsage gives a codex session the account's plan usage as codex

@@ -16,6 +16,7 @@
 | sesiones a restaurar y su scrollback | `~/.panal/sessions.json`, `~/.panal/scrollback/<id>.log` | `/x/…` |
 | mensajes entre sesiones | `~/.panal/messages.json` | `/x/messages.json` |
 | revisiones de pull requests y los aprendizajes que propusieron los revisores | `~/.panal/{reviews.json,learnings.json}` | `/x/…` |
+| el uso del plan más reciente de cada agente | `~/.panal/usage-plans.json` | `/x/usage-plans.json` |
 | sesiones pasadas | `~/.panal/history/<id>.{json,txt}` | `/x/history/…` |
 
 - Los directorios se crean con permisos `0700` y el socket con `0600`.
@@ -478,14 +479,19 @@ Claude Code le pasa a su comando de línea de estado el costo de la sesión, cu�
 está lleno y, en los planes Pro y Max, cuánto se usó de los bloques **de 5 horas** y **semanal** del
 plan y cuándo se reinicia cada uno. panal lo lee, así que lo ves sin correr `/usage`:
 
-- el pie de la barra lateral muestra una barra pequeña por cada bloque del plan de cada cuenta, por
-  ejemplo Claude `5h` 63 % y `sem` 21 %: en ámbar desde el 75 %, en rojo desde el 90 %; pasando el
-  mouse se ve cuándo se reinicia cada bloque. Sale del informe más nuevo de las sesiones de ese
-  agente, y un bloque que ya se reinició deja de mostrarse. Debajo de las barras,
-  `Sesiones: $58.24 (estimado)` suma lo que llevan las sesiones abiertas;
+- el pie de la barra lateral muestra una línea, `Usado` y después la marca de cada agente con cuánto
+  de su plan lleva usado, por ejemplo `✳ 59%  ⌀ 63%`: de sus dos bloques, el más cerca de su límite,
+  en ámbar desde el 75 %, en rojo desde el 90 %. Pasando el mouse por un agente se ven los dos
+  bloques y cuándo se reinicia cada uno, y por `Usado` lo que llevan las sesiones abiertas
+  (`Sesiones: $58.24 (estimado)`). Sale del informe más nuevo de ese agente, que el daemon guarda
+  (`usage-plans.json`) aunque ya no quede ninguna sesión suya y entre reinicios; un bloque que ya se
+  reinició deja de mostrarse. **⟳** lo vuelve a leer: el de codex desde sus archivos (sin preguntarle
+  a ningún modelo ni gastar cuota); el de Claude llega con la línea de estado de sus sesiones, así
+  que muestra el último informado;
 - la fila de cada sesión muestra `ctx 42% · $12.30`: cuánto del contexto está lleno y su costo hasta
   ahora (estimado por Claude Code a precio de lista, no lo que cobra tu plan);
-- `panal usage` imprime lo mismo: los límites de cada cuenta y el contexto y costo de cada sesión.
+- `panal usage` imprime lo mismo: los límites de cada cuenta y el contexto y costo de cada sesión
+  (`--refresh`: como ⟳).
 
 Cómo funciona: una sesión que arranca panal recibe una línea de estado (`<panal> notify --statusline`,
 en el mismo `--settings` que los hooks) que le informa el uso al daemon y después **corre tu propio

@@ -34,11 +34,13 @@
   import { arrange, topLevel } from './handoff'
   import { proposedMode } from './spawnmode'
   import ModelPicker from './ModelPicker.svelte'
+  import AgentIcon from './AgentIcon.svelte'
   import { prettyModel } from './models'
   import {
     agentLabel,
     FIVE_HOURS,
     pct,
+    peak,
     planUsage,
     totalCost,
     unusualSpan,
@@ -112,6 +114,10 @@
      * the project's pull requests view. */
     prCounts?: Record<string, number>
     onOpenPRs?: (projectId: string) => void
+    /** Each agent's plan usage as the daemon kept it (usage.plans), and
+     * reading it again (the ⟳ of the usage line). */
+    keptPlans?: Usage[]
+    onRefreshUsage?: () => Promise<void>
     /** Opens the grid overview (focused on a project when given). */
     onOpenGrid: (projectId?: string) => void
     /** The overview of every project is open (its row is highlighted). */
@@ -152,6 +158,8 @@
     onOpenConversation,
     prCounts = {},
     onOpenPRs,
+    keptPlans = [],
+    onRefreshUsage,
     onOpenGrid,
     now,
     worktrees,
@@ -323,14 +331,20 @@
 
   const suspendedCount = $derived(sessions.filter((s) => s.state === 'suspended').length)
   // The plan limits of each agent's account, from its sessions' newest report.
-  const plans = $derived(planUsage(sessions, now))
+  const plans = $derived(planUsage(sessions, now, keptPlans))
   // What the live sessions cost so far (list price), null when none says.
   const spent = $derived(totalCost(sessions))
 
-  // A plan window as the strip says it: "5h", "wk", or its length when
-  // unusual (codex free: "30d").
-  function windowLabel(w: UsageWindow, weekly: boolean): string {
-    return unusualSpan(w, weekly ? WEEK : FIVE_HOURS) ?? t(weekly ? 'usage.weekly' : 'usage.fiveHour')
+  // ⟳: reads the agents' usage again (spinning meanwhile).
+  let usageBusy = $state(false)
+  async function refreshUsage() {
+    if (usageBusy || !onRefreshUsage) return
+    usageBusy = true
+    try {
+      await onRefreshUsage()
+    } finally {
+      usageBusy = false
+    }
   }
   function windowLine(w: UsageWindow, weekly: boolean): string {
     const left = until(w.resetsAt, now)
@@ -1040,18 +1054,42 @@
 
   {#if plans.length || spent !== null}
     <div class="usage">
+      <span class="used" title={spent !== null ? `${t('usage.totalCost', { cost: usd(spent) })}\n${t('usage.totalCostTitle')}` : ''}
+        >{t('usage.used')}</span
+      >
       {#each plans as p (p.agent)}
-        <div class="plan" title={planTitle(p.agent, p.fiveHour, p.weekly)}>
-          <b style:grid-row={`span ${p.fiveHour && p.weekly ? 2 : 1}`}>{agentLabel(p.agent)}</b>
-          {#each [p.fiveHour ? { w: p.fiveHour, weekly: false } : null, p.weekly ? { w: p.weekly, weekly: true } : null].filter((x) => !!x) as x (x.weekly)}
-            <span class="win-label">{windowLabel(x.w, x.weekly)}</span>
-            <span class="win-bar {usageLevel(x.w.usedPct)}"><span style:width={pct(x.w.usedPct)}></span></span>
-            <span class="win {usageLevel(x.w.usedPct)}">{pct(x.w.usedPct)}</span>
-          {/each}
-        </div>
+        {@const top = peak(p)}
+        {#if top}
+          <span
+            class="plan {usageLevel(top.w.usedPct)}"
+            role="img"
+            aria-label={`${agentLabel(p.agent)} ${pct(top.w.usedPct)}`}
+            title={planTitle(p.agent, p.fiveHour, p.weekly)}
+          >
+            <AgentIcon agent={p.agent} />
+            <b>{Math.round(Math.min(Math.max(top.w.usedPct, 0), 100))}</b><small>%</small>
+          </span>
+        {/if}
       {/each}
-      {#if spent !== null}
-        <div class="spent" title={t('usage.totalCostTitle')}>{t('usage.totalCost', { cost: usd(spent) })}</div>
+      {#if onRefreshUsage}
+        <button
+          class="usage-refresh"
+          class:busy={usageBusy}
+          title={t('usage.refresh')}
+          aria-label={t('usage.refresh')}
+          disabled={usageBusy}
+          onclick={refreshUsage}
+          ><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"
+            ><path
+              d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            /></svg
+          ></button
+        >
       {/if}
     </div>
   {/if}
@@ -1545,62 +1583,62 @@
     flex: none;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 10px;
-    padding: 6px 10px 6px;
-    font-size: 10.5px;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 6px 12px;
+    font-size: 12px;
     color: var(--muted);
   }
-  .plan {
-    display: grid;
-    grid-template-columns: 44px 24px 1fr 32px;
-    column-gap: 6px;
-    row-gap: 2px;
-    align-items: center;
-    width: 100%;
+  .used {
     cursor: default;
   }
-  .plan b {
-    align-self: start;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .win-label {
-    grid-column: 2;
-  }
-  .win-bar {
-    position: relative;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--blue) 15%, transparent);
-  }
-  .win-bar > span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: 2px;
-    background: var(--blue);
-    transition: width 0.3s ease;
-  }
-  .win-bar.warn {
-    background: color-mix(in srgb, var(--amber) 15%, transparent);
-  }
-  .win-bar.warn > span {
-    background: var(--amber);
-  }
-  .win-bar.high {
-    background: color-mix(in srgb, var(--red) 15%, transparent);
-  }
-  .win-bar.high > span {
-    background: var(--red);
-  }
-  .win {
-    text-align: right;
+  .plan {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--fg);
+    cursor: default;
     font-variant-numeric: tabular-nums;
   }
-  .spent {
-    width: 100%;
-    cursor: default;
+  .plan b {
+    font-weight: 600;
+  }
+  .plan small {
+    margin-left: -4px;
+    font-size: 9.5px;
+    opacity: 0.8;
+  }
+  .plan.warn b,
+  .plan.warn small {
+    color: var(--amber);
+  }
+  .plan.high b,
+  .plan.high small {
+    color: var(--red);
+  }
+  .usage-refresh {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .usage-refresh:hover:not(:disabled) {
+    color: var(--fg);
+    background: var(--hover);
+  }
+  .usage-refresh.busy svg {
+    animation: usage-spin 0.8s linear infinite;
+  }
+  @keyframes usage-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .merged-ask.close-ask ul {
     font-size: 11px;

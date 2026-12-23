@@ -19,6 +19,14 @@ within a major version; before it, minor releases could include breaking changes
   and latest prompt), folder and branch, pull request and panal's review, with its standing
   instructions, whatever compacted it.
 
+### Changed
+
+- **The agents' usage is one line at the foot of the sidebar**: `Used`, each agent's mark and how
+  much of its plan is used (the window closest to its limit; hover for both and when they start
+  over, and on `Used` for the sessions' cost), and **⟳** to read it again (codex's from its files,
+  no quota spent). An agent's plan usage stays after its last session is gone and across daemon
+  restarts (`usage-plans.json`); `panal usage` shows it too, and takes `--refresh`.
+
 ## [1.11.0] - 2026-12-15
 
 ### Added

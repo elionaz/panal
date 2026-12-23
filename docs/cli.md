@@ -180,10 +180,11 @@ project, agent, name, branch) and the matching lines under it. `-n` caps the row
 
 Marks the session's attention as seen (same as selecting it in the app).
 
-### `panal usage`
+### `panal usage [--refresh]`
 
 What the agents reported of their usage: each account's plan limits (Claude's 5-hour and weekly
-windows, with when they start over) and each session's context and cost. See
+windows, with when they start over; kept after the agent's last session is gone) and each
+session's context and cost. `--refresh` reads codex's files again first, like ⟳ in the sidebar. See
 [configuration.md](configuration.md#usage-and-plan-limits).
 
 ### `panal hermes connect|disconnect|status`

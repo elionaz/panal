@@ -17,25 +17,39 @@ import (
 )
 
 // cmdUsage prints what the agents reported of their usage: each account's
-// plan limits (the newest report per agent) and each session's context and
-// cost.
-func cmdUsage(ctx context.Context, c *client.Client) error {
+// plan limits (the newest report per agent, kept by the daemon once its
+// sessions are gone) and each session's context and cost. --refresh reads
+// what the agents wrote on disk again first (codex's rollout files).
+func cmdUsage(ctx context.Context, c *client.Client, args []string) error {
+	refresh := false
+	for _, a := range args {
+		switch a {
+		case "--refresh":
+			refresh = true
+		default:
+			return fmt.Errorf("usage: panal usage [--refresh]")
+		}
+	}
 	ss, err := c.Sessions(ctx)
 	if err != nil {
 		return err
 	}
-	return writeUsage(os.Stdout, ss, time.Now())
+	// An older daemon doesn't know usage.plans: its sessions' reports only.
+	kept, _ := c.UsagePlans(ctx, refresh)
+	return writeUsage(os.Stdout, ss, kept, time.Now())
 }
 
-func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
+func writeUsage(out io.Writer, ss []protocol.SessionInfo, kept []protocol.Usage, now time.Time) error {
 	plans := map[string]protocol.Usage{}
 	var withUsage []protocol.SessionInfo
+	reports := slices.Clone(kept)
 	for _, s := range ss {
-		u := s.Usage
-		if u == nil {
-			continue
+		if s.Usage != nil {
+			withUsage = append(withUsage, s)
+			reports = append(reports, *s.Usage)
 		}
-		withUsage = append(withUsage, s)
+	}
+	for _, u := range reports {
 		five, week := liveWindow(u.FiveHour, now), liveWindow(u.Weekly, now)
 		if five == nil && week == nil {
 			continue
@@ -45,7 +59,7 @@ func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
 		}
 		plans[u.Agent] = protocol.Usage{Agent: u.Agent, FiveHour: five, Weekly: week, At: u.At}
 	}
-	if len(withUsage) == 0 {
+	if len(withUsage) == 0 && len(plans) == 0 {
 		_, err := fmt.Fprintln(out, "No usage reported yet. Claude Code sessions report theirs after their first reply, codex and opencode ones after their first turn (usage.enabled).")
 		return err
 	}
@@ -57,6 +71,9 @@ func writeUsage(out io.Writer, ss []protocol.SessionInfo, now time.Time) error {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s ago\n", a, windowCol(p.FiveHour, 5*60, now), windowCol(p.Weekly, 7*24*60, now), ago(now.Sub(p.At)))
 		}
 		fmt.Fprintln(w)
+	}
+	if len(withUsage) == 0 {
+		return w.Flush()
 	}
 	fmt.Fprintln(w, "SESSION\tNAME\tAGENT\tCONTEXT\tCOST")
 	for _, s := range withUsage {
