@@ -185,10 +185,12 @@ nombre, rama) y debajo las líneas que coinciden. `-n` limita las filas (20 por 
 
 Marca la atención de la sesión como vista (lo mismo que seleccionarla en la app).
 
-### `panal usage`
+### `panal usage [--refresh]`
 
 Lo que los agentes informaron de su uso: los límites del plan de cada cuenta (los bloques de 5 horas
-y semanal de Claude, con cuándo se reinicia cada uno) y el contexto y costo de cada sesión. Ver
+y semanal de Claude, con cuándo se reinicia cada uno; se guardan aunque ya no quede ninguna sesión
+del agente) y el contexto y costo de cada sesión. `--refresh` vuelve a leer antes los archivos de
+codex, como ⟳ en la barra lateral. Ver
 [configuration.md](configuration.md#uso-y-límites-del-plan).
 
 ### `panal hermes connect|disconnect|status`

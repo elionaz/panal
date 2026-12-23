@@ -87,6 +87,7 @@ type Server struct {
 	reviews    *reviewBook       // reviews of pull requests (review.go)
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
+	plans      *planBook         // each agent's newest plan usage (plans.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
 	// reviewSent: per "<project>@<commit>", what keeps the commit's
 	// panal/review statuses in order (*statusLock).
@@ -231,6 +232,7 @@ func New(cfg Config) (*Server, error) {
 		origins:  make(map[string]string),
 		reviews:  loadReviews(cfg.Paths.Reviews()),
 		learn:    loadLearnings(cfg.Paths.Learnings()),
+		plans:    loadPlans(cfg.Paths.UsagePlans()),
 		contFrom: make(map[string][]string),
 		store:    store,
 		history:  history.New(cfg.Paths.HistoryDir()),
@@ -399,8 +401,12 @@ func (s *Server) serveConn(conn net.Conn) {
 		switch req.Method {
 		case protocol.MethodDaemonShutdown:
 			// Needs the connection (to identify the peer).
-			result, err := s.handleShutdown(conn, req)
-			if werr := writeResponse(conn, req.ID, result, err); werr != nil {
+			result, stop, err := s.handleShutdown(conn, req)
+			werr := writeResponse(conn, req.ID, result, err)
+			if stop != nil {
+				stop() // even when the reply could not be written
+			}
+			if werr != nil {
 				return
 			}
 			continue

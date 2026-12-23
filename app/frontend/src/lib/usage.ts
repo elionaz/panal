@@ -42,11 +42,16 @@ export function liveWindow(w: UsageWindow | undefined, now: number): UsageWindow
   return reset !== null && reset <= now ? undefined : w
 }
 
-/** The newest plan limits per agent among sessions' reports, by agent name. */
-export function planUsage(sessions: readonly { usage?: Usage | null }[], now: number): PlanUsage[] {
+/** The newest plan limits per agent among sessions' reports and what the
+ * daemon kept of each agent (usage.plans: still there once the agent's last
+ * session is gone), by agent name. */
+export function planUsage(
+  sessions: readonly { usage?: Usage | null }[],
+  now: number,
+  kept: readonly Usage[] = [],
+): PlanUsage[] {
   const by = new Map<string, PlanUsage>()
-  for (const s of sessions) {
-    const u = s.usage
+  for (const u of [...kept, ...sessions.map((s) => s.usage)]) {
     if (!u) continue
     const fiveHour = liveWindow(u.fiveHour, now)
     const weekly = liveWindow(u.weekly, now)
@@ -56,6 +61,14 @@ export function planUsage(sessions: readonly { usage?: Usage | null }[], now: nu
     by.set(u.agent, { agent: u.agent, fiveHour, weekly, at: u.at })
   }
   return [...by.values()].sort((a, b) => a.agent.localeCompare(b.agent))
+}
+
+/** The window of p closest to its limit (the one the strip shows), and
+ * whether it is the long one; null when p has none. */
+export function peak(p: { fiveHour?: UsageWindow; weekly?: UsageWindow }): { w: UsageWindow; weekly: boolean } | null {
+  const { fiveHour, weekly } = p
+  if (fiveHour && (!weekly || fiveHour.usedPct >= weekly.usedPct)) return { w: fiveHour, weekly: false }
+  return weekly ? { w: weekly, weekly: true } : null
 }
 
 export type UsageLevel = 'ok' | 'warn' | 'high'

@@ -365,7 +365,9 @@ arriba del panel de terminal. Nunca levanta atención.
 El botón ▦ de la cabecera de la sidebar (o ⌘0) abre una rejilla con las sesiones activas de todos
 los proyectos (sin las que terminaron), y cada tarjeta dice su proyecto. El ▦ de cada proyecto
 muestra solo las sesiones de ese proyecto, también las que terminaron, con un interruptor para ver
-las sesiones activas de todos. Cada tarjeta muestra el perfil, estado, atención,
+las sesiones activas de todos. **solo activas** deja las sesiones que te necesitan (una aprobación,
+una pregunta, un turno terminado que no viste) o están trabajando, y saca las que esperan, las
+suspendidas y las que terminaron; la app lo recuerda. Cada tarjeta muestra el perfil, estado, atención,
 actividad, cronómetros, progreso, rama y las últimas 8 líneas de salida en texto plano (RPC
 `session.tail`, refrescadas al llegar eventos y como mucho cada 1,5 s por sesión). Pulsar una
 tarjeta abre la sesión; Esc o ⌘0 la cierran.

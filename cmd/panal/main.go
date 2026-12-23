@@ -80,8 +80,9 @@ Usage:
                                       report state/attention (from agent hooks)
   panal notify --from-hook claude|codex   read a hook payload (stdin / last arg)
   panal ack <sessionId>            mark a session's attention as seen
-  panal usage                      what the agents reported of their usage: plan limits
-                                      (Claude's 5-hour and weekly windows), context and cost
+  panal usage [--refresh]          what the agents reported of their usage: plan limits
+                                      (Claude's 5-hour and weekly windows), context and cost;
+                                      --refresh reads codex's files again first
   panal hermes connect|disconnect|status
                                    add / remove panal's hooks in Hermes Agent's config.yaml
                                       (Hermes asks to approve them the first time)
@@ -185,7 +186,7 @@ func run(args []string) error {
 	case "launch", "launches":
 		return cmdLaunch(ctx, c, rest)
 	case "usage":
-		return cmdUsage(ctx, c)
+		return cmdUsage(ctx, c, rest)
 	case "hermes":
 		return cmdHermes(ctx, c, rest)
 	case "diff":

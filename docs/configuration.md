@@ -16,6 +16,7 @@
 | sessions to restore and their scrollback | `~/.panal/sessions.json`, `~/.panal/scrollback/<id>.log` | `/x/…` |
 | messages between sessions | `~/.panal/messages.json` | `/x/messages.json` |
 | pull request reviews and the learnings reviewers proposed | `~/.panal/{reviews.json,learnings.json}` | `/x/…` |
+| each agent's newest plan usage | `~/.panal/usage-plans.json` | `/x/usage-plans.json` |
 | past sessions | `~/.panal/history/<id>.{json,txt}` | `/x/history/…` |
 
 - Directories are created with `0700` permissions and the socket with `0600`.
@@ -462,14 +463,18 @@ Claude Code hands its status line command the session's cost, how full its conte
 Pro and Max plans, how much of the plan's **5-hour** and **weekly** windows is used and when each
 starts over. panal reads that, so you see it without running `/usage`:
 
-- the bottom of the sidebar shows a small bar per window of each account's plan, for example
-  Claude `5h` 63 % and `wk` 21 %: amber from 75 %, red from 90 %; hover for when each window starts
-  over. It comes from the newest report of that agent's sessions, and a window that already started
-  over is no longer shown. Below the bars, `Sessions: $58.24 (estimated)` adds up what the open
-  sessions cost so far;
+- the bottom of the sidebar shows one line, `Used` and then each agent's mark with how much of its
+  plan is used, for example `✳ 59%  ⌀ 63%`: of its two windows, the one closest to its limit, amber
+  from 75 %, red from 90 %. Hover an agent for both windows and when each starts over, and `Used`
+  for what the open sessions cost so far (`Sessions: $58.24 (estimated)`). It comes from the newest
+  report of that agent, kept by the daemon (`usage-plans.json`) after its last session is gone and
+  across restarts; a window that already started over is no longer shown. **⟳** reads it again:
+  codex's from its files (no model is asked, no quota spent); Claude's comes with its sessions'
+  status line, so it shows the last one reported;
 - each session's row shows `ctx 42% · $12.30`: how full its context is and its cost so far
   (estimated by Claude Code at list price, not what your plan charges);
-- `panal usage` prints the same: each account's limits and each session's context and cost.
+- `panal usage` prints the same: each account's limits and each session's context and cost
+  (`--refresh`: like ⟳).
 
 How it works: a session panal starts gets a status line (`<panal> notify --statusline`, in the
 same `--settings` as the hooks) that reports the usage to the daemon and then **runs your own

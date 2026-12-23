@@ -736,6 +736,14 @@ func (c *Client) ForgeProject(ctx context.Context, projectID string, refresh boo
 	return r, err
 }
 
+// UsagePlans is the newest plan usage of each agent; refresh reads what
+// the agents wrote on disk again first.
+func (c *Client) UsagePlans(ctx context.Context, refresh bool) ([]protocol.Usage, error) {
+	var r protocol.UsagePlansResult
+	err := c.Call(ctx, protocol.MethodUsagePlans, protocol.UsagePlansParams{Refresh: refresh}, &r)
+	return r.Plans, err
+}
+
 // Learnings lists the learnings reviewers proposed (project id or name,
 // "" for all; state "" for all), newest first.
 func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]protocol.Learning, error) {

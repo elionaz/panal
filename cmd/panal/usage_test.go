@@ -22,7 +22,7 @@ func TestWriteUsage(t *testing.T) {
 		{ID: "c3", ProfileID: "shell"},
 	}
 	var out bytes.Buffer
-	if err := writeUsage(&out, ss, now); err != nil {
+	if err := writeUsage(&out, ss, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
@@ -40,7 +40,7 @@ func TestWriteUsage(t *testing.T) {
 	ss[0].Usage.FiveHour.ResetsAt = now.Add(-time.Second)
 	ss[0].Usage.Weekly = nil
 	ss = ss[:1]
-	if err := writeUsage(&out, ss, now); err != nil {
+	if err := writeUsage(&out, ss, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out.String(), "5-HOUR") {
@@ -51,15 +51,33 @@ func TestWriteUsage(t *testing.T) {
 	out.Reset()
 	codex := []protocol.SessionInfo{{ID: "d4", ProfileID: "codex", Usage: &protocol.Usage{Agent: "codex",
 		Weekly: &protocol.UsageWindow{UsedPct: 4, Minutes: 30 * 24 * 60, ResetsAt: now.Add(29 * 24 * time.Hour)}, At: now}}}
-	if err := writeUsage(&out, codex, now); err != nil {
+	if err := writeUsage(&out, codex, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "codex  -       4% of 30d (resets in 29d0h)") {
 		t.Errorf("30-day window:\n%s", out.String())
 	}
 
+	// What the daemon kept of an agent whose sessions are gone; a newer
+	// session report of the same agent wins.
 	out.Reset()
-	if err := writeUsage(&out, nil, now); err != nil || !strings.Contains(out.String(), "No usage reported yet") {
+	kept := []protocol.Usage{{Agent: "claude", FiveHour: &protocol.UsageWindow{UsedPct: 59}, At: now.Add(-time.Hour)}}
+	if err := writeUsage(&out, nil, kept, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "claude  59%") || strings.Contains(got, "SESSION") || strings.Contains(got, "No usage") {
+		t.Errorf("kept plan only:\n%s", got)
+	}
+	out.Reset()
+	if err := writeUsage(&out, codex, append(kept, protocol.Usage{Agent: "codex", Weekly: &protocol.UsageWindow{UsedPct: 1}, At: now.Add(-time.Hour)}), now); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "claude  59%") || !strings.Contains(got, "4% of 30d") {
+		t.Errorf("kept plans and a newer session report:\n%s", got)
+	}
+
+	out.Reset()
+	if err := writeUsage(&out, nil, nil, now); err != nil || !strings.Contains(out.String(), "No usage reported yet") {
 		t.Fatalf("empty: %q %v", out.String(), err)
 	}
 }

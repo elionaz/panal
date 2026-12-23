@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './api'
-import { overviewSessions } from './overview'
+import { isActive, overviewSessions } from './overview'
 
 const s = (id: string, projectId: string, state: string) => ({ id, projectId, state }) as unknown as Session
 
@@ -18,5 +18,21 @@ describe('overviewSessions', () => {
 
   it('shows the live sessions of every project with "all projects"', () => {
     expect(ids(overviewSessions(all, 'p1', true))).toEqual(['a', 'c', 'd'])
+  })
+})
+
+describe('isActive', () => {
+  const x = (state: string, extra: Partial<Session> = {}) => ({ id: 'x', projectId: 'p', state, ...extra }) as unknown as Session
+  it('keeps the sessions that work or need the user', () => {
+    expect(isActive(x('running'))).toBe(true)
+    expect(isActive(x('waiting_input'))).toBe(true)
+    expect(isActive(x('idle', { unread: true, attentionKind: 'done' }))).toBe(true)
+    expect(isActive(x('idle', { unread: true, attentionKind: 'permission' }))).toBe(true)
+  })
+  it('drops the idle, seen, suspended and exited ones', () => {
+    expect(isActive(x('idle'))).toBe(false)
+    expect(isActive(x('idle', { unread: false, attentionKind: 'done' }))).toBe(false)
+    expect(isActive(x('suspended'))).toBe(false)
+    expect(isActive(x('exited', { unread: true, attentionKind: 'error' }))).toBe(false)
   })
 })

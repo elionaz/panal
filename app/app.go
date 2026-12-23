@@ -1090,6 +1090,17 @@ func (a *App) Learnings(projectID string) ([]protocol.Learning, error) {
 	return nonNil(out), err
 }
 
+// UsagePlans is the newest plan usage of each agent's account (the
+// usage strip); refresh reads what the agents wrote on disk again first.
+func (a *App) UsagePlans(refresh bool) ([]protocol.Usage, error) {
+	var out []protocol.Usage
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.UsagePlans(ctx, refresh)
+		return err
+	})
+	return nonNil(out), err
+}
+
 // LearningDecide accepts (text: an edited wording), rejects or removes
 // a learning.
 func (a *App) LearningDecide(id string, accept bool, text string, remove bool) (protocol.Learning, error) {

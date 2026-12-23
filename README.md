@@ -62,9 +62,10 @@ It's all plain git and your own `gh` / `glab` login. Details in
   right-click the project) to rename the project, pick a color or put an emoji instead. **⏻ Close all
   sessions…** on a project's row ends all its sessions after two confirmations. Drop files (e.g. screenshots) on a terminal to type their paths;
   Claude Code attaches dropped images.
-- **Usage and plan limits**: a bar per window of Claude Code's and codex's plans (5-hour, weekly) at
-  the bottom of the sidebar (amber from 75 %, red from 90 %) with what the open sessions cost, and
-  each session's context and cost; your own Claude
+- **Usage and plan limits**: one line at the bottom of the sidebar, `Used` and each agent's mark
+  with how much of its plan is used (Claude Code's and codex's: the 5-hour or weekly window closest
+  to its limit, amber from 75 %, red from 90 %; hover for both and for what the open sessions cost,
+  ⟳ to read it again), and each session's context and cost; your own Claude
   status line keeps working. See [docs/configuration.md](docs/configuration.md#usage-and-plan-limits).
 - **Split panes**: show several sessions side by side or stacked (⌘D / ⌘⇧D), with draggable
   dividers; the layout is kept per project.

@@ -10,6 +10,9 @@ within a major version; before it, minor releases could include breaking changes
 
 ### Added
 
+- **Overview: only active**: a toggle that keeps the sessions that need you (an approval, a
+  question, a finished turn not seen yet) or are working, and hides the idle, suspended and exited
+  ones; remembered.
 - **Look after each session's context**: *Settings → General* (`usage.context_guard`,
   `usage.context_threshold`, 75% unless set). `warn` notifies once each time a session's context
   passes the threshold; `compact` types `/compact` into a Claude Code session once its turn ends
@@ -18,6 +21,14 @@ within a major version; before it, minor releases could include breaking changes
 - **A compacted Claude conversation gets back what panal knows of the session**: its task (first
   and latest prompt), folder and branch, pull request and panal's review, with its standing
   instructions, whatever compacted it.
+
+### Changed
+
+- **The agents' usage is one line at the foot of the sidebar**: `Used`, each agent's mark and how
+  much of its plan is used (the window closest to its limit; hover for both and when they start
+  over, and on `Used` for the sessions' cost), and **⟳** to read it again (codex's from its files,
+  no quota spent). An agent's plan usage stays after its last session is gone and across daemon
+  restarts (`usage-plans.json`); `panal usage` shows it too, and takes `--refresh`.
 
 ## [1.11.0] - 2026-12-15
 

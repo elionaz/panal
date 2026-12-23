@@ -382,6 +382,10 @@ export function UpdaterState() {
   return window['go']['main']['App']['UpdaterState']();
 }
 
+export function UsagePlans(arg1) {
+  return window['go']['main']['App']['UsagePlans'](arg1);
+}
+
 export function WatchBrowser(arg1) {
   return window['go']['main']['App']['WatchBrowser'](arg1);
 }

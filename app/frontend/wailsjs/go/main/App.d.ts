@@ -200,6 +200,8 @@ export function UpdateProject(arg1:protocol.ProjectUpdateParams):Promise<project
 
 export function UpdaterState():Promise<main.UpdaterState>;
 
+export function UsagePlans(arg1:boolean):Promise<Array<protocol.Usage>>;
+
 export function WatchBrowser(arg1:string):Promise<void>;
 
 export function WindowFocus(arg1:boolean):Promise<void>;

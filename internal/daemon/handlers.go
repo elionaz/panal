@@ -207,6 +207,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.forgeProject(p)
+	case protocol.MethodUsagePlans:
+		p, err := decode[protocol.UsagePlansParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.usagePlans(p)
 	case protocol.MethodLearningList:
 		p, err := decode[protocol.LearningListParams](req.Params)
 		if err != nil {
@@ -276,6 +282,7 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 		// Fields a (possibly older) client does not send keep their
 		// current values.
 		st, _ := settings.Load(s.cfg.Paths.Settings())
+		usageWas := st.Usage.Enabled
 		if len(req.Params) > 0 {
 			if err := json.Unmarshal(req.Params, &st); err != nil {
 				return nil, fmt.Errorf("bad params: %w", err)
@@ -290,6 +297,10 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 		// What was written, normalized (e.g. an unknown ui.language is auto).
 		if saved, err := settings.Load(s.cfg.Paths.Settings()); err == nil {
 			st = saved
+		}
+		if st.Usage.Enabled != usageWas {
+			// The usage strip shows the plans again, or nothing.
+			s.bus.publish(protocol.Event{Type: protocol.EventUsagePlans, At: time.Now().UTC()})
 		}
 		return st, nil
 

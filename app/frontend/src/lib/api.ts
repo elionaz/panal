@@ -4,6 +4,7 @@ import type { ProjectPatch } from './badge'
 import type { forge, gitx, history, main, profile, project, protocol, settings } from '../../wailsjs/go/models'
 import { hasKey, t, type Params } from './i18n.svelte'
 import type { Message } from './messages'
+import type { Usage } from './usage'
 
 // Plain data (the generated classes carry a convertValues helper we never use).
 export type Project = Omit<project.Project, 'convertValues'>
@@ -117,6 +118,7 @@ export interface DaemonEvent extends Live {
     | 'review.changed'
     | 'learning.changed'
     | 'forge.project.changed'
+    | 'usage.plans.changed'
   sessionId: string
   /** The session's display name (session.renamed: the new one; absent: reset). */
   sessionName?: string
@@ -295,6 +297,8 @@ export const api = {
   /** branch: another branch the session worked on ('' = the one it is on). */
   forgeStatus: (sessionId: string, worktreeId: string, branch = ''): Promise<ForgeStatus> =>
     App.ForgeStatus(sessionId, worktreeId, branch),
+  /** Each agent's newest plan usage the daemon kept; refresh reads what the agents wrote again. */
+  usagePlans: (refresh = false): Promise<Usage[]> => App.UsagePlans(refresh) as Promise<Usage[]>,
   learnings: (projectId = ''): Promise<Learning[]> => App.Learnings(projectId),
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
