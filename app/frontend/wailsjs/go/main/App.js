@@ -90,6 +90,10 @@ export function ForgeMerge(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
   return window['go']['main']['App']['ForgeMerge'](arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 }
 
+export function ForgeNeeds(arg1) {
+  return window['go']['main']['App']['ForgeNeeds'](arg1);
+}
+
 export function ForgeProject(arg1, arg2) {
   return window['go']['main']['App']['ForgeProject'](arg1, arg2);
 }

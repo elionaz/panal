@@ -371,3 +371,27 @@ suspendidas y las que terminaron; la app lo recuerda. Cada tarjeta muestra el pe
 actividad, cronómetros, progreso, rama y las últimas 8 líneas de salida en texto plano (RPC
 `session.tail`, refrescadas al llegar eventos y como mucho cada 1,5 s por sesión). Pulsar una
 tarjeta abre la sesión; Esc o ⌘0 la cierran.
+
+### Me necesita
+
+**Me necesita**, debajo de la vista general en la barra lateral (con cuántas cosas esperan), junta
+de todos los proyectos lo que te toca:
+
+- **Agentes esperando**: primero las sesiones que piden una aprobación o una respuesta, después los
+  turnos terminados y los errores que no viste. Pulsar una la abre.
+- **Pull requests para arreglar**: los pull requests abiertos de panal (la rama de una sesión o
+  worktree, o uno que panal revisó) con checks en rojo, conflictos o cambios pedidos (en el
+  servidor, o por el revisor de panal en el commit del pull request). **Corregir** manda lo que
+  encontró el revisor a un agente; **Abrir** va a los cambios de la sesión (o del worktree).
+- **Listos para mergear**: no son borrador, checks en verde (o sin checks), nada los bloquea en el
+  servidor, no piden revisión, y la revisión de panal, si hubo, los aprobó en su commit.
+  **Mergear…** abre los cambios, donde se mergea el pull request.
+
+Los pull requests con checks corriendo o una revisión en curso esperan hasta que te toque. Los de
+otras personas siguen en los [pull requests del proyecto](worktrees.md#pull-requests-del-proyecto).
+↻ vuelve a preguntar a los servidores de código; si no, la lista sigue el refresco de 2 minutos. Esc
+la cierra.
+
+Cada sesión con un pull request muestra su **etapa** en la segunda línea: `PR #12` (abierto, nada
+para ti todavía), `✗ arreglar`, `✓ listo` o `mergeado`; el tooltip dice por qué, y pulsarla abre
+los cambios de la sesión.

@@ -13,6 +13,7 @@
     errorMessage,
     rememberedMode,
     sessionTitle,
+    type ForgeProjectItem,
     type Profile,
     type Project,
     type ProjectGit,
@@ -52,6 +53,8 @@
     type UsageWindow,
   } from './usage'
   import { branchParts } from './branch'
+  import { failReasons, sessionStage, type Stage } from './needs'
+  import { prRef } from './forge'
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
   import { clampSidebar, loadSidebarWidth, saveSidebarWidth, SIDEBAR_DEFAULT } from './sidebarwidth'
@@ -124,6 +127,15 @@
     onOpenGrid: (projectId?: string) => void
     /** The overview of every project is open (its row is highlighted). */
     overviewOpen?: boolean
+    /** "Needs me": how many things wait for the user, panal's open and
+     * merged pull requests (each session's stage), whether the view is
+     * open, opening it, and opening a pull request's session changes. */
+    needsCount?: number
+    needOpen?: ForgeProjectItem[]
+    needMerged?: ForgeProjectItem[]
+    needsView?: boolean
+    onOpenNeeds?: () => void
+    onOpenSessionChanges?: (it: ForgeProjectItem) => void
     /** Current time (ms), ticking once per second, for the timers. */
     now: number
   }
@@ -148,6 +160,12 @@
     onCloseAll,
     onAddProject,
     overviewOpen = false,
+    needsCount = 0,
+    needOpen = [],
+    needMerged = [],
+    needsView = false,
+    onOpenNeeds,
+    onOpenSessionChanges,
     onRemoveProject,
     onReorderProjects,
     onUpdateProject,
@@ -427,6 +445,21 @@
   }
 
   /** The ±N tooltip: a session in the project folder shares it with the others there. */
+  /** A session's stage chip: its pull request and where it stands. */
+  function stageText(stage: Stage, it: ForgeProjectItem): string {
+    const ref = prRef(it.pr.url.includes('/-/merge_requests/') ? 'gitlab' : 'github', it.pr.number)
+    return stage === 'pr' ? ref : `${ref} · ${t(`stage.${stage}`)}`
+  }
+  function stageTitle(stage: Stage, it: ForgeProjectItem): string {
+    const why =
+      stage === 'failing'
+        ? failReasons(it)
+            .map((r) => (r === 'checks' ? t('pr.checks.failing', { n: it.pr.checks.failed || 1 }) : t(`needs.reason.${r}`)))
+            .join(' · ')
+        : t(`stage.${stage}Hint`)
+    return `${it.pr.title}\n${why}`
+  }
+
   function changesTitle(s: Session): string {
     const n = s.git?.files ?? 0
     const others = inProjectFolder(s) ? folderSharers(sessions, s.projectId, s.id) : []
@@ -572,6 +605,13 @@
       <span class="overview-label">{t('sidebar.overviewLabel')}</span>
       <kbd>{keyLabel('⌘0')}</kbd>
     </button>
+    {#if onOpenNeeds}
+      <button class="overview needs" class:active={needsView} title={t('needs.hint')} onclick={() => onOpenNeeds()}>
+        <span class="overview-icon">◎</span>
+        <span class="overview-label">{t('needs.title')}</span>
+        {#if needsCount}<span class="needs-count">{needsCount}</span>{/if}
+      </button>
+    {/if}
   </div>
 
   {#if suspendedCount}
@@ -824,6 +864,7 @@
               {@const timer = shortTimer(s, now)}
               {@const prog = s.state !== 'exited' ? progressOf(s) : undefined}
               {@const head = s.mode === 'worktree' && s.branch ? s.git?.head || s.branch : s.git?.head}
+              {@const stg = s.state === 'exited' ? null : sessionStage(s, needOpen, needMerged)}
               <li class:child={row.child}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -947,12 +988,22 @@
                       >
                     {/if}
                   </div>
-                  {#if head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
+                  {#if stg || head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
                     <div class="sub">
                       {#if s.mode === 'worktree' && s.branch}
                         <span class="chip" title={branchTitle(s)}>{@render branchText(s.git?.head || s.branch)}</span>
                       {:else if s.git?.head}
                         <span class="chip same" title={t('sidebar.folderBranch', { branch: s.git.head })}>{@render branchText(s.git.head)}</span>
+                      {/if}
+                      {#if stg}
+                        <button
+                          class="stage st-{stg.stage}"
+                          title={stageTitle(stg.stage, stg.item)}
+                          onclick={(e) => {
+                            e.stopPropagation()
+                            onOpenSessionChanges?.(stg.item)
+                          }}>{stageText(stg.stage, stg.item)}</button
+                        >
                       {/if}
                       {#if s.model}<span class="model" title={t('sidebar.model', { model: s.model })}>{head ? '· ' : ''}{prettyModel(s.model)}</span>{/if}
                       <span class="grow"></span>
@@ -1194,6 +1245,39 @@
     font: inherit;
     font-size: 11px;
     color: var(--muted);
+  }
+  .needs-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 16%, transparent);
+  }
+  .stage {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    color: var(--fg-dim);
+    background: var(--hover);
+  }
+  .stage:hover {
+    text-decoration: underline;
+  }
+  .stage.st-failing {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+  }
+  .stage.st-ready {
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 12%, transparent);
+  }
+  .stage.st-merged {
+    color: var(--purple, var(--accent));
   }
   .projects {
     flex: 1;

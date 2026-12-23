@@ -744,6 +744,14 @@ func (c *Client) UsagePlans(ctx context.Context, refresh bool) ([]protocol.Usage
 	return r.Plans, err
 }
 
+// ForgeNeeds is every project's pull requests of panal's (forge.needs);
+// refresh asks the hosts again.
+func (c *Client) ForgeNeeds(ctx context.Context, refresh bool) (protocol.ForgeNeeds, error) {
+	var r protocol.ForgeNeeds
+	err := c.Call(ctx, protocol.MethodForgeNeeds, protocol.ForgeNeedsParams{Refresh: refresh}, &r)
+	return r, err
+}
+
 // Learnings lists the learnings reviewers proposed (project id or name,
 // "" for all; state "" for all), newest first.
 func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]protocol.Learning, error) {

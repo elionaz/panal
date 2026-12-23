@@ -368,8 +368,12 @@ solo se publica como comentario. Arriba está el revisor del proyecto: qué est�
 automático, revisando #N), su agente y rondas, interruptores de revisiones automáticas y mergear si
 se aprueba para este proyecto (↺ vuelve a los ajustes generales) y los aprendizajes que esperan tu
 decisión. La lista se le pide al servidor como mucho una vez por minuto (↻ vuelve a preguntar);
-mientras el proyecto tiene sesiones de agente abiertas, panal mantiene al día el contador de la
-barra lateral. Por el socket, `forge.project`.
+cada 2 minutos, mientras el proyecto tiene sesiones de agente abiertas, un revisor automático o un
+pull request abierto de panal (la rama de una sesión o worktree, o uno que panal revisó), panal
+vuelve a preguntar y avisa a la app cuando cambia la cantidad o lo que muestra alguno (su commit,
+checks, conflictos, la revisión del servidor): el contador de la barra lateral, la vista
+[Me necesita](attention-and-activity.md#me-necesita) y la etapa de cada sesión quedan al día. Por
+el socket, `forge.project`, y `forge.needs` para los pull requests de panal de todos los proyectos.
 
 Una carpeta de proyecto que no es un repositorio git pero tiene algunos en sus subcarpetas directas
 (por ejemplo `ios/`, `android/` y `api/`, cada uno con su remoto; sin contar carpetas ocultas ni

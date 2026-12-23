@@ -1080,6 +1080,17 @@ func (a *App) ForgeProject(projectID string, refresh bool) (protocol.ForgeProjec
 	return out, err
 }
 
+// ForgeNeeds is every project's pull requests of panal's (the "Needs me"
+// view and each session's stage); refresh asks the hosts again.
+func (a *App) ForgeNeeds(refresh bool) (protocol.ForgeNeeds, error) {
+	var out protocol.ForgeNeeds
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ForgeNeeds(ctx, refresh)
+		return err
+	})
+	return out, err
+}
+
 // Learnings lists the learnings reviewers proposed (projectID "" for all).
 func (a *App) Learnings(projectID string) ([]protocol.Learning, error) {
 	var out []protocol.Learning
