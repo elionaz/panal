@@ -367,7 +367,7 @@ export const es: Dict = {
   'grid.allProjects': 'todos los proyectos',
   'grid.activeOnly': 'solo activas',
   'grid.activeOnlyTitle': 'Solo las sesiones que te necesitan (una aprobación, una pregunta, un turno terminado) o están trabajando',
-  'grid.emptyActive': 'Ninguna sesión te necesita ni está trabajando ({n} en espera).',
+  'grid.emptyActive': 'Ninguna sesión te necesita ni está trabajando ({n} ocultas).',
   'grid.showAll': 'Ver todas',
   'grid.close': 'Cerrar (Esc / ⌘0)',
   'grid.empty': 'No hay sesiones activas.',

@@ -64,9 +64,11 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   poner un emoji en su lugar. **⏻ Cerrar todas las sesiones…** en la fila del proyecto termina
   todas sus sesiones tras dos confirmaciones. Suelta archivos (p. ej. capturas) en una terminal
   para escribir sus rutas; Claude Code adjunta las imágenes soltadas.
-- **Uso y límites del plan**: una barra por cada bloque del plan de Claude Code y de codex (5 horas,
-  semanal) al pie de la barra lateral (en ámbar desde el 75 %, en rojo desde el 90 %) con lo que llevan
-  las sesiones abiertas, y el contexto y costo de cada sesión; tu propia línea de estado de Claude sigue funcionando. Ver
+- **Uso y límites del plan**: una línea al pie de la barra lateral, `Usado` y la marca de cada
+  agente con cuánto de su plan lleva usado (Claude Code y codex: el bloque de 5 horas o semanal más
+  cerca de su límite, en ámbar desde el 75 %, en rojo desde el 90 %; pasando el mouse, los dos
+  bloques y lo que llevan las sesiones abiertas; ⟳ lo vuelve a leer), y el contexto y costo de cada
+  sesión; tu propia línea de estado de Claude sigue funcionando. Ver
   [docs/es/configuration.md](docs/es/configuration.md#uso-y-límites-del-plan).
 - **Paneles divididos**: varias sesiones lado a lado o apiladas (⌘D / ⌘⇧D), con divisores que se
   arrastran; la disposición se guarda por proyecto.

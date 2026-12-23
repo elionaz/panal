@@ -118,6 +118,8 @@
      * reading it again (the ⟳ of the usage line). */
     keptPlans?: Usage[]
     onRefreshUsage?: () => Promise<void>
+    /** usage.enabled: the line shows (with its ⟳) before any report. */
+    usageOn?: boolean
     /** Opens the grid overview (focused on a project when given). */
     onOpenGrid: (projectId?: string) => void
     /** The overview of every project is open (its row is highlighted). */
@@ -160,6 +162,7 @@
     onOpenPRs,
     keptPlans = [],
     onRefreshUsage,
+    usageOn = false,
     onOpenGrid,
     now,
     worktrees,
@@ -1052,7 +1055,7 @@
     {/each}
   </div>
 
-  {#if plans.length || spent !== null}
+  {#if plans.length || spent !== null || (usageOn && onRefreshUsage)}
     <div class="usage">
       <span class="used" title={spent !== null ? `${t('usage.totalCost', { cost: usd(spent) })}\n${t('usage.totalCostTitle')}` : ''}
         >{t('usage.used')}</span

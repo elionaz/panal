@@ -401,8 +401,12 @@ func (s *Server) serveConn(conn net.Conn) {
 		switch req.Method {
 		case protocol.MethodDaemonShutdown:
 			// Needs the connection (to identify the peer).
-			result, err := s.handleShutdown(conn, req)
-			if werr := writeResponse(conn, req.ID, result, err); werr != nil {
+			result, stop, err := s.handleShutdown(conn, req)
+			werr := writeResponse(conn, req.ID, result, err)
+			if stop != nil {
+				stop() // even when the reply could not be written
+			}
+			if werr != nil {
 				return
 			}
 			continue

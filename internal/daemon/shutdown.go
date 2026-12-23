@@ -15,24 +15,28 @@ import (
 // session is alive, so a stray `panal stop` (a test cleanup aimed at the
 // wrong daemon…) cannot take live work down. Every request is logged with
 // the requesting process. Signals (SIGTERM/SIGINT) bypass this: that is the
-// OS asking.
-func (s *Server) handleShutdown(conn net.Conn, req protocol.Request) (any, error) {
+// OS asking. An accepted request returns stop, which the caller runs once
+// the reply is written: stopping first could close the connection before
+// it (the client then reads EOF instead of "ok").
+func (s *Server) handleShutdown(conn net.Conn, req protocol.Request) (result any, stop func(), err error) {
 	p, err := decode[protocol.ShutdownParams](req.Params)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	attrs := append(peerAttrs(conn), "force", p.Force)
 	live := s.liveSessions()
 	if !p.Force && len(live) > 0 {
 		s.log.Warn("daemon.shutdown refused: live sessions", append(attrs, "live", len(live))...)
-		return nil, liveSessionsError(live)
+		return nil, nil, liveSessionsError(live)
 	}
 	s.log.Info("daemon.shutdown accepted", append(attrs, "live", len(live))...)
-	s.stopOnce.Do(func() {
-		s.stopAttrs = attrs
-		close(s.stop)
-	})
-	return map[string]any{"ok": true}, nil
+	stop = func() {
+		s.stopOnce.Do(func() {
+			s.stopAttrs = attrs
+			close(s.stop)
+		})
+	}
+	return map[string]any{"ok": true}, stop, nil
 }
 
 // liveSessions lists the sessions with a running process (not exited nor

@@ -120,6 +120,8 @@
   let prCounts = $state<Record<string, number>>({})
   /** Each agent's plan usage as the daemon kept it (usage.plans). */
   let keptPlans = $state<Usage[]>([])
+  /** usage.enabled: the usage line (and its ⟳) shows even before any report. */
+  let usageOn = $state(false)
   async function loadPlans(refresh = false) {
     // Quietly: an older daemon doesn't know usage.plans.
     try {
@@ -635,6 +637,7 @@
       .then((st) => {
         defaultMode = st.git?.defaultMode === 'same' ? 'same' : 'worktree'
         defaultAutoMessages = st.messages?.autoDeliver ?? true
+        usageOn = st.usage?.enabled ?? true
         setLangSetting(st.ui?.language)
         setAppearance(st.ui?.appearance)
         setTermPrefs(st.terminal)
@@ -1001,6 +1004,11 @@
         break
       case 'usage.plans.changed':
         void loadPlans()
+        // Also sent when usage.enabled changes.
+        void api
+          .getSettings()
+          .then((st) => (usageOn = st.usage?.enabled ?? true))
+          .catch(() => {})
         break
       case 'forge.project.changed':
         if (ev.projectId && ev.prCount !== undefined) prCounts = { ...prCounts, [ev.projectId]: ev.prCount }
@@ -1232,6 +1240,7 @@
     })}
     {prCounts}
     {keptPlans}
+    {usageOn}
     onRefreshUsage={() => loadPlans(true)}
     onOpenPRs={leavingSettings((id: string) => {
       historyOpen = false
@@ -1545,6 +1554,7 @@
         onSettings={(st) => {
           defaultMode = st.git?.defaultMode === 'same' ? 'same' : 'worktree'
           defaultAutoMessages = st.messages?.autoDeliver ?? true
+          usageOn = st.usage?.enabled ?? true
         }}
         onInstall={(id) => void installAgent(id)}
         onClose={closeSettings}

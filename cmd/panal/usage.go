@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/elionaz/panal/internal/apierr"
 	"github.com/elionaz/panal/internal/client"
 	"github.com/elionaz/panal/internal/protocol"
 )
@@ -34,8 +35,17 @@ func cmdUsage(ctx context.Context, c *client.Client, args []string) error {
 	if err != nil {
 		return err
 	}
-	// An older daemon doesn't know usage.plans: its sessions' reports only.
-	kept, _ := c.UsagePlans(ctx, refresh)
+	kept, err := c.UsagePlans(ctx, refresh)
+	if err != nil {
+		// An older daemon doesn't know usage.plans: its sessions' reports
+		// only (and --refresh can't be done: said so).
+		if code, _, _ := apierr.Code(err); code != apierr.UnknownMethod {
+			return err
+		}
+		if refresh {
+			fmt.Fprintln(os.Stderr, "panal: this daemon can't read the usage again (--refresh); restart it to update it")
+		}
+	}
 	return writeUsage(os.Stdout, ss, kept, time.Now())
 }
 

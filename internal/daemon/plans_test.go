@@ -86,11 +86,16 @@ func TestUsagePlans(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(day, "rollout-2026-x-019b-a.jsonl"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// Written by codex 3 hours ago: the refresh keeps that time, not its own.
+	old := time.Now().Add(-3 * time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(filepath.Join(day, "rollout-2026-x-019b-a.jsonl"), old, old); err != nil {
+		t.Fatal(err)
+	}
 	if u := planOf(t, c, false, "codex"); u != nil {
 		t.Fatalf("codex plan without a refresh %+v", u)
 	}
-	if u := planOf(t, c, true, "codex"); u == nil || u.FiveHour == nil || u.FiveHour.UsedPct != 63 {
-		t.Fatalf("codex plan after a refresh %+v", u)
+	if u := planOf(t, c, true, "codex"); u == nil || u.FiveHour == nil || u.FiveHour.UsedPct != 63 || !u.At.Equal(old) {
+		t.Fatalf("codex plan after a refresh %+v, want written at %v", u, old)
 	}
 	stop()
 

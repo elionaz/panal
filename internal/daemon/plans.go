@@ -100,8 +100,10 @@ func (s *Server) usagePlans(p protocol.UsagePlansParams) (protocol.UsagePlansRes
 	}
 	if p.Refresh {
 		if u, ok := hooks.CodexLatestUsage(hooks.CodexHome(), time.Now()); ok {
-			if u, ok := normUsage(u, time.Now().UTC()); ok {
-				s.notePlan(u)
+			// Stamped with when codex wrote it, not now: it may be days old,
+			// and a session's newer report is not replaced by it.
+			if n, ok := normUsage(u, cmpTime(u.At, time.Now().UTC())); ok {
+				s.notePlan(n)
 			}
 		}
 	}
@@ -124,4 +126,12 @@ func liveWindow(w *protocol.UsageWindow, now time.Time) *protocol.UsageWindow {
 		return nil
 	}
 	return w
+}
+
+// cmpTime is t, or def when t is zero.
+func cmpTime(t, def time.Time) time.Time {
+	if t.IsZero() {
+		return def
+	}
+	return t
 }

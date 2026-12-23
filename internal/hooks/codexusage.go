@@ -62,7 +62,8 @@ func CodexRollout(home, thread string, now time.Time) string {
 
 // CodexLatestUsage is the account's plan usage as codex last wrote it:
 // from the newest rollout files of the last week's folders (the
-// conversation that last talked to the model, whichever it was). It lets a
+// conversation that last talked to the model, whichever it was), stamped
+// with when that file was last written. It lets a
 // codex session show its plan limits before its first turn ends.
 func CodexLatestUsage(home string, now time.Time) (protocol.Usage, bool) {
 	if home == "" {
@@ -87,6 +88,7 @@ func CodexLatestUsage(home string, now time.Time) (protocol.Usage, bool) {
 			break
 		}
 		if u, ok := CodexUsage(f.path); ok {
+			u.At = f.mod.UTC() // when codex wrote it
 			return u, true
 		}
 	}

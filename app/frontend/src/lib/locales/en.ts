@@ -389,7 +389,7 @@ export const en = {
   'grid.allProjects': 'all projects',
   'grid.activeOnly': 'only active',
   'grid.activeOnlyTitle': 'Only the sessions that need you (an approval, a question, a finished turn) or are working',
-  'grid.emptyActive': 'No session needs you or is working ({n} idle).',
+  'grid.emptyActive': 'No session needs you or is working ({n} hidden).',
   'grid.showAll': 'Show all',
   'grid.close': 'Close (Esc / ⌘0)',
   'grid.empty': 'No active sessions.',
