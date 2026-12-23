@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-23
+
 ### Added
 
 - **Needs me**: a sidebar row (with how many things wait) that lists across projects what is your
@@ -965,7 +967,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/elionaz/panal/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/elionaz/panal/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/elionaz/panal/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/elionaz/panal/compare/v1.9.0...v1.10.0
