@@ -188,7 +188,9 @@ program):
 [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with
 *Repository access → Only select repositories → elionaz/homebrew-tap* and the permission
 *Contents: Read and write* (nothing else). Store it with `gh secret set HOMEBREW_TAP_TOKEN` and
-renew it before it expires.
+renew it before it expires. If it expired and the cask step failed, renew it and re-run the failed
+job (`gh run rerun <run id> --failed`): the release is already published, so the re-run keeps its
+assets and points the cask at the zip that was published.
 
 ### Dry runs
 

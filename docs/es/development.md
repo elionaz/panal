@@ -191,7 +191,9 @@ Program):
 [token personal fine-grained](https://github.com/settings/personal-access-tokens/new) con
 *Repository access → Only select repositories → elionaz/homebrew-tap* y el permiso
 *Contents: Read and write* (nada más). Guárdalo con `gh secret set HOMEBREW_TAP_TOKEN` y renuévalo
-antes de que caduque.
+antes de que caduque. Si caducó y falló el paso del cask, renuévalo y vuelve a correr el job que
+falló (`gh run rerun <run id> --failed`): el release ya está publicado, así que la nueva corrida
+deja sus archivos como están y el cask apunta al zip que se publicó.
 
 ### Pruebas en seco
 

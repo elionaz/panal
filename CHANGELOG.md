@@ -8,6 +8,12 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Fixed
+
+- Re-running a release whose last step failed (an expired Homebrew tap token) no longer stops at
+  "release already exists": it keeps the published assets and updates the cask with the zip that
+  was published.
+
 ## [1.12.0] - 2026-12-22
 
 ### Added

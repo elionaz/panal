@@ -256,6 +256,7 @@ jobs:
           cat "$RUNNER_TEMP/notes.md"
 
       - name: Publish GitHub release
+        id: publish
         if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,6 +265,27 @@ jobs:
           NOTARIZED: ${{ steps.build.outputs.notarized }}
           SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
         run: |
+          # A re-run (`gh run rerun --failed`, e.g. after renewing an expired
+          # HOMEBREW_TAP_TOKEN) rebuilds everything, but the release is
+          # already out: its assets are left alone, and the cask points at
+          # the zip that was published, not at this run's rebuild. A draft
+          # is not published: one left by an interrupted `gh release create`
+          # (cancelled job, timeout, lost runner) is removed and created again.
+          draft=$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null || true)
+          if [ "$draft" = true ]; then
+            echo "::warning::v$VERSION has a leftover draft release (an interrupted run): deleting it and publishing again"
+            gh release delete "v$VERSION" --yes
+          elif [ "$draft" = false ]; then
+            sha=$(gh release download "v$VERSION" -p checksums.txt -O - |
+              awk -v f="panal-$VERSION-macos-universal.zip" '$2 == f { print $1 }')
+            if [[ ! $sha =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::v$VERSION is already published but its checksums.txt has no sha256 for panal-$VERSION-macos-universal.zip"
+              exit 1
+            fi
+            echo "zip_sha256=$sha" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$VERSION is already published: its assets are kept; the cask uses its zip ($sha)"
+            exit 0
+          fi
           gen=()
           if [ "$GENERATE_NOTES" = true ]; then gen=(--generate-notes); fi
           # appcast.xml as a release asset is what SUFeedURL
@@ -295,7 +317,8 @@ jobs:
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           VERSION: ${{ steps.ver.outputs.version }}
-          ZIP_SHA256: ${{ steps.build.outputs.zip_sha256 }}
+          # The published zip's (a re-run of a published release), else this run's.
+          ZIP_SHA256: ${{ steps.publish.outputs.zip_sha256 || steps.build.outputs.zip_sha256 }}
           SIGNED: ${{ steps.build.outputs.signed }}
         run: |
           tap="$RUNNER_TEMP/homebrew-tap"
