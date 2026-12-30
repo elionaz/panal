@@ -56,8 +56,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
   Gemini, Cursor, Copilot, aider, Amp, goose, Qwen, Crush, Kiro, Hermes, shell) detects which ones
   are installed, and any other command becomes an agent with a few lines in `profiles.yaml`.
 - **Projects and sessions** in a sidebar: each project is a folder and each session is a terminal
-  (xterm.js) running an agent or a shell, with its model (*Opus 5.5*) and its branch. Double-click
-  a session to give it a name; drag projects
+  (xterm.js) running an agent or a shell, with its agent's mark (the model in its tooltip) and its
+  branch; each project's sessions hang from a line in its color, and the button by **Projects**
+  collapses or expands them all (remembered). Double-click a session to give it a name; drag projects
   and sessions to reorder them. Each project has a badge with its initials and a color; click it (or
   right-click the project) to rename the project, pick a color or put an emoji instead. **⏻ Close all
   sessions…** on a project's row ends all its sessions after two confirmations. Drop files (e.g. screenshots) on a terminal to type their paths;

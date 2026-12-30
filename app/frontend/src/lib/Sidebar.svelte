@@ -29,7 +29,7 @@
   import ProgressBar from './ProgressBar.svelte'
   import ProjectBadge from './ProjectBadge.svelte'
   import ProjectCustomize from './ProjectCustomize.svelte'
-  import type { ProjectPatch } from './badge'
+  import { projectColor, type ProjectPatch } from './badge'
   import { dropSlot, moveTo } from './reorder'
   import { SHELL_PROFILE, folderSharers, inProjectFolder, joinNames } from './shared'
   import { arrange, topLevel } from './handoff'
@@ -57,6 +57,7 @@
   import { prRef } from './forge'
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
+  import { collapseAllNext, loadCollapsed, saveCollapsed } from './sidebarcollapse'
   import { clampSidebar, loadSidebarWidth, saveSidebarWidth, SIDEBAR_DEFAULT } from './sidebarwidth'
 
   /** Who started a session that the user did not: a bot, or panal's reviewer. */
@@ -187,7 +188,16 @@
     onOpenWorktree,
   }: Props = $props()
 
-  let collapsed = $state<Record<string, boolean>>({})
+  /** Collapsed projects, remembered across restarts (sidebarcollapse.ts). */
+  let collapsed = $state<Record<string, boolean>>(loadCollapsed())
+  $effect(() => {
+    // Not before the projects load: that would forget every one of them.
+    if (projects.length)
+      saveCollapsed(
+        collapsed,
+        projects.map((p) => p.id),
+      )
+  })
   /** The project whose customize popover is open. */
   let customizing = $state<string | null>(null)
 
@@ -310,6 +320,17 @@
     }
     return m
   })
+  /** The "Projects" header's button: collapse all while any project with
+   * sessions is open, otherwise expand them all. */
+  const allNext = $derived(
+    collapseAllNext(
+      collapsed,
+      projects.filter((p) => byProject.get(p.id)?.length).map((p) => p.id),
+    ),
+  )
+  function toggleAll() {
+    collapsed = allNext === 'collapse' ? Object.fromEntries(projects.map((p) => [p.id, true])) : {}
+  }
 
   /** Sessions whose earlier ones (continued with another agent) are shown. */
   let expanded = $state<Record<string, boolean>>({})
@@ -642,6 +663,25 @@
   {/if}
 
   <div class="projects">
+    {#if projects.length >= 2 || sessions.length}
+      <div class="projects-head">
+        <span>{t('sidebar.projects')}</span>
+        <button
+          class="collapse-all"
+          title={t(allNext === 'collapse' ? 'sidebar.collapseAll' : 'sidebar.expandAll')}
+          aria-label={t(allNext === 'collapse' ? 'sidebar.collapseAll' : 'sidebar.expandAll')}
+          onclick={toggleAll}
+        >
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            {#if allNext === 'collapse'}
+              <path d="M3.5 1.5 6 4l2.5-2.5M3.5 10.5 6 8l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            {:else}
+              <path d="M3.5 4 6 1.5 8.5 4M3.5 8 6 10.5 8.5 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            {/if}
+          </svg>
+        </button>
+      </div>
+    {/if}
     {#each projects as p, pi (p.id)}
       {@const list = byProject.get(p.id) ?? []}
       {@const pending = list.filter(needsAttention).length}
@@ -875,7 +915,7 @@
 
         {#if !collapsed[p.id]}
           {@const rows = arrange(list, expanded)}
-          <ul class="sessions">
+          <ul class="sessions" style:--c={`var(--${projectColor(p)})`}>
             {#each rows as row, i (row.s.id)}
               {@const s = row.s}
               {@const timer = shortTimer(s, now)}
@@ -967,6 +1007,7 @@
                     {/if}
                     <span class="grow"></span>
                     {#if showsState(s)}<span class="state {badgeClass(s)}">{stateLabel(s)}</span>{/if}
+                    {#if timer.text}<span class="timer" class:stalled={timer.stalled}>{timer.text}</span>{/if}
                     {#if s.state === 'suspended'}
                       <button
                         class="resume"
@@ -1006,7 +1047,7 @@
                       >
                     {/if}
                   </div>
-                  {#if stg || head || timer.text || agent || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
+                  {#if stg || head || agent || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
                     <div class="sub">
                       {#if s.mode === 'worktree' && s.branch}
                         <span class="chip" title={branchTitle(s)}>{@render branchText(s.git?.head || s.branch)}</span>
@@ -1028,7 +1069,7 @@
                       {#if s.usage && (s.usage.contextPct !== undefined || s.usage.costUsd !== undefined)}
                         {@const u = s.usage}
                         <span class="ctx" class:warn={u.contextPct !== undefined && usageLevel(u.contextPct) !== 'ok'} title={sessionUsageTitle(u)}
-                          >{[u.contextPct !== undefined ? t('usage.ctx', { pct: pct(u.contextPct) }) : '', u.costUsd !== undefined ? usd(u.costUsd) : '']
+                          >{[u.contextPct !== undefined ? t('usage.ctxShort', { pct: pct(u.contextPct) }) : '', u.costUsd !== undefined ? usd(u.costUsd) : '']
                             .filter(Boolean)
                             .join(' · ')}</span
                         >
@@ -1054,7 +1095,6 @@
                           }}>🌐</button
                         >
                       {/if}
-                      {#if timer.text}<span class="timer" class:stalled={timer.stalled}>{timer.text}</span>{/if}
                     </div>
                   {/if}
                   {#if currentActivity(msgActivity, s.id, now)}
@@ -1307,21 +1347,61 @@
     overscroll-behavior-x: none;
     padding: 4px 6px 8px;
   }
+  /* Above the list: "Projects" and the collapse/expand-all button; stays
+     in view while the list scrolls. */
+  .projects-head {
+    position: sticky;
+    top: -4px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    margin: -4px -6px 2px;
+    padding: 0 10px 0 12px;
+    background: var(--sidebar-bg);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .collapse-all {
+    display: flex;
+    padding: 3px;
+    border-radius: 4px;
+    color: var(--muted);
+  }
+  .collapse-all:hover {
+    color: var(--fg);
+    background: var(--hover);
+  }
+  /* Projects read as headers: a soft band, and a rule between projects. */
   .project + .project {
-    margin-top: 4px;
+    position: relative;
+    margin-top: 11px;
+  }
+  .project + .project::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 4px;
+    right: 4px;
+    height: 1px;
+    background: var(--border);
   }
   .project-row {
     position: relative;
     display: flex;
     align-items: center;
     gap: 4px;
-    height: 28px;
+    height: 30px;
     padding: 0 4px;
     border-radius: 6px;
     cursor: default;
     color: var(--fg-dim);
     font-weight: 600;
     font-size: 12px;
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
   }
   .project-row:hover {
     background: var(--hover);
@@ -1439,10 +1519,13 @@
     padding: 6px 8px;
     color: var(--muted);
   }
+  /* A session hangs from its project: a line in the project's color under
+     the chevron. */
   .sessions {
     list-style: none;
-    margin: 0;
-    padding: 0 0 0 10px;
+    margin: 2px 0 0 11px;
+    padding: 0 0 0 1px;
+    border-left: 1.5px solid color-mix(in srgb, var(--c, var(--border)) 45%, transparent);
   }
   .session {
     position: relative;
@@ -1478,6 +1561,8 @@
   }
   .timer {
     flex: none;
+    font-size: 10.5px;
+    color: var(--muted);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }

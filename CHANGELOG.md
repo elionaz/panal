@@ -12,7 +12,15 @@ within a major version; before it, minor releases could include breaking changes
 
 - Each session's row in the sidebar shows its agent's mark (Claude Code, opencode, Codex, Gemini
   CLI; other agents their initial) in place of the model's name, with the agent and its model in
-  the tooltip.
+  the tooltip. The timer moved to the row's first line and the context reads `◔ 29%`, so the
+  branch has room to show whole.
+- Projects read as headers in the sidebar (a soft band and a rule between them), and their
+  sessions hang from a line in the project's color.
+
+### Added
+
+- A **Projects** header above the sidebar's list with a button that collapses or expands every
+  project. Which projects are collapsed is remembered across restarts.
 
 ## [1.13.0] - 2026-12-23
 

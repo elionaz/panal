@@ -298,7 +298,8 @@ Each session carries, in `session.list` and in events:
 `turnStartedAt` is set on going `running` from `idle` (or when you answer a wait detected by the
 terminal) and on every `UserPromptSubmit`; an approval (explicit wait → `running`) continues the
 same turn. The app shows how long the agent has been working (e.g. 4m 12s), the time since the last
-output (from 10 s on) and, when idle, how long the turn took (e.g. 6m).
+output (from 10 s on) and, when idle, how long the turn took (e.g. 6m), at the right of the
+session's first line in the sidebar.
 
 ### "Stalled?"
 

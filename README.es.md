@@ -57,8 +57,9 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   shell) detecta cuáles tienes instalados, y cualquier otro comando se vuelve un agente con unas
   líneas en `profiles.yaml`.
 - **Proyectos y sesiones** en una barra lateral: cada proyecto es una carpeta y cada sesión una
-  terminal (xterm.js) con un agente o una shell, con su modelo (*Opus 5.5*) y su rama. Doble clic
-  en una sesión para ponerle nombre;
+  terminal (xterm.js) con un agente o una shell, con la marca de su agente (el modelo en el tooltip)
+  y su rama; las sesiones de cada proyecto cuelgan de una línea de su color, y el botón junto a
+  **Proyectos** los colapsa o expande todos (se recuerda). Doble clic en una sesión para ponerle nombre;
   arrastra proyectos y sesiones para ordenarlos. Cada proyecto tiene una insignia con sus iniciales y
   un color; haz clic en ella (o clic derecho en el proyecto) para renombrarlo, elegir el color o
   poner un emoji en su lugar. **⏻ Cerrar todas las sesiones…** en la fila del proyecto termina

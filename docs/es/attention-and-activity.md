@@ -303,7 +303,8 @@ Cada sesión lleva, en `session.list` y en los eventos:
 `turnStartedAt` se fija al pasar a `running` desde `idle` (o al responder tú a una espera detectada
 por la terminal) y en cada `UserPromptSubmit`; una aprobación (espera explícita → `running`)
 continúa el mismo turno. La app muestra "trabajando 4m 12s", "última salida hace 12s" (a partir de
-10 s) y, en reposo, "terminó en 6m".
+10 s) y, en reposo, "terminó en 6m", a la derecha de la primera línea de la sesión en la barra
+lateral.
 
 ### «¿Trabado?»
 
