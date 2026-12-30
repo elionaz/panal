@@ -563,7 +563,9 @@ panal config import panal-config.json         # muestra qué cambia, pregunta co
 ```
 
 Lleva el archivo como quieras (AirDrop, una carpeta sincronizada, un pendrive). Es JSON
-(`version: 1`) y no tiene credenciales.
+(`version: 1`). Las credenciales de panal no van, pero las entradas de tus agentes van tal cual,
+con su `env` y sus `args`: **si pusiste ahí una API key o un token, queda en el archivo en texto
+plano**, así que trata el archivo como tratarías esa clave (no lo subas a un repo ni lo compartas).
 
 ### Qué va en el archivo
 
@@ -573,7 +575,7 @@ Lleva el archivo como quieras (AirDrop, una carpeta sincronizada, un pendrive). 
 | tus entradas de `profiles.yaml` (no el catálogo: cada computadora detecta sus agentes) | `trust.json`, `session.key`, el uso de los planes (`usage-plans.json`), las revisiones de pull requests |
 | las instrucciones para los agentes (`instructions/*.md`, con su orden y los proyectos a los que aplican) | Grok Bot y Hermes Agent: su configuración y credenciales se quedan en cada computadora |
 | de cada proyecto: nombre, color, ícono, modo de mensajes y ajustes del revisor, su lugar en la lista, su remote `origin` y su carpeta relativa a tu home | |
-| los aprendizajes del revisor (aprobados y rechazados), por proyecto | |
+| los aprendizajes del revisor (pendientes, aprobados y rechazados), por proyecto | |
 
 Las rutas dentro de tu home se escriben como `~/…`, así funcionan aunque el usuario de la otra
 computadora se llame distinto.

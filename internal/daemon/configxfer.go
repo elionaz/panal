@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/elionaz/panal/internal/apierr"
 	"github.com/elionaz/panal/internal/gitx"
 	"github.com/elionaz/panal/internal/instructions"
 	"github.com/elionaz/panal/internal/profile"
@@ -135,7 +136,9 @@ func (s *Server) configExport() (protocol.ConfigBundle, error) {
 		return b, fmt.Errorf("settings: %w", err)
 	}
 	st = portableSettings(st, home)
-	b.Settings = &st
+	if b.Settings, err = json.Marshal(st); err != nil {
+		return b, fmt.Errorf("settings: %w", err)
+	}
 
 	es, err := profile.ReadEntries(s.cfg.Paths.Profiles())
 	if err != nil {
@@ -155,13 +158,20 @@ func (s *Server) configExport() (protocol.ConfigBundle, error) {
 		}
 	}
 
+	exported := map[string]bool{}
 	for _, p := range s.projects.List() {
+		exported[p.ID] = true
 		b.Projects = append(b.Projects, protocol.ConfigProject{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon,
 			Messages: p.Messages, Review: p.Review, Remote: projectRemote(p.Path), Path: tildify(p.Path, home)})
 	}
 
+	// Learnings of the projects exported (a removed project's stay in
+	// the book, but there is nothing to attach them to).
 	s.learn.mu.Lock()
 	for _, l := range s.learn.list {
+		if !exported[l.ProjectID] {
+			continue
+		}
 		l.Dropped = false
 		b.Learnings = append(b.Learnings, l)
 	}
@@ -181,8 +191,12 @@ func checkBundle(b protocol.ConfigBundle) error {
 		len(b.Projects) > cfgMaxProjects, len(b.Learnings) > cfgMaxLearnings:
 		return errors.New("the file is too large")
 	}
-	if b.Settings != nil {
-		if _, err := profile.CheckModel(b.Settings.Review.Model); err != nil {
+	if len(b.Settings) > 0 {
+		st, err := bundleSettings(b.Settings, settings.Defaults())
+		if err != nil {
+			return err
+		}
+		if _, err := profile.CheckModel(st.Review.Model); err != nil {
 			return fmt.Errorf("settings: review model: %w", err)
 		}
 	}
@@ -212,8 +226,37 @@ func checkBundle(b protocol.ConfigBundle) error {
 			return fmt.Errorf("projects: missing or repeated id %q", p.ID)
 		}
 		ids[p.ID] = true
+		patch := projectPatch(p)
+		if err := project.CheckPatch(patch); err != nil {
+			return fmt.Errorf("project %q: %w", p.Name, err)
+		}
+	}
+	for _, l := range b.Learnings {
+		switch {
+		case l.State != protocol.LearningPending && l.State != protocol.LearningAccepted && l.State != protocol.LearningRejected:
+			return fmt.Errorf("learnings: unknown state %q", l.State)
+		case cleanLearning(l.Text) == "":
+			return errors.New("learnings: one has no text")
+		}
+		// A project the file doesn't have: skipped on import, like a
+		// project not found here.
 	}
 	return nil
+}
+
+// bundleSettings is base with the keys the file's settings have.
+func bundleSettings(raw json.RawMessage, base settings.Settings) (settings.Settings, error) {
+	if err := json.Unmarshal(raw, &base); err != nil {
+		return base, fmt.Errorf("settings: %w", err)
+	}
+	return base, nil
+}
+
+// projectPatch makes a project's settings exactly bp's.
+func projectPatch(bp protocol.ConfigProject) project.Patch {
+	patch := reviewPatch(bp.Review)
+	patch.Name, patch.Color, patch.Icon, patch.Messages = &bp.Name, &bp.Color, &bp.Icon, &bp.Messages
+	return patch
 }
 
 func topicIn(t protocol.InstructionTopic) instructions.Topic {
@@ -229,7 +272,9 @@ type cfgMatch struct {
 
 // matchProjects finds each bundle project here: the folder picked for it,
 // a project with the same remote, or the same folder under the home with
-// that remote (to be added).
+// that remote (to be added). Folders picked are claimed first, so a
+// project matched by remote can't be one picked for another; two
+// projects of the file never land on the same project or folder.
 func (s *Server) matchProjects(b protocol.ConfigBundle, paths map[string]string, home string) ([]cfgMatch, error) {
 	locals := s.projects.List()
 	remotes := map[string]string{} // local id → remote key, read once
@@ -249,54 +294,74 @@ func (s *Server) matchProjects(b protocol.ConfigBundle, paths map[string]string,
 		}
 		return project.Project{}, false
 	}
-	taken := map[string]bool{} // local ids already matched
-	out := make([]cfgMatch, 0, len(b.Projects))
-	for _, bp := range b.Projects {
-		m := cfgMatch{res: protocol.ConfigProjectResult{ID: bp.ID, Name: bp.Name, Remote: bp.Remote, Status: protocol.ConfigProjectMissing}}
-		found := func(p project.Project, by string) {
-			taken[p.ID] = true
-			m.local = p
-			m.res.Status, m.res.By, m.res.LocalID, m.res.Path = protocol.ConfigProjectMatched, by, p.ID, p.Path
+	claimed := map[string]string{} // local id or folder → the bundle project's name
+	out := make([]cfgMatch, len(b.Projects))
+	for i, bp := range b.Projects {
+		out[i] = cfgMatch{res: protocol.ConfigProjectResult{ID: bp.ID, Name: bp.Name, Remote: bp.Remote, Status: protocol.ConfigProjectMissing}}
+	}
+	found := func(m *cfgMatch, p project.Project, by string) {
+		claimed[p.ID], claimed[p.Path] = m.res.Name, m.res.Name
+		m.local = p
+		m.res.Status, m.res.By, m.res.LocalID, m.res.Path = protocol.ConfigProjectMatched, by, p.ID, p.Path
+	}
+	add := func(m *cfgMatch, dir, by string) {
+		claimed[dir] = m.res.Name
+		m.local = project.Project{Path: dir}
+		m.res.Status, m.res.By, m.res.Path = protocol.ConfigProjectAdded, by, dir
+	}
+	// Picked folders first.
+	for i, bp := range b.Projects {
+		dir, ok := paths[bp.ID]
+		if !ok || strings.TrimSpace(dir) == "" {
+			continue
 		}
-		add := func(dir, by string) {
-			m.local = project.Project{Path: dir}
-			m.res.Status, m.res.By, m.res.Path = protocol.ConfigProjectAdded, by, dir
+		dir = filepath.Clean(untildify(strings.TrimSpace(dir), home))
+		if !filepath.IsAbs(dir) {
+			return nil, fmt.Errorf("the folder for %s must be absolute: %q", bp.Name, dir)
 		}
-		if dir, ok := paths[bp.ID]; ok && strings.TrimSpace(dir) != "" {
-			dir = filepath.Clean(untildify(strings.TrimSpace(dir), home))
-			if !filepath.IsAbs(dir) {
-				return nil, fmt.Errorf("the folder for %s must be absolute: %q", bp.Name, dir)
-			}
-			if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-				return nil, fmt.Errorf("the folder for %s is not a folder: %s", bp.Name, dir)
-			}
-			if p, ok := byPath(dir); ok {
-				found(p, "path")
-			} else {
-				add(dir, "path")
-			}
-			out = append(out, m)
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+			return nil, fmt.Errorf("the folder for %s is not a folder: %s", bp.Name, dir)
+		}
+		p, here := byPath(dir)
+		key := dir
+		if here {
+			key = p.ID
+		}
+		if other, dup := claimed[key]; dup {
+			return nil, fmt.Errorf("%s and %s can't both go to %s: pick another folder for one of them", other, bp.Name, dir)
+		}
+		if here {
+			found(&out[i], p, "path")
+		} else {
+			add(&out[i], dir, "path")
+		}
+	}
+	for i, bp := range b.Projects {
+		m := &out[i]
+		if m.res.Status != protocol.ConfigProjectMissing {
 			continue
 		}
 		if bp.Remote != "" {
 			for _, p := range locals {
-				if !taken[p.ID] && remoteOf(p) == bp.Remote {
-					found(p, "remote")
+				if _, taken := claimed[p.ID]; !taken && remoteOf(p) == bp.Remote {
+					found(m, p, "remote")
 					break
 				}
 			}
 		}
 		if m.res.Status == protocol.ConfigProjectMissing && strings.HasPrefix(bp.Path, "~") {
 			dir := untildify(bp.Path, home)
+			if _, taken := claimed[dir]; taken {
+				continue
+			}
 			if fi, err := os.Stat(dir); err == nil && fi.IsDir() && (bp.Remote == "" || projectRemote(dir) == bp.Remote) {
-				if p, ok := byPath(dir); ok && !taken[p.ID] {
-					found(p, "home")
-				} else if !ok {
-					add(dir, "home")
+				if p, ok := byPath(dir); !ok {
+					add(m, dir, "home")
+				} else if _, taken := claimed[p.ID]; !taken {
+					found(m, p, "home")
 				}
 			}
 		}
-		out = append(out, m)
 	}
 	return out, nil
 }
@@ -442,9 +507,17 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 	if err != nil {
 		return res, fmt.Errorf("settings: %w", err)
 	}
+	// The file's keys over this computer's settings (merge) or the
+	// defaults (replace); what belongs to the machine stays.
 	var next settings.Settings
-	if b.Settings != nil {
-		next = *b.Settings
+	if len(b.Settings) > 0 {
+		base := cur
+		if mode == protocol.ConfigReplace {
+			base = settings.Defaults()
+		}
+		if next, err = bundleSettings(b.Settings, base); err != nil {
+			return res, err
+		}
 		next.Browser.Path = cur.Browser.Path
 		if next.Git.WorktreeDir == "" {
 			next.Git.WorktreeDir = cur.Git.WorktreeDir
@@ -534,6 +607,15 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 		}
 		l.ProjectID = cmpOrPending(lid, l.ProjectID)
 		l.Dropped = false
+		// As a reviewer's would be: one bounded paragraph (each one is a
+		// line of the learnings topic every session gets), an id.
+		l.Text = cleanLearning(l.Text)
+		if l.Proposed != "" {
+			l.Proposed = cleanLearning(l.Proposed)
+		}
+		if l.ID == "" {
+			l.ID = newID()
+		}
 		inLearn = append(inLearn, l)
 		affected[l.ProjectID] = true
 	}
@@ -560,6 +642,10 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 			nextLearn = append(nextLearn, l)
 		}
 	}
+	// Newest first, as the book keeps them, and at most learningKeep
+	// per project.
+	sort.SliceStable(nextLearn, func(i, j int) bool { return nextLearn[i].At.After(nextLearn[j].At) })
+	nextLearn = trimLearnings(nextLearn)
 	projName := func(localOrPending string) string {
 		for bid, lid := range idMap {
 			if cmpOrPending(lid, bid) == localOrPending {
@@ -596,6 +682,8 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 		return res, fmt.Errorf("backup: %w", err)
 	}
 	res.Backup = backup
+	// Windows see the projects even when a later step fails.
+	defer s.projectsChanged()
 	var order []string
 	for i, m := range matches {
 		bp := b.Projects[i]
@@ -616,10 +704,11 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 		if m.res.Status == protocol.ConfigProjectMatched && !res.Projects[i].Changed {
 			continue
 		}
-		patch := reviewPatch(bp.Review)
-		patch.Color, patch.Icon, patch.Messages = &bp.Color, &bp.Icon, &bp.Messages
-		patch.Name = &bp.Name
+		patch := projectPatch(bp)
 		if _, err := s.projects.Update(lid, patch); err != nil {
+			if code, _, _ := apierr.Code(err); code != apierr.ProjectNameTaken {
+				return res, fmt.Errorf("project %s: %w", bp.Name, err)
+			}
 			// Another project here has the name: keep this one's.
 			patch.Name = nil
 			if _, err := s.projects.Update(lid, patch); err != nil {
@@ -632,7 +721,6 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 			return res, err
 		}
 	}
-	s.projectsChanged()
 	// Pending ids (projects just added) → their new ids.
 	resolve := func(id string) string {
 		if lid, ok := idMap[id]; ok && lid != "" {
@@ -641,7 +729,7 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 		return id
 	}
 
-	if b.Settings != nil && len(res.Settings) > 0 {
+	if len(b.Settings) > 0 && len(res.Settings) > 0 {
 		if err := settings.Save(s.cfg.Paths.Settings(), next); err != nil {
 			return res, fmt.Errorf("settings: %w", err)
 		}
@@ -699,6 +787,20 @@ func (s *Server) configImport(p protocol.ConfigImportParams) (protocol.ConfigImp
 	s.log.Info("config imported", "mode", mode, "settings", len(res.Settings), "profiles", res.Profiles,
 		"instructions", res.Instructions, "learnings", res.Learnings, "backup", backup)
 	return res, nil
+}
+
+// trimLearnings keeps at most learningKeep learnings per project
+// (newest-first list): the oldest rejected ones go first, as in
+// trimLearningsLocked.
+func trimLearnings(list []protocol.Learning) []protocol.Learning {
+	seen := map[string]bool{}
+	for _, l := range slices.Clone(list) {
+		if !seen[l.ProjectID] {
+			seen[l.ProjectID] = true
+			list = trimProjectLearnings(list, l.ProjectID)
+		}
+	}
+	return list
 }
 
 func emptyChanges() protocol.ConfigChanges {

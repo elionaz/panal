@@ -3,6 +3,7 @@ package daemon_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/elionaz/panal/internal/profile"
 	"github.com/elionaz/panal/internal/project"
 	"github.com/elionaz/panal/internal/protocol"
+	"github.com/elionaz/panal/internal/settings"
 )
 
 // repoAt makes a git repository at dir with origin remote.
@@ -134,8 +136,10 @@ func TestConfigExportImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b0.Version != protocol.ConfigFormat || b0.Settings == nil || b0.Settings.Browser.Path != "" || b0.Settings.UI.Language != "es" {
-		t.Fatalf("exported settings: %+v", b0.Settings)
+	var exported settings.Settings
+	if err := json.Unmarshal(b0.Settings, &exported); err != nil || b0.Version != protocol.ConfigFormat ||
+		exported.Browser.Path != "" || exported.UI.Language != "es" {
+		t.Fatalf("exported settings: %s (%v)", b0.Settings, err)
 	}
 	if i := slices.IndexFunc(b0.Profiles, func(e profile.Entry) bool { return e.ID == "mine" }); i < 0 || b0.Profiles[i].Cmd != "~/bin/agent" {
 		t.Fatalf("exported profiles: %+v", b0.Profiles)
@@ -318,5 +322,195 @@ func TestConfigExportImport(t *testing.T) {
 	tp = topics(t, b)
 	if g := tp["only-gone"]; !g.Enabled || len(g.Projects) != 1 || g.Projects[0] == pGone.ID {
 		t.Fatalf("topic of the picked project: %+v", g)
+	}
+}
+
+// TestConfigImportRejects: what an import can't apply is refused in the
+// preview, before anything is written, and what it takes is normalised.
+func TestConfigImportRejects(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	ctx := ctxT(t)
+	app := repoAt(t, filepath.Join(home, "Code", "app"), "git@github.com:acme/app.git")
+	other := repoAt(t, t.TempDir(), "")
+	c, p, stop := homeDaemon(t, map[string]string{
+		"settings.yaml": "notify:\n  enabled: true\n  sound: false\nmessages:\n  enabled: true\nhistory:\n  enabled: true\n",
+	})
+	defer stop()
+	pApp, err := c.ProjectAdd(ctx, app, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []string{p.Settings(), p.Profiles(), p.Projects(), p.Learnings()}
+	base := protocol.ConfigBundle{Version: 1, Projects: []protocol.ConfigProject{
+		{ID: "a", Name: "app", Remote: "github.com/acme/app"},
+		{ID: "b", Name: "web", Remote: "github.com/acme/web"},
+	}}
+	refused := func(name string, b protocol.ConfigBundle, paths map[string]string, want string) {
+		t.Helper()
+		before := readFiles(t, files...)
+		for _, dry := range []bool{true, false} {
+			_, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, DryRun: dry, Paths: paths})
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("%s (dry run %v): %v, want %q", name, dry, err, want)
+			}
+		}
+		if !slices.EqualFunc(before, readFiles(t, files...), bytes.Equal) {
+			t.Fatalf("%s: a refused import wrote files", name)
+		}
+	}
+
+	// Two projects of the file on one folder.
+	refused("same folder", base, map[string]string{"a": other, "b": other}, "can't both go to")
+	refused("picked a matched one", base, map[string]string{"a": app, "b": app}, "can't both go to")
+	// A folder picked for one is not matched by remote for another.
+	r, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: base, DryRun: true, Paths: map[string]string{"b": app}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Projects[0].Status != protocol.ConfigProjectMissing || r.Projects[1].LocalID != pApp.ID {
+		t.Fatalf("picked folder vs remote: %+v", r.Projects)
+	}
+
+	// Project settings panal would reject.
+	for name, bp := range map[string]protocol.ConfigProject{
+		"unknown color": {Color: "nope"},
+		"empty name":    {Name: " "},
+		"long name":     {Name: strings.Repeat("x", 81)},
+		"bad messages":  {Messages: "loud"},
+		"bad rounds":    {Review: project.Review{Rounds: 99}},
+		"bad fix":       {Review: project.Review{Fix: "sometimes"}},
+	} {
+		b := base
+		b.Projects = slices.Clone(base.Projects)
+		bp.ID = "b"
+		if bp.Name == "" {
+			bp.Name = "web"
+		}
+		b.Projects[1] = bp
+		refused(name, b, nil, "project")
+	}
+
+	// Learnings panal can't keep.
+	for name, l := range map[string]protocol.Learning{
+		"unknown state": {ProjectID: "a", Text: "x", State: "weird"},
+		"no text":       {ProjectID: "a", Text: "  ", State: protocol.LearningAccepted},
+	} {
+		b := base
+		b.Learnings = []protocol.Learning{l}
+		refused(name, b, nil, "learnings")
+	}
+
+	// Settings the file lacks keep this computer's values.
+	b := base
+	b.Settings = json.RawMessage(`{"notify":{"sound":true}}`)
+	r, err = c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Settings, []string{"notify.sound"}) {
+		t.Fatalf("settings changed: %v", r.Settings)
+	}
+	st, _ := c.Settings(ctx)
+	if !st.Notify.Enabled || !st.Notify.Sound || !st.Messages.Enabled || !st.History.Enabled {
+		t.Fatalf("settings after a partial file: %+v %+v %+v", st.Notify, st.Messages, st.History)
+	}
+	b.Settings = json.RawMessage(`{}`)
+	if r, err = c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, DryRun: true}); err != nil || len(r.Settings) != 0 {
+		t.Fatalf("empty settings would change %v (%v)", r.Settings, err)
+	}
+
+	// A learning's text becomes one paragraph, and it gets an id.
+	b = base
+	b.Learnings = []protocol.Learning{{ProjectID: "a", Text: "run\n\n  the tests\nfirst", State: protocol.LearningAccepted, At: time.Now()}}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b}); err != nil {
+		t.Fatal(err)
+	}
+	ls, _ := c.Learnings(ctx, "", "")
+	if len(ls) != 1 || ls[0].Text != "run the tests first" || ls[0].ID == "" || ls[0].ProjectID != pApp.ID {
+		t.Fatalf("learnings: %+v", ls)
+	}
+
+	// A learning of a project the file doesn't have is skipped.
+	b.Learnings = []protocol.Learning{{ProjectID: "zz", Text: "x", State: protocol.LearningAccepted}}
+	if r, err = c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, DryRun: true}); err != nil || r.SkippedLearnings != 1 {
+		t.Fatalf("unknown project's learning: skipped %d (%v)", r.SkippedLearnings, err)
+	}
+
+	// At most learningKeep (200) per project; the oldest rejected go first.
+	const learningKeep = 200
+	b.Learnings = nil
+	at := time.Now()
+	for i := range learningKeep + 5 {
+		st := protocol.LearningAccepted
+		if i < 5 {
+			st = protocol.LearningRejected
+		}
+		at = at.Add(time.Second)
+		b.Learnings = append(b.Learnings, protocol.Learning{ProjectID: "a", Text: fmt.Sprintf("rule %d", i), State: st, At: at})
+	}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, Mode: protocol.ConfigReplace}); err != nil {
+		t.Fatal(err)
+	}
+	ls, _ = c.Learnings(ctx, "", "")
+	if len(ls) != learningKeep || slices.ContainsFunc(ls, func(l protocol.Learning) bool { return l.State == protocol.LearningRejected }) {
+		t.Fatalf("after %d learnings: %d kept", learningKeep+5, len(ls))
+	}
+
+	// A project here already has the file's name: this one keeps its own.
+	if _, err := c.ProjectAdd(ctx, other, "web"); err != nil {
+		t.Fatal(err)
+	}
+	b = base
+	b.Projects = []protocol.ConfigProject{{ID: "a", Name: "web", Remote: "github.com/acme/app", Color: "blue"}}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b}); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := c.ProjectList(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(ps, func(p project.Project) bool { return p.ID == pApp.ID }); i < 0 || ps[i].Name != "app" || ps[i].Color != "blue" {
+		t.Fatalf("name taken: %+v", ps)
+	}
+}
+
+// TestConfigExportAfterRemove: an export taken after a project with
+// learnings was removed imports cleanly.
+func TestConfigExportAfterRemove(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	ctx := ctxT(t)
+	app := repoAt(t, filepath.Join(home, "Code", "app"), "git@github.com:acme/app.git")
+	c, _, stop := homeDaemon(t, nil)
+	defer stop()
+	pr, err := c.ProjectAdd(ctx, app, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := protocol.ConfigBundle{Version: 1,
+		Projects:  []protocol.ConfigProject{{ID: "a", Name: "app", Remote: "github.com/acme/app"}},
+		Learnings: []protocol.Learning{{ProjectID: "a", Text: "x", State: protocol.LearningAccepted}}}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ProjectRemove(ctx, pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.ConfigExport(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Projects) != 0 || len(out.Learnings) != 0 {
+		t.Fatalf("export after remove: %d projects, %d learnings", len(out.Projects), len(out.Learnings))
+	}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: out, DryRun: true}); err != nil {
+		t.Fatalf("importing panal's own export: %v", err)
 	}
 }

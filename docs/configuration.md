@@ -545,7 +545,9 @@ panal config import panal-config.json         # shows what changes, asks merge o
 ```
 
 Carry the file however you like (AirDrop, a synced folder, a USB stick). It is JSON
-(`version: 1`) and holds no credentials.
+(`version: 1`). panal's own credentials stay out of it, but your agents' entries go as they are,
+`env` and `args` included: **if you put an API key or a token there, it is in the file in clear
+text**, so treat the file as you would that key (don't commit it or share it).
 
 ### What goes in the file
 
@@ -555,7 +557,7 @@ Carry the file however you like (AirDrop, a synced folder, a USB stick). It is J
 | your `profiles.yaml` entries (not the catalog: each computer detects its own agents) | `trust.json`, `session.key`, plan usage (`usage-plans.json`), pull request reviews |
 | the standing instructions (`instructions/*.md`, with their order and the projects they apply to) | Grok Bot and Hermes Agent: their setup and credentials stay on each computer |
 | each project's name, color, icon, messages mode and reviewer settings, its place in the list, its `origin` remote and its folder relative to your home | |
-| the reviewer's learnings (approved and rejected), per project | |
+| the reviewer's learnings (pending, approved and rejected), per project | |
 
 Paths under your home are written as `~/…`, so they work when the other computer's user has
 another name.

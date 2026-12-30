@@ -762,7 +762,7 @@ export const en = {
   'settings.updates': 'Updates',
   'settings.updates.version': 'panal {version}',
   'config.head': 'Export / import',
-  'config.help': "Carry your settings, agents, instructions, projects and the reviewer's learnings to another computer. Sessions, history and credentials stay here.",
+  'config.help': "Carry your settings, agents, instructions, projects and the reviewer's learnings to another computer. Sessions and history stay here. Your agents' env and args go as they are: if they hold an API key, keep the file private.",
   'config.export': 'Export…',
   'config.import': 'Import…',
   'config.exported': 'Saved to {file}',
