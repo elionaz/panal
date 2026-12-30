@@ -234,3 +234,22 @@ func TestRemoteDefaultBranch(t *testing.T) {
 		t.Fatalf("remote HEAD: %q, want trunk", got)
 	}
 }
+
+func TestRemoteKey(t *testing.T) {
+	const gh = "github.com/elionaz/panal"
+	for in, want := range map[string]string{
+		"https://github.com/elionaz/panal.git":       gh,
+		"https://github.com/Elionaz/Panal":           gh,
+		"git@github.com:elionaz/panal.git":           gh,
+		"ssh://git@ssh.github.com:443/elionaz/panal": gh,
+		"git@github.com-work:elionaz/panal.git":      gh,
+		"https://gitlab.example.com:8443/a/b.git":    "gitlab.example.com/a/b",
+		"git@gitlab.example.com:a/b":                 "gitlab.example.com/a/b",
+		"/Users/me/repo":                             "",
+		"":                                           "",
+	} {
+		if got := RemoteKey(in); got != want {
+			t.Errorf("RemoteKey(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

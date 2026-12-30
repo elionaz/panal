@@ -3,6 +3,7 @@ package gitx
 import (
 	"context"
 	"errors"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
@@ -176,6 +177,26 @@ func (ri remoteInfo) isGitHub() bool {
 		return true
 	}
 	return ri.ssh && strings.HasPrefix(ri.host, "github.com-")
+}
+
+// RemoteKey names the repository of a remote URL so that its https, ssh
+// and scp-like URLs compare equal: host/path in lower case, without
+// ".git", the port or the user ("github.com/owner/repo"); GitHub's ssh
+// host and config aliases count as github.com. "" for what is not a
+// remote URL (a local path).
+func RemoteKey(remote string) string {
+	ri, ok := parseRemote(remote)
+	if !ok {
+		return ""
+	}
+	host := ri.host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if ri.isGitHub() {
+		host = "github.com"
+	}
+	return strings.ToLower(host + "/" + ri.path)
 }
 
 // escapeRef escapes a branch name for a URL path, keeping its slashes.

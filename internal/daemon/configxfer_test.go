@@ -1,0 +1,322 @@
+package daemon_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elionaz/panal/internal/client"
+	"github.com/elionaz/panal/internal/daemon"
+	"github.com/elionaz/panal/internal/paths"
+	"github.com/elionaz/panal/internal/profile"
+	"github.com/elionaz/panal/internal/project"
+	"github.com/elionaz/panal/internal/protocol"
+)
+
+// repoAt makes a git repository at dir with origin remote.
+func repoAt(t *testing.T, dir, remote string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, dir, "init", "-q", "-b", "main")
+	if remote != "" {
+		gitT(t, dir, "remote", "add", "origin", remote)
+	}
+	return dir
+}
+
+// homeDaemon runs a daemon on fresh paths with files written first.
+func homeDaemon(t *testing.T, files map[string]string) (*client.Client, paths.Paths, func()) {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "agt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	p := paths.In(dir)
+	for name, data := range files {
+		f := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(f), 0o700)
+		if err := os.WriteFile(f, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, stop := startDaemonIn(t, p, func(daemon.Notification) {})
+	return c, p, stop
+}
+
+func saveTopic(t *testing.T, c *client.Client, title string, projects []string) {
+	t.Helper()
+	err := c.Call(ctxT(t), protocol.MethodInstructionsSave, protocol.InstructionsSaveParams{
+		Topic: protocol.InstructionTopic{Title: title, Load: "always", Enabled: true, Projects: projects, Body: title + " body"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func topics(t *testing.T, c *client.Client) map[string]protocol.InstructionTopic {
+	t.Helper()
+	in, err := c.Instructions(ctxT(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]protocol.InstructionTopic{}
+	for _, x := range in.Topics {
+		out[x.Slug] = x
+	}
+	return out
+}
+
+func readFiles(t *testing.T, fs ...string) [][]byte {
+	t.Helper()
+	var out [][]byte
+	for _, f := range fs {
+		b, _ := os.ReadFile(f)
+		out = append(out, b)
+	}
+	return out
+}
+
+func TestConfigExportImport(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	ctx := ctxT(t)
+
+	// Computer A: three projects, settings, a custom agent, instructions
+	// and learnings.
+	app := repoAt(t, filepath.Join(home, "Dev", "app"), "https://github.com/acme/app.git")
+	lib := repoAt(t, filepath.Join(home, "Dev", "lib"), "git@github.com:acme/lib.git")
+	gone := repoAt(t, t.TempDir(), "https://github.com/acme/gone.git")
+	a, pa, stopA := homeDaemon(t, map[string]string{
+		"settings.yaml": "ui:\n  language: es\nbrowser:\n  path: /opt/chrome\nnotify:\n  enabled: false\n  sound: false\n",
+		"profiles.yaml": testProfiles + "- id: mine\n  cmd: " + filepath.Join(home, "bin", "agent") + "\n",
+	})
+	defer stopA()
+	add := func(dir, name string) project.Project {
+		p, err := a.ProjectAdd(ctx, dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	pApp, pLib, pGone := add(app, "app"), add(lib, "lib"), add(gone, "gone")
+	teal, on := "teal", true
+	if err := a.Call(ctx, protocol.MethodProjectUpdate, protocol.ProjectUpdateParams{ID: pApp.ID, Color: &teal, ReviewAuto: &on}, nil); err != nil {
+		t.Fatal(err)
+	}
+	saveTopic(t, a, "Git", []string{pApp.ID})
+	saveTopic(t, a, "Only gone", []string{pGone.ID})
+	saveTopic(t, a, "Everywhere", nil)
+	// Learnings are loaded at start: written, then A restarted.
+	stopA()
+	now := time.Now().UTC()
+	learn, _ := json.Marshal([]protocol.Learning{
+		{ID: "l1", ProjectID: pApp.ID, Text: "run the tests first", State: protocol.LearningAccepted, At: now},
+		{ID: "l2", ProjectID: pLib.ID, Text: "no force push", State: protocol.LearningRejected, At: now},
+		{ID: "l3", ProjectID: pGone.ID, Text: "gone lesson", State: protocol.LearningAccepted, At: now},
+	})
+	if err := os.WriteFile(pa.Learnings(), learn, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, stopA = startDaemonIn(t, pa, func(daemon.Notification) {})
+	defer stopA()
+
+	b0, err := a.ConfigExport(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b0.Version != protocol.ConfigFormat || b0.Settings == nil || b0.Settings.Browser.Path != "" || b0.Settings.UI.Language != "es" {
+		t.Fatalf("exported settings: %+v", b0.Settings)
+	}
+	if i := slices.IndexFunc(b0.Profiles, func(e profile.Entry) bool { return e.ID == "mine" }); i < 0 || b0.Profiles[i].Cmd != "~/bin/agent" {
+		t.Fatalf("exported profiles: %+v", b0.Profiles)
+	}
+	if len(b0.Projects) != 3 || b0.Projects[0].Remote != "github.com/acme/app" || b0.Projects[0].Path != "~/Dev/app" ||
+		b0.Projects[1].Remote != "github.com/acme/lib" || b0.Projects[0].Color != "teal" {
+		t.Fatalf("exported projects: %+v", b0.Projects)
+	}
+	if len(b0.Learnings) != 3 {
+		t.Fatalf("exported learnings: %+v", b0.Learnings)
+	}
+	for _, x := range b0.Instructions {
+		if strings.HasPrefix(x.Slug, "learnings-") {
+			t.Fatalf("a learnings topic was exported: %s", x.Slug)
+		}
+	}
+	// Through JSON, as the file carries it.
+	data, _ := json.Marshal(b0)
+	var bundle protocol.ConfigBundle
+	if err := json.Unmarshal(data, &bundle); err != nil {
+		t.Fatal(err)
+	}
+
+	// Computer B: the app repository in another folder (an ssh URL), a
+	// local agent, instruction and browser.
+	appB := repoAt(t, filepath.Join(home, "Code", "app-here"), "git@github.com:acme/app.git")
+	b, pb, stopB := homeDaemon(t, map[string]string{
+		"settings.yaml": "browser:\n  path: /usr/bin/chromium\nnotify:\n  enabled: false\n",
+		"profiles.yaml": testProfiles + "- id: localonly\n  cmd: /bin/echo\n",
+	})
+	defer stopB()
+	pAppB, err := b.ProjectAdd(ctx, appB, "app-here")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveTopic(t, b, "Local", nil)
+
+	files := []string{pb.Settings(), pb.Profiles(), pb.Projects(), pb.Learnings()}
+	before := readFiles(t, files...)
+	dry, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bundle, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(before, readFiles(t, files...), bytes.Equal) {
+		t.Fatal("a dry run wrote files")
+	}
+	if _, err := os.Stat(filepath.Join(pb.ConfigDir, "backups")); err == nil {
+		t.Fatal("a dry run made a backup")
+	}
+	status := func(r protocol.ConfigImportResult) string {
+		var s []string
+		for _, p := range r.Projects {
+			s = append(s, p.Name+":"+p.Status+":"+p.By)
+		}
+		return strings.Join(s, " ")
+	}
+	if got := status(dry); got != "app:matched:remote lib:added:home gone:missing:" {
+		t.Fatalf("projects: %s", got)
+	}
+	if dry.Mode != protocol.ConfigMerge || dry.SkippedLearnings != 1 || !slices.Contains(dry.Settings, "ui.language") ||
+		slices.Contains(dry.Settings, "browser.path") || !slices.Contains(dry.Profiles.Added, "mine") || len(dry.Profiles.Removed) != 0 {
+		t.Fatalf("dry run: %+v", dry)
+	}
+
+	// Merge.
+	res, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bundle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status(res) != status(dry) || res.Backup == "" {
+		t.Fatalf("merge: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(res.Backup, "settings.yaml")); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	st, err := b.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.UI.Language != "es" || st.Browser.Path != "/usr/bin/chromium" || st.Notify.Sound {
+		t.Fatalf("settings after merge: %+v %+v %+v", st.UI, st.Browser, st.Notify)
+	}
+	profs, _ := os.ReadFile(pb.Profiles())
+	if !strings.Contains(string(profs), "id: localonly") || !strings.Contains(string(profs), "cmd: "+filepath.Join(home, "bin", "agent")) {
+		t.Fatalf("profiles after merge:\n%s", profs)
+	}
+	list, _ := b.ProjectList(ctx)
+	byName := map[string]project.Project{}
+	for _, p := range list {
+		byName[p.Name] = p
+	}
+	if p := byName["app"]; p.ID != pAppB.ID || p.Path != appB || p.Color != "teal" || p.Review.Auto == nil || !*p.Review.Auto {
+		t.Fatalf("app after merge: %+v (all %+v)", p, list)
+	}
+	if p, ok := byName["lib"]; !ok || p.Path != lib {
+		t.Fatalf("lib not added: %+v", list)
+	}
+	if _, ok := byName["gone"]; ok {
+		t.Fatal("a missing project was added")
+	}
+	tp := topics(t, b)
+	if g := tp["git"]; !slices.Equal(g.Projects, []string{pAppB.ID}) || !g.Enabled {
+		t.Fatalf("git topic: %+v", g)
+	}
+	if g := tp["only-gone"]; g.Enabled || !slices.Equal(g.Projects, []string{pGone.ID}) {
+		t.Fatalf("a topic of a project not found: %+v", g)
+	}
+	if _, ok := tp["local"]; !ok {
+		t.Fatal("merge removed a local topic")
+	}
+	if l := tp["learnings-"+pAppB.ID]; !strings.Contains(l.Body, "run the tests first") {
+		t.Fatalf("learnings topic: %+v", l)
+	}
+	ls, _ := b.Learnings(ctx, "", "")
+	if len(ls) != 2 {
+		t.Fatalf("learnings after merge: %+v", ls)
+	}
+
+	// Merging again changes nothing.
+	again, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bundle, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again.Settings)+len(again.Profiles.Added)+len(again.Profiles.Changed)+len(again.Instructions.Added)+
+		len(again.Instructions.Changed)+len(again.Learnings.Added)+len(again.Learnings.Changed) != 0 {
+		t.Fatalf("a second merge would change: %+v", again)
+	}
+	for _, p := range again.Projects {
+		if p.Changed {
+			t.Fatalf("a second merge would change %s", p.Name)
+		}
+	}
+
+	// Replace: what only B has goes, its projects stay.
+	rep, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bundle, Mode: protocol.ConfigReplace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(rep.Profiles.Removed, "localonly") || !slices.Contains(rep.Instructions.Removed, "local") {
+		t.Fatalf("replace: %+v", rep)
+	}
+	profs, _ = os.ReadFile(pb.Profiles())
+	if strings.Contains(string(profs), "localonly") {
+		t.Fatalf("replace kept a local agent:\n%s", profs)
+	}
+	tp = topics(t, b)
+	if _, ok := tp["local"]; ok {
+		t.Fatal("replace kept a local topic")
+	}
+	if _, ok := tp["learnings-"+pAppB.ID]; !ok {
+		t.Fatal("replace removed the learnings topic")
+	}
+	if list, _ := b.ProjectList(ctx); len(list) != 2 {
+		t.Fatalf("replace changed the projects: %+v", list)
+	}
+
+	// A file panal can't read changes nothing.
+	before = readFiles(t, files...)
+	if _, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: protocol.ConfigBundle{}}); err == nil {
+		t.Fatal("a bundle without a version was imported")
+	}
+	bad := bundle
+	bad.Instructions = append(slices.Clone(bad.Instructions), protocol.InstructionTopic{Slug: "x", Title: "", Load: "always"})
+	if _, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bad}); err == nil {
+		t.Fatal("a bad topic was imported")
+	}
+	if !slices.EqualFunc(before, readFiles(t, files...), bytes.Equal) {
+		t.Fatal("a rejected import wrote files")
+	}
+
+	// A folder picked for the missing project adds it.
+	picked := repoAt(t, t.TempDir(), "")
+	r2, err := b.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: bundle, Paths: map[string]string{pGone.ID: picked}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := status(r2); !strings.Contains(got, "gone:added:path") || r2.SkippedLearnings != 0 {
+		t.Fatalf("picked folder: %s %+v", got, r2)
+	}
+	tp = topics(t, b)
+	if g := tp["only-gone"]; !g.Enabled || len(g.Projects) != 1 || g.Projects[0] == pGone.ID {
+		t.Fatalf("topic of the picked project: %+v", g)
+	}
+}

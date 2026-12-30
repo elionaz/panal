@@ -576,7 +576,8 @@ For each project in the file, in this order:
 
 Each project has its own id on each computer. Import translates the file's ids into this
 computer's, so the instructions limited to some projects and the learnings land on the right
-ones; ids of projects not found are dropped from the instructions.
+ones. An instruction limited to some projects keeps those found; one limited only to projects not
+found is imported turned off.
 
 ### Merge or replace
 

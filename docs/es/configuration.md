@@ -594,7 +594,8 @@ computadora. Para cada proyecto del archivo, en este orden:
 
 Cada proyecto tiene su propio id en cada computadora. La importación traduce los ids del archivo
 a los de esta computadora, así las instrucciones limitadas a algunos proyectos y los aprendizajes
-quedan en los correctos; los ids de proyectos no encontrados se quitan de las instrucciones.
+quedan en los correctos. Una instrucción limitada a algunos proyectos conserva los encontrados; una
+limitada solo a proyectos no encontrados se importa apagada.
 
 ### Combinar o reemplazar
 
