@@ -533,3 +533,71 @@ back, with its standing instructions, **what panal knows of the session**: the t
 asked it and your latest prompt, its folder and branch (uncommitted files, commits ahead), and
 its pull request with panal's review (the changes asked for, or the approval). This needs no
 setting.
+
+## Moving your configuration to another computer
+
+To set up panal the same way on two computers, export the configuration to a file on one and
+import it on the other: **Settings → Export / import**, or from the terminal:
+
+```sh
+panal config export -o panal-config.json      # without -o: to stdout
+panal config import panal-config.json         # shows what changes, asks merge or replace, applies
+```
+
+Carry the file however you like (AirDrop, a synced folder, a USB stick). It is JSON
+(`version: 1`) and holds no credentials.
+
+### What goes in the file
+
+| in the file | not in the file |
+|---|---|
+| `settings.yaml`, except what belongs to the machine: `browser.path`, and `git.worktree_dir` unless it starts with `~` | sessions, their scrollback, worktrees, past sessions, messages between sessions |
+| your `profiles.yaml` entries (not the catalog: each computer detects its own agents) | `trust.json`, `session.key`, plan usage (`usage-plans.json`), pull request reviews |
+| the standing instructions (`instructions/*.md`, with their order and the projects they apply to) | Grok Bot and Hermes Agent: their setup and credentials stay on each computer |
+| each project's name, color, icon, messages mode and reviewer settings, its place in the list, its `origin` remote and its folder relative to your home | |
+| the reviewer's learnings (approved and rejected), per project | |
+
+Paths under your home are written as `~/…`, so they work when the other computer's user has
+another name.
+
+### How projects are found on the other computer
+
+Projects are folders, and the same repository can live in another folder on the other computer.
+For each project in the file, in this order:
+
+1. the folder you picked for it (**Choose folder…** in the import window, or
+   `--path <name|id>=<folder>`);
+2. a project already in panal whose `origin` remote is the same repository (`https`, `ssh` and
+   `git@host:` URLs of one repository count as the same);
+3. the same folder relative to your home (`~/Dev/app`), if it is a git repository with that
+   remote: it is added to panal;
+4. otherwise it is listed as **not found**, and its settings and learnings are not applied. Pick
+   its folder and import again, or clone it first.
+
+Each project has its own id on each computer. Import translates the file's ids into this
+computer's, so the instructions limited to some projects and the learnings land on the right
+ones; ids of projects not found are dropped from the instructions.
+
+### Merge or replace
+
+Before applying anything, import shows what each part would add, change and remove, and asks how
+to apply the file:
+
+- **Merge** (the default): what the file has replaces the same thing here (setting by setting,
+  agent by agent, instruction by instruction, learning by learning); what only this computer has
+  stays.
+- **Replace**: settings, agents, instructions and the learnings of the projects found become
+  exactly the file's. What belongs to this machine (`browser.path`, a `git.worktree_dir` outside
+  `~`) stays.
+
+Neither removes projects from the list: projects only this computer has stay, and removing one is
+up to you.
+
+`panal config import` asks merge or replace on a terminal; `--mode merge|replace` answers it,
+`--dry-run` only shows the changes, and `--yes` applies without asking.
+
+### Backup
+
+Before writing, import copies `settings.yaml`, `profiles.yaml`, `projects.json`, `instructions/`
+and `learnings.json` to `~/.config/panal/backups/import-<date>/` (with `PANAL_HOME=/x`:
+`/x/backups/…`). To go back, quit panal and copy them back. Open windows pick up an import at once.
