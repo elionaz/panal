@@ -46,6 +46,8 @@ export function Discard(arg1:string):Promise<protocol.SessionInfo>;
 
 export function DiscardAll():Promise<protocol.SessionBatch>;
 
+export function ExportConfig():Promise<string>;
+
 export function ForgeComments(arg1:string,arg2:string,arg3:string,arg4:number):Promise<Array<forge.Comment>>;
 
 export function ForgeCreate(arg1:string,arg2:string,arg3:string,arg4:string,arg5:boolean):Promise<protocol.ForgeStatus>;
@@ -73,6 +75,8 @@ export function HermesHooks(arg1:string):Promise<protocol.HermesStatus>;
 export function HistoryDetail(arg1:string):Promise<protocol.HistoryDetail>;
 
 export function HomeDir():Promise<string>;
+
+export function ImportConfig(arg1:protocol.ConfigBundle,arg2:string,arg3:boolean,arg4:Record<string, string>):Promise<protocol.ConfigImportResult>;
 
 export function Input(arg1:string,arg2:string):Promise<void>;
 
@@ -117,6 +121,10 @@ export function OpenWorktree(arg1:string,arg2:string,arg3:string):Promise<void>;
 export function PickBrowserPage(arg1:string,arg2:string):Promise<void>;
 
 export function PickCloneDir(arg1:string):Promise<string>;
+
+export function PickConfigFile():Promise<protocol.ConfigBundle>;
+
+export function PickProjectDir(arg1:string):Promise<string>;
 
 export function ProfileCatalog():Promise<Array<protocol.CatalogInfo>>;
 

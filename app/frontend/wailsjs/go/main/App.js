@@ -74,6 +74,10 @@ export function DiscardAll() {
   return window['go']['main']['App']['DiscardAll']();
 }
 
+export function ExportConfig() {
+  return window['go']['main']['App']['ExportConfig']();
+}
+
 export function ForgeComments(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ForgeComments'](arg1, arg2, arg3, arg4);
 }
@@ -128,6 +132,10 @@ export function HistoryDetail(arg1) {
 
 export function HomeDir() {
   return window['go']['main']['App']['HomeDir']();
+}
+
+export function ImportConfig(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ImportConfig'](arg1, arg2, arg3, arg4);
 }
 
 export function Input(arg1, arg2) {
@@ -216,6 +224,14 @@ export function PickBrowserPage(arg1, arg2) {
 
 export function PickCloneDir(arg1) {
   return window['go']['main']['App']['PickCloneDir'](arg1);
+}
+
+export function PickConfigFile() {
+  return window['go']['main']['App']['PickConfigFile']();
+}
+
+export function PickProjectDir(arg1) {
+  return window['go']['main']['App']['PickProjectDir'](arg1);
 }
 
 export function ProfileCatalog() {
