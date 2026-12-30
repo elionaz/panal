@@ -3,6 +3,7 @@ package daemon_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -395,9 +396,8 @@ func TestConfigImportRejects(t *testing.T) {
 
 	// Learnings panal can't keep.
 	for name, l := range map[string]protocol.Learning{
-		"unknown state":   {ProjectID: "a", Text: "x", State: "weird"},
-		"no text":         {ProjectID: "a", Text: "  ", State: protocol.LearningAccepted},
-		"unknown project": {ProjectID: "zz", Text: "x", State: protocol.LearningAccepted},
+		"unknown state": {ProjectID: "a", Text: "x", State: "weird"},
+		"no text":       {ProjectID: "a", Text: "  ", State: protocol.LearningAccepted},
 	} {
 		b := base
 		b.Learnings = []protocol.Learning{l}
@@ -432,5 +432,85 @@ func TestConfigImportRejects(t *testing.T) {
 	ls, _ := c.Learnings(ctx, "", "")
 	if len(ls) != 1 || ls[0].Text != "run the tests first" || ls[0].ID == "" || ls[0].ProjectID != pApp.ID {
 		t.Fatalf("learnings: %+v", ls)
+	}
+
+	// A learning of a project the file doesn't have is skipped.
+	b.Learnings = []protocol.Learning{{ProjectID: "zz", Text: "x", State: protocol.LearningAccepted}}
+	if r, err = c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, DryRun: true}); err != nil || r.SkippedLearnings != 1 {
+		t.Fatalf("unknown project's learning: skipped %d (%v)", r.SkippedLearnings, err)
+	}
+
+	// At most learningKeep (200) per project; the oldest rejected go first.
+	const learningKeep = 200
+	b.Learnings = nil
+	at := time.Now()
+	for i := range learningKeep + 5 {
+		st := protocol.LearningAccepted
+		if i < 5 {
+			st = protocol.LearningRejected
+		}
+		at = at.Add(time.Second)
+		b.Learnings = append(b.Learnings, protocol.Learning{ProjectID: "a", Text: fmt.Sprintf("rule %d", i), State: st, At: at})
+	}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, Mode: protocol.ConfigReplace}); err != nil {
+		t.Fatal(err)
+	}
+	ls, _ = c.Learnings(ctx, "", "")
+	if len(ls) != learningKeep || slices.ContainsFunc(ls, func(l protocol.Learning) bool { return l.State == protocol.LearningRejected }) {
+		t.Fatalf("after %d learnings: %d kept", learningKeep+5, len(ls))
+	}
+
+	// A project here already has the file's name: this one keeps its own.
+	if _, err := c.ProjectAdd(ctx, other, "web"); err != nil {
+		t.Fatal(err)
+	}
+	b = base
+	b.Projects = []protocol.ConfigProject{{ID: "a", Name: "web", Remote: "github.com/acme/app", Color: "blue"}}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b}); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := c.ProjectList(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(ps, func(p project.Project) bool { return p.ID == pApp.ID }); i < 0 || ps[i].Name != "app" || ps[i].Color != "blue" {
+		t.Fatalf("name taken: %+v", ps)
+	}
+}
+
+// TestConfigExportAfterRemove: an export taken after a project with
+// learnings was removed imports cleanly.
+func TestConfigExportAfterRemove(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	ctx := ctxT(t)
+	app := repoAt(t, filepath.Join(home, "Code", "app"), "git@github.com:acme/app.git")
+	c, _, stop := homeDaemon(t, nil)
+	defer stop()
+	pr, err := c.ProjectAdd(ctx, app, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := protocol.ConfigBundle{Version: 1,
+		Projects:  []protocol.ConfigProject{{ID: "a", Name: "app", Remote: "github.com/acme/app"}},
+		Learnings: []protocol.Learning{{ProjectID: "a", Text: "x", State: protocol.LearningAccepted}}}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ProjectRemove(ctx, pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.ConfigExport(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Projects) != 0 || len(out.Learnings) != 0 {
+		t.Fatalf("export after remove: %d projects, %d learnings", len(out.Projects), len(out.Learnings))
+	}
+	if _, err := c.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: out, DryRun: true}); err != nil {
+		t.Fatalf("importing panal's own export: %v", err)
 	}
 }

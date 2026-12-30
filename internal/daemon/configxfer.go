@@ -158,13 +158,20 @@ func (s *Server) configExport() (protocol.ConfigBundle, error) {
 		}
 	}
 
+	exported := map[string]bool{}
 	for _, p := range s.projects.List() {
+		exported[p.ID] = true
 		b.Projects = append(b.Projects, protocol.ConfigProject{ID: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon,
 			Messages: p.Messages, Review: p.Review, Remote: projectRemote(p.Path), Path: tildify(p.Path, home)})
 	}
 
+	// Learnings of the projects exported (a removed project's stay in
+	// the book, but there is nothing to attach them to).
 	s.learn.mu.Lock()
 	for _, l := range s.learn.list {
+		if !exported[l.ProjectID] {
+			continue
+		}
 		l.Dropped = false
 		b.Learnings = append(b.Learnings, l)
 	}
@@ -230,9 +237,9 @@ func checkBundle(b protocol.ConfigBundle) error {
 			return fmt.Errorf("learnings: unknown state %q", l.State)
 		case cleanLearning(l.Text) == "":
 			return errors.New("learnings: one has no text")
-		case !ids[l.ProjectID]:
-			return fmt.Errorf("learnings: %q is of a project the file doesn't have", fitBytes(cleanLearning(l.Text), 40))
 		}
+		// A project the file doesn't have: skipped on import, like a
+		// project not found here.
 	}
 	return nil
 }
