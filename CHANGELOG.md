@@ -21,6 +21,12 @@ within a major version; before it, minor releases could include breaking changes
 
 - A **Projects** header above the sidebar's list with a button that collapses or expands every
   project. Which projects are collapsed is remembered across restarts.
+- **Export / import the configuration** to set up panal the same way on another computer
+  (**Settings → Export / import**, `panal config export|import`): settings (without what belongs to
+  the machine), agents, instructions, projects and the reviewer's learnings in one JSON file.
+  Projects are found by their git remote (or the same folder under `~`, or a folder you pick) and
+  their ids translated; import previews the changes, asks merge (default) or replace, and backs up
+  the files first.
 
 ## [1.13.0] - 2026-12-23
 

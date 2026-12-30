@@ -187,6 +187,16 @@ windows, with when they start over; kept after the agent's last session is gone)
 session's context and cost. `--refresh` reads codex's files again first, like ⟳ in the sidebar. See
 [configuration.md](configuration.md#usage-and-plan-limits).
 
+### `panal config export [-o FILE]` · `panal config import [--mode merge|replace] [--path <project>=<dir>]... [--dry-run] [--yes] FILE`
+
+Carries the configuration to another computer: settings, agents, instructions, projects and the
+reviewer's learnings (no sessions, history or credentials). `export` writes the JSON file (stdout
+without `-o`). `import` shows what each part would add, change and remove and where each project
+was found (same remote, same folder under `~`, or the folder given with `--path`, by the project's
+name or id in the file), asks merge (the default) or replace on a terminal, and applies after a
+backup. `--dry-run` only shows; `--yes` applies without asking (needed without a terminal). See
+[configuration.md](configuration.md#moving-your-configuration-to-another-computer).
+
 ### `panal hermes connect|disconnect|status`
 
 Adds panal's hooks to Hermes Agent's `config.yaml` (`connect`; again to update them), removes them

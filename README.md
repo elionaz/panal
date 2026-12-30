@@ -63,6 +63,9 @@ It's all plain git and your own `gh` / `glab` login. Details in
   right-click the project) to rename the project, pick a color or put an emoji instead. **⏻ Close all
   sessions…** on a project's row ends all its sessions after two confirmations. Drop files (e.g. screenshots) on a terminal to type their paths;
   Claude Code attaches dropped images.
+- **Two computers, one setup**: **Settings → Export / import** (or `panal config export|import`)
+  carries your settings, agents, instructions, projects and the reviewer's learnings in one file;
+  projects are found by their git remote, and you choose merge or replace (with a backup).
 - **Usage and plan limits**: one line at the bottom of the sidebar, `Used` and each agent's mark
   with how much of its plan is used (Claude Code's and codex's: the 5-hour or weekly window closest
   to its limit, amber from 75 %, red from 90 %; hover for both and for what the open sessions cost,

@@ -193,6 +193,17 @@ del agente) y el contexto y costo de cada sesión. `--refresh` vuelve a leer ant
 codex, como ⟳ en la barra lateral. Ver
 [configuration.md](configuration.md#uso-y-límites-del-plan).
 
+### `panal config export [-o ARCHIVO]` · `panal config import [--mode merge|replace] [--path <proyecto>=<carpeta>]... [--dry-run] [--yes] ARCHIVO`
+
+Lleva la configuración a otra computadora: ajustes, agentes, instrucciones, proyectos y los
+aprendizajes del revisor (sin sesiones, historial ni credenciales). `export` escribe el archivo JSON
+(a la salida estándar sin `-o`). `import` muestra qué agregaría, cambiaría y quitaría cada parte y
+dónde encontró cada proyecto (mismo remote, misma carpeta bajo `~`, o la carpeta dada con `--path`,
+por el nombre o id del proyecto en el archivo), pregunta combinar (lo predeterminado) o reemplazar
+en una terminal, y aplica tras un backup. `--dry-run` solo muestra; `--yes` aplica sin preguntar
+(necesario sin terminal). Ver
+[configuration.md](configuration.md#llevar-tu-configuración-a-otra-computadora).
+
 ### `panal hermes connect|disconnect|status`
 
 Agrega los hooks de panal al `config.yaml` de Hermes Agent (`connect`; de nuevo para
