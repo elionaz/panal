@@ -666,7 +666,7 @@
     {#if projects.length >= 2 || sessions.length}
       <div class="projects-head">
         <span>{t('sidebar.projects')}</span>
-        <button
+        {#if sessions.length}<button
           class="collapse-all"
           title={t(allNext === 'collapse' ? 'sidebar.collapseAll' : 'sidebar.expandAll')}
           aria-label={t(allNext === 'collapse' ? 'sidebar.collapseAll' : 'sidebar.expandAll')}
@@ -679,7 +679,7 @@
               <path d="M3.5 4 6 1.5 8.5 4M3.5 8 6 10.5 8.5 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
             {/if}
           </svg>
-        </button>
+        </button>{/if}
       </div>
     {/if}
     {#each projects as p, pi (p.id)}
@@ -1597,7 +1597,7 @@
     outline: none;
   }
   /* Second line: the branch chip takes the room and shrinks first; the
-     agent's mark and the timer keep theirs. */
+     agent's mark keeps its own (the timer is on the first line). */
   .agent {
     flex: none;
     display: inline-flex;

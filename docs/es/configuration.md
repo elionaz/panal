@@ -488,7 +488,7 @@ plan y cuándo se reinicia cada uno. panal lo lee, así que lo ves sin correr `/
   reinició deja de mostrarse. **⟳** lo vuelve a leer: el de codex desde sus archivos (sin preguntarle
   a ningún modelo ni gastar cuota); el de Claude llega con la línea de estado de sus sesiones, así
   que muestra el último informado;
-- la fila de cada sesión muestra `ctx 42% · $12.30`: cuánto del contexto está lleno y su costo hasta
+- la fila de cada sesión muestra `◔ 42% · $12.30`: cuánto del contexto está lleno y su costo hasta
   ahora (estimado por Claude Code a precio de lista, no lo que cobra tu plan);
 - `panal usage` imprime lo mismo: los límites de cada cuenta y el contexto y costo de cada sesión
   (`--refresh`: como ⟳).
