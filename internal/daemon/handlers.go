@@ -225,6 +225,14 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.learningList(p)
+	case protocol.MethodConfigExport:
+		return s.configExport()
+	case protocol.MethodConfigImport:
+		p, err := decode[protocol.ConfigImportParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.configImport(p)
 	case protocol.MethodLearningDecide:
 		p, err := decode[protocol.LearningDecideParams](req.Params)
 		if err != nil {

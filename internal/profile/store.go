@@ -164,6 +164,29 @@ func (s *Store) Reorder(order []string) ([]Profile, error) {
 	return s.write(es, next)
 }
 
+// Replace makes es the user's entries, in that order (config import).
+// They are checked the way the file is (ids, duplicates) before anything
+// is written.
+func (s *Store) Replace(es []Entry) ([]Profile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	order := make([]string, len(es))
+	for i, e := range es {
+		if !idRe.MatchString(e.ID) {
+			return nil, fmt.Errorf("invalid id %q: use letters, digits, '.', '_' or '-'", e.ID)
+		}
+		order[i] = e.ID
+	}
+	data, err := Marshal(es)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Parse(data); err != nil {
+		return nil, err
+	}
+	return s.write(es, order)
+}
+
 // write stores entries in canonical form following order (ids without an
 // entry become stubs) and returns the new effective profiles.
 func (s *Store) write(es []Entry, order []string) ([]Profile, error) {

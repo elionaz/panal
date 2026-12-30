@@ -21,6 +21,7 @@ import (
 	"github.com/elionaz/panal/internal/mailbox"
 	"github.com/elionaz/panal/internal/profile"
 	"github.com/elionaz/panal/internal/project"
+	"github.com/elionaz/panal/internal/settings"
 )
 
 // Version is the protocol version, reported by daemon.ping. Additive
@@ -179,6 +180,11 @@ const (
 	// accepted ones become an instructions topic of the project.
 	MethodLearningList   = "learning.list"
 	MethodLearningDecide = "learning.decide"
+
+	// config.export is the configuration to carry to another computer
+	// (ConfigBundle); config.import applies one (ConfigImportParams).
+	MethodConfigExport = "config.export"
+	MethodConfigImport = "config.import"
 
 	// usage.plans is the newest plan usage of each agent's account, kept
 	// once its sessions are gone (UsagePlansParams).
@@ -1653,4 +1659,97 @@ type ProjectReviewer struct {
 	// Running: reviews in progress.
 	Running          []Review `json:"running"`
 	PendingLearnings int      `json:"pendingLearnings"`
+}
+
+// ConfigFormat is the version of ConfigBundle (panal-config.json).
+const ConfigFormat = 1
+
+// ConfigBundle is panal's configuration as carried to another computer
+// (config.export, panal config export): settings without what belongs to
+// the machine, the user's profile entries, the standing instructions
+// (not the learnings topics, made from Learnings), the projects (found on
+// the other computer by remote) and the reviewers' learnings. Paths under
+// the home directory are written as "~/…".
+type ConfigBundle struct {
+	Version      int                `json:"version"`
+	ExportedAt   time.Time          `json:"exportedAt"`
+	PanalVersion string             `json:"panalVersion,omitempty"`
+	Settings     *settings.Settings `json:"settings,omitempty"`
+	Profiles     []profile.Entry    `json:"profiles"`
+	Instructions []InstructionTopic `json:"instructions"`
+	Projects     []ConfigProject    `json:"projects"`
+	Learnings    []Learning         `json:"learnings"`
+}
+
+// ConfigProject is a project in a ConfigBundle.
+type ConfigProject struct {
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Color    string         `json:"color,omitempty"`
+	Icon     string         `json:"icon,omitempty"`
+	Messages string         `json:"messages,omitempty"`
+	Review   project.Review `json:"review,omitzero"`
+	// Remote is the origin remote as host/path (github.com/owner/repo).
+	Remote string `json:"remote,omitempty"`
+	// Path is the folder: "~/…" under the home directory, else absolute.
+	Path string `json:"path,omitempty"`
+}
+
+// Config import modes.
+const (
+	ConfigMerge   = "merge"
+	ConfigReplace = "replace"
+)
+
+// ConfigImportParams applies Bundle: Mode merge (default) or replace;
+// DryRun only reports what would change. Paths picks the folder of a
+// bundle project (by its id in the bundle) on this computer.
+type ConfigImportParams struct {
+	Bundle ConfigBundle      `json:"bundle"`
+	Mode   string            `json:"mode,omitempty"`
+	DryRun bool              `json:"dryRun,omitempty"`
+	Paths  map[string]string `json:"paths,omitempty"`
+}
+
+// ConfigChanges is what an import adds, changes and removes in one part.
+type ConfigChanges struct {
+	Added   []string `json:"added"`
+	Changed []string `json:"changed"`
+	Removed []string `json:"removed"`
+}
+
+// Status of a bundle project on this computer.
+const (
+	ConfigProjectMatched = "matched" // already in panal
+	ConfigProjectAdded   = "added"   // its folder was found and added
+	ConfigProjectMissing = "missing" // not found: its settings are not applied
+)
+
+// ConfigProjectResult is where a bundle project landed.
+type ConfigProjectResult struct {
+	ID     string `json:"id"` // in the bundle
+	Name   string `json:"name"`
+	Remote string `json:"remote,omitempty"`
+	Status string `json:"status"`
+	// How it was found: path (picked), remote, home (same folder under ~).
+	By      string `json:"by,omitempty"`
+	LocalID string `json:"localId,omitempty"`
+	Path    string `json:"path,omitempty"` // on this computer
+	// Changed: the import changes its settings.
+	Changed bool `json:"changed,omitempty"`
+}
+
+// ConfigImportResult is what config.import did (or would do, DryRun).
+type ConfigImportResult struct {
+	Mode         string                `json:"mode"`
+	DryRun       bool                  `json:"dryRun,omitempty"`
+	Settings     []string              `json:"settings"` // changed keys (notify.sound…)
+	Profiles     ConfigChanges         `json:"profiles"`
+	Instructions ConfigChanges         `json:"instructions"`
+	Learnings    ConfigChanges         `json:"learnings"`
+	Projects     []ConfigProjectResult `json:"projects"`
+	// SkippedLearnings: learnings of projects not found.
+	SkippedLearnings int `json:"skippedLearnings,omitempty"`
+	// Backup is the folder the previous files were copied to.
+	Backup string `json:"backup,omitempty"`
 }

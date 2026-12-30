@@ -1,6 +1,7 @@
 <script lang="ts">
   import { keyLabel } from './platform'
   import { onMount } from 'svelte'
+  import ConfigImport from './ConfigImport.svelte'
   import { installCommand } from './install'
   import { needsHermesCheck } from './hermes'
   import { reviewAgents } from './forge'
@@ -31,6 +32,7 @@
     type Profile,
     type Project,
     type ProfileEntry,
+    type ConfigBundle,
     type Settings,
     type UpdaterState,
   } from './api'
@@ -950,6 +952,41 @@
     else onClose()
   }
 
+  // Export / import of the configuration (docs/configuration.md).
+  let cfgBundle = $state<ConfigBundle | null>(null)
+  let cfgNote = $state<string | null>(null)
+  let cfgError = $state<string | null>(null)
+  async function exportConfig() {
+    cfgError = cfgNote = null
+    try {
+      const file = await api.exportConfig()
+      if (file) cfgNote = t('config.exported', { file })
+    } catch (e) {
+      cfgError = errorMessage(e)
+    }
+  }
+  async function importConfig() {
+    cfgError = cfgNote = null
+    try {
+      cfgBundle = await api.pickConfigFile()
+    } catch (e) {
+      cfgError = errorMessage(e)
+    }
+  }
+  /** After an import: what this window shows comes from the files again. */
+  async function configImported() {
+    try {
+      const s = await api.getSettings()
+      applySettings(s)
+      setLangSetting(s.ui?.language)
+      language = langSetting()
+      onSettings?.(s)
+    } catch (e) {
+      cfgError = errorMessage(e)
+    }
+    if (instr) void loadInstr(previewPid)
+  }
+
   onMount(() => {
     void loadSettings()
     void loadUpdater()
@@ -957,6 +994,14 @@
 </script>
 
 <svelte:window onkeydown={onKeydown} />
+
+{#if cfgBundle}
+  <ConfigImport
+    bundle={cfgBundle}
+    onClose={() => (cfgBundle = null)}
+    onDone={() => void configImported()}
+  />
+{/if}
 
 {#snippet editor(f: Form, mode: Mode)}
   <form class="editor" onsubmit={submit}>
@@ -1268,6 +1313,17 @@
           {/if}
         {/if}
         {#if updaterError}<div class="error">{updaterError}</div>{/if}
+
+        <h3 class="group">{t('config.head')}</h3>
+        <div class="field">
+          <span><em>{t('config.help')}</em></span>
+          <span class="cfg-actions">
+            <button class="btn" onclick={exportConfig}>{t('config.export')}</button>
+            <button class="btn" onclick={importConfig}>{t('config.import')}</button>
+          </span>
+        </div>
+        {#if cfgNote}<p class="hint">{cfgNote}</p>{/if}
+        {#if cfgError}<div class="error">{cfgError}</div>{/if}
 
         <h3 class="group">{t('settings.about')}</h3>
         <p class="hint">
@@ -2822,6 +2878,11 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .field .cfg-actions {
+    flex: none;
+    flex-direction: row;
+    gap: 6px;
   }
   .field em {
     font-size: 12px;

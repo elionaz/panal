@@ -65,6 +65,10 @@ Todo es git normal y tu propio login de `gh` / `glab`. Detalles en
   poner un emoji en su lugar. **⏻ Cerrar todas las sesiones…** en la fila del proyecto termina
   todas sus sesiones tras dos confirmaciones. Suelta archivos (p. ej. capturas) en una terminal
   para escribir sus rutas; Claude Code adjunta las imágenes soltadas.
+- **Dos computadoras, una configuración**: **Ajustes → Exportar / importar** (o `panal config
+  export|import`) lleva tus ajustes, agentes, instrucciones, proyectos y los aprendizajes del revisor
+  en un archivo; los proyectos se encuentran por su remote de git, y eliges combinar o reemplazar
+  (con backup).
 - **Uso y límites del plan**: una línea al pie de la barra lateral, `Usado` y la marca de cada
   agente con cuánto de su plan lleva usado (Claude Code y codex: el bloque de 5 horas o semanal más
   cerca de su límite, en ámbar desde el 75 %, en rojo desde el 90 %; pasando el mouse, los dos

@@ -124,6 +124,10 @@ Usage:
   panal launch approve|reject <id>
   panal grokbot skill              the skill that teaches Grok Bot to use panal (print)
   panal grokbot install-prompt     what to tell Grok Bot once so it saves that skill
+  panal config export [-o FILE]    the configuration to carry to another computer (settings,
+                                      agents, instructions, projects, learnings; stdout without -o)
+  panal config import [--mode merge|replace] [--path <project>=<dir>]... [--dry-run] [--yes] FILE
+                                      shows what changes, asks merge or replace, applies (with a backup)
   panal version                    print the version and commit (also --version)
 
 Environment:
@@ -187,6 +191,8 @@ func run(args []string) error {
 		return cmdLaunch(ctx, c, rest)
 	case "usage":
 		return cmdUsage(ctx, c, rest)
+	case "config":
+		return cmdConfig(ctx, c, rest)
 	case "hermes":
 		return cmdHermes(ctx, c, rest)
 	case "diff":

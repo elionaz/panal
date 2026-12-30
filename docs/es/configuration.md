@@ -551,3 +551,73 @@ de Claude recupera, junto con sus instrucciones fijas, **lo que panal sabe de la
 tarea como la pediste primero y tu último prompt, su carpeta y rama (archivos sin commitear,
 commits adelante), y su pull request con la revisión de panal (los cambios pedidos o la
 aprobación). No hace falta ningún ajuste.
+
+## Llevar tu configuración a otra computadora
+
+Para tener panal igual en dos computadoras, exporta la configuración a un archivo en una e
+impórtalo en la otra: **Ajustes → Exportar / importar**, o desde la terminal:
+
+```sh
+panal config export -o panal-config.json      # sin -o: a la salida estándar
+panal config import panal-config.json         # muestra qué cambia, pregunta combinar o reemplazar, aplica
+```
+
+Lleva el archivo como quieras (AirDrop, una carpeta sincronizada, un pendrive). Es JSON
+(`version: 1`) y no tiene credenciales.
+
+### Qué va en el archivo
+
+| en el archivo | fuera del archivo |
+|---|---|
+| `settings.yaml`, menos lo propio de la máquina: `browser.path`, y `git.worktree_dir` salvo que empiece con `~` | las sesiones, su scrollback, los worktrees, las sesiones pasadas, los mensajes entre sesiones |
+| tus entradas de `profiles.yaml` (no el catálogo: cada computadora detecta sus agentes) | `trust.json`, `session.key`, el uso de los planes (`usage-plans.json`), las revisiones de pull requests |
+| las instrucciones para los agentes (`instructions/*.md`, con su orden y los proyectos a los que aplican) | Grok Bot y Hermes Agent: su configuración y credenciales se quedan en cada computadora |
+| de cada proyecto: nombre, color, ícono, modo de mensajes y ajustes del revisor, su lugar en la lista, su remote `origin` y su carpeta relativa a tu home | |
+| los aprendizajes del revisor (aprobados y rechazados), por proyecto | |
+
+Las rutas dentro de tu home se escriben como `~/…`, así funcionan aunque el usuario de la otra
+computadora se llame distinto.
+
+### Cómo se encuentran los proyectos en la otra computadora
+
+Los proyectos son carpetas, y el mismo repositorio puede estar en otra carpeta en la otra
+computadora. Para cada proyecto del archivo, en este orden:
+
+1. la carpeta que le elegiste (**Elegir carpeta…** en la ventana de importar, o
+   `--path <nombre|id>=<carpeta>`);
+2. un proyecto que ya está en panal cuyo remote `origin` es el mismo repositorio (las URLs
+   `https`, `ssh` y `git@host:` de un mismo repositorio cuentan como iguales);
+3. la misma carpeta relativa a tu home (`~/Dev/app`), si es un repositorio git con ese remote: se
+   agrega a panal;
+4. si no, queda como **no encontrado**, y sus ajustes y aprendizajes no se aplican. Elige su
+   carpeta e importa de nuevo, o clónalo antes.
+
+Cada proyecto tiene su propio id en cada computadora. La importación traduce los ids del archivo
+a los de esta computadora, así las instrucciones limitadas a algunos proyectos y los aprendizajes
+quedan en los correctos. Una instrucción limitada a algunos proyectos conserva los encontrados; una
+limitada solo a proyectos no encontrados se importa apagada.
+
+### Combinar o reemplazar
+
+Antes de aplicar nada, la importación muestra qué agregaría, cambiaría y quitaría cada parte, y
+pregunta cómo aplicar el archivo:
+
+- **Combinar** (lo predeterminado): lo que trae el archivo reemplaza lo mismo aquí (ajuste por
+  ajuste, agente por agente, instrucción por instrucción, aprendizaje por aprendizaje); lo que
+  solo tiene esta computadora se queda.
+- **Reemplazar**: los ajustes, los agentes, las instrucciones y los aprendizajes de los proyectos
+  encontrados quedan exactamente como en el archivo. Lo propio de esta máquina (`browser.path`, un
+  `git.worktree_dir` fuera de `~`) se queda.
+
+Ninguno quita proyectos de la lista: los proyectos que solo tiene esta computadora se quedan, y
+quitar uno queda en tus manos.
+
+`panal config import` pregunta combinar o reemplazar en una terminal; `--mode merge|replace` lo
+responde, `--dry-run` solo muestra los cambios y `--yes` aplica sin preguntar.
+
+### Backup
+
+Antes de escribir, la importación copia `settings.yaml`, `profiles.yaml`, `projects.json`,
+`instructions/` y `learnings.json` a `~/.config/panal/backups/import-<fecha>/` (con
+`PANAL_HOME=/x`: `/x/backups/…`). Para volver atrás, cierra panal y cópialos de vuelta. Las
+ventanas abiertas ven la importación al momento.

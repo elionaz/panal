@@ -59,6 +59,12 @@ export type Learning = Omit<protocol.Learning, 'convertValues'>
 export type ForgeProject = Omit<protocol.ForgeProject, 'convertValues'>
 export type ForgeProjectItem = Omit<protocol.ForgeProjectItem, 'convertValues'>
 export type ForgeNeeds = Omit<protocol.ForgeNeeds, 'convertValues'>
+/** panal's configuration as carried to another computer (panal-config.json). */
+export type ConfigBundle = protocol.ConfigBundle
+export type ConfigImportResult = Omit<protocol.ConfigImportResult, 'convertValues'>
+export type ConfigChanges = protocol.ConfigChanges
+export type ConfigProjectResult = protocol.ConfigProjectResult
+export type ConfigMode = 'merge' | 'replace'
 export type ProjectReviewer = Omit<protocol.ProjectReviewer, 'convertValues'>
 export type ForgeList = Omit<protocol.ForgeList, 'convertValues'>
 export type ForgeListItem = Omit<protocol.ForgeListItem, 'convertValues'>
@@ -305,6 +311,13 @@ export const api = {
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
   /** Every project's pull requests of panal's (the "Needs me" view, each session's stage). */
   forgeNeeds: (refresh = false): Promise<ForgeNeeds> => App.ForgeNeeds(refresh),
+  /** Saves the configuration where the user picks; the file, or '' if cancelled. */
+  exportConfig: (): Promise<string> => App.ExportConfig(),
+  /** Asks for a configuration file and reads it; null if cancelled. */
+  pickConfigFile: async (): Promise<ConfigBundle | null> => (await App.PickConfigFile()) ?? null,
+  importConfig: (b: ConfigBundle, mode: ConfigMode, dryRun: boolean, paths: Record<string, string>): Promise<ConfigImportResult> =>
+    App.ImportConfig(b, mode, dryRun, paths),
+  pickProjectDir: (name: string): Promise<string> => App.PickProjectDir(name),
   reviewStartPR: (projectId: string, n: number, profileId: string, model = ''): Promise<Review> =>
     App.ReviewStartPR(projectId, n, profileId, model),
   reviewFix: (projectId: string, n: number, profileId: string): Promise<Review> => App.ReviewFix(projectId, n, profileId),

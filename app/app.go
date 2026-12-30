@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -270,6 +272,82 @@ func (a *App) PickCloneDir(start string) (string, error) {
 		Title:                i18n.T(uiLang(a.paths), i18n.DialogCloneInto),
 		DefaultDirectory:     start,
 		CanCreateDirectories: true,
+	})
+}
+
+// maxConfigFile bounds a configuration file the app reads.
+const maxConfigFile = 1 << 20
+
+// ExportConfig asks where to save panal's configuration and writes it
+// there; it returns the file ("" if cancelled).
+func (a *App) ExportConfig() (string, error) {
+	file, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           i18n.T(uiLang(a.paths), i18n.DialogExportConfig),
+		DefaultFilename: "panal-config.json",
+		Filters:         []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}},
+	})
+	if err != nil || file == "" {
+		return "", err
+	}
+	var b protocol.ConfigBundle
+	if err := a.call(func(ctx context.Context) (err error) {
+		b, err = a.client.ConfigExport(ctx)
+		return err
+	}); err != nil {
+		return "", err
+	}
+	data, err := json.MarshalIndent(b, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return file, os.WriteFile(file, append(data, '\n'), 0o600)
+}
+
+// PickConfigFile asks for a configuration file and reads it (nil if
+// cancelled).
+func (a *App) PickConfigFile() (*protocol.ConfigBundle, error) {
+	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title:   i18n.T(uiLang(a.paths), i18n.DialogImportConfig),
+		Filters: []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}},
+	})
+	if err != nil || file == "" {
+		return nil, err
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxConfigFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxConfigFile {
+		return nil, fmt.Errorf("%s is too large to be a panal configuration file", filepath.Base(file))
+	}
+	var b protocol.ConfigBundle
+	if err := json.Unmarshal(data, &b); err != nil {
+		return nil, fmt.Errorf("%s is not a panal configuration file: %w", filepath.Base(file), err)
+	}
+	return &b, nil
+}
+
+// ImportConfig applies (dryRun: previews) a configuration: mode merge or
+// replace; paths picks the folder of a bundle project (by its id there).
+func (a *App) ImportConfig(b protocol.ConfigBundle, mode string, dryRun bool, paths map[string]string) (protocol.ConfigImportResult, error) {
+	var out protocol.ConfigImportResult
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ConfigImport(ctx, protocol.ConfigImportParams{Bundle: b, Mode: mode, DryRun: dryRun, Paths: paths})
+		return err
+	})
+	return out, err
+}
+
+// PickProjectDir opens the folder picker for a project of an imported
+// configuration ("" if cancelled).
+func (a *App) PickProjectDir(name string) (string, error) {
+	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: fmt.Sprintf(i18n.T(uiLang(a.paths), i18n.DialogProjectDir), name),
 	})
 }
 

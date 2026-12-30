@@ -752,6 +752,20 @@ func (c *Client) ForgeNeeds(ctx context.Context, refresh bool) (protocol.ForgeNe
 	return r, err
 }
 
+// ConfigExport is the configuration to carry to another computer.
+func (c *Client) ConfigExport(ctx context.Context) (protocol.ConfigBundle, error) {
+	var r protocol.ConfigBundle
+	err := c.Call(ctx, protocol.MethodConfigExport, nil, &r)
+	return r, err
+}
+
+// ConfigImport applies (or with DryRun previews) a configuration bundle.
+func (c *Client) ConfigImport(ctx context.Context, p protocol.ConfigImportParams) (protocol.ConfigImportResult, error) {
+	var r protocol.ConfigImportResult
+	err := c.Call(ctx, protocol.MethodConfigImport, p, &r)
+	return r, err
+}
+
 // Learnings lists the learnings reviewers proposed (project id or name,
 // "" for all; state "" for all), newest first.
 func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]protocol.Learning, error) {

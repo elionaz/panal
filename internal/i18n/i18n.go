@@ -153,6 +153,9 @@ const (
 	UpdatesUnavailable = "updates.unavailable"
 	DialogAddProject   = "dialog.addProject"
 	DialogCloneInto    = "dialog.cloneInto"
+	DialogExportConfig = "dialog.exportConfig"
+	DialogImportConfig = "dialog.importConfig"
+	DialogProjectDir   = "dialog.projectDir" // %s: project
 	AboutMessage       = "about.message"
 
 	PermissionFor = "permission.for" // %s: tool
@@ -220,9 +223,12 @@ var messages = map[string]map[Lang]string{
 	MenuCheckUpdates: {EN: "Check for Updates…", ES: "Buscar actualizaciones…"},
 	UpdatesUnavailable: {EN: "In-app updates are not available in this build.",
 		ES: "Las actualizaciones integradas no están disponibles en esta compilación."},
-	DialogAddProject: {EN: "Add project", ES: "Añadir proyecto"},
-	DialogCloneInto:  {EN: "Where to clone the repository", ES: "Dónde clonar el repositorio"},
-	AboutMessage:     {EN: "Desktop workspace for coding agents", ES: "Workspace de escritorio para agentes de código"},
+	DialogAddProject:   {EN: "Add project", ES: "Añadir proyecto"},
+	DialogCloneInto:    {EN: "Where to clone the repository", ES: "Dónde clonar el repositorio"},
+	DialogExportConfig: {EN: "Export panal's configuration", ES: "Exportar la configuración de panal"},
+	DialogImportConfig: {EN: "Import a panal configuration", ES: "Importar una configuración de panal"},
+	DialogProjectDir:   {EN: "Folder of %s on this computer", ES: "Carpeta de %s en esta computadora"},
+	AboutMessage:       {EN: "Desktop workspace for coding agents", ES: "Workspace de escritorio para agentes de código"},
 
 	PermissionFor: {EN: "Permission for %s", ES: "Permiso para %s"},
 	TermRestored:  {EN: "session restored · %s", ES: "sesión restaurada · %s"},
