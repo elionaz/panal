@@ -255,7 +255,7 @@ export const es: Dict = {
   'sidebar.discard': 'Descartar (olvidar la sesión y su historial)',
   'sidebar.suspendedSince': 'Suspendida desde {at} (el daemon se reinició)',
   'sidebar.resumeFailed': 'El último intento de reanudar falló: {msg}',
-  'sidebar.model': 'Modelo: {model}',
+  'sidebar.agentModel': '{agent} · {model}',
   'usage.ctx': 'ctx {pct}',
   'usage.ctxTitle': 'Ventana de contexto: {pct} llena',
   'usage.costTitle': 'Esta sesión hasta ahora: {cost} (estimado, a precio de lista)',

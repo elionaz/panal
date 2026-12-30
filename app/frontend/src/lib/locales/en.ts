@@ -276,7 +276,7 @@ export const en = {
   'sidebar.discard': 'Discard (forget the session and its scrollback)',
   'sidebar.suspendedSince': 'Suspended since {at} (the daemon restarted)',
   'sidebar.resumeFailed': 'Last resume failed: {msg}',
-  'sidebar.model': 'Model: {model}',
+  'sidebar.agentModel': '{agent} · {model}',
   'usage.ctx': 'ctx {pct}',
   'usage.ctxTitle': 'Context window: {pct} full',
   'usage.costTitle': 'This session so far: {cost} (estimated, at list price)',

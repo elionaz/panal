@@ -444,7 +444,24 @@
     return joinNames(list.map(sessionTitle))
   }
 
-  /** The ±N tooltip: a session in the project folder shares it with the others there. */
+  /** The agent a session runs, for its mark on the second line: the
+   * profile's hook integration (claude, opencode…) or its id; none for a shell. */
+  function sessionAgent(s: Session): { mark: string; title: string } | null {
+    if (s.profileId === SHELL_PROFILE) return null
+    const prof = profiles.find((p) => p.id === s.profileId)
+    const name = prof?.name || s.profileId
+    return {
+      mark: prof?.setupHooks || s.profileId,
+      title: s.model ? t('sidebar.agentModel', { agent: name, model: modelLabel(s.model) }) : name,
+    }
+  }
+
+  /** A model as shown in the mark's tooltip, with its raw id when the name differs (just the id when the name is cut). */
+  function modelLabel(m: string): string {
+    const pretty = prettyModel(m)
+    return pretty === m || pretty.endsWith('…') ? m : `${pretty} (${m})`
+  }
+
   /** A session's stage chip: its pull request and where it stands. */
   function stageText(stage: Stage, it: ForgeProjectItem): string {
     const ref = prRef(it.pr.url.includes('/-/merge_requests/') ? 'gitlab' : 'github', it.pr.number)
@@ -865,6 +882,7 @@
               {@const prog = s.state !== 'exited' ? progressOf(s) : undefined}
               {@const head = s.mode === 'worktree' && s.branch ? s.git?.head || s.branch : s.git?.head}
               {@const stg = s.state === 'exited' ? null : sessionStage(s, needOpen, needMerged)}
+              {@const agent = sessionAgent(s)}
               <li class:child={row.child}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -988,7 +1006,7 @@
                       >
                     {/if}
                   </div>
-                  {#if stg || head || timer.text || s.model || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
+                  {#if stg || head || timer.text || agent || s.port || s.browserUrl || s.usage?.contextPct !== undefined || s.usage?.costUsd !== undefined}
                     <div class="sub">
                       {#if s.mode === 'worktree' && s.branch}
                         <span class="chip" title={branchTitle(s)}>{@render branchText(s.git?.head || s.branch)}</span>
@@ -1005,7 +1023,7 @@
                           }}>{stageText(stg.stage, stg.item)}</button
                         >
                       {/if}
-                      {#if s.model}<span class="model" title={t('sidebar.model', { model: s.model })}>{head ? '· ' : ''}{prettyModel(s.model)}</span>{/if}
+                      {#if agent}<span class="agent" role="img" aria-label={agent.title} title={agent.title}><AgentIcon agent={agent.mark} size={13} /></span>{/if}
                       <span class="grow"></span>
                       {#if s.usage && (s.usage.contextPct !== undefined || s.usage.costUsd !== undefined)}
                         {@const u = s.usage}
@@ -1494,15 +1512,11 @@
     outline: none;
   }
   /* Second line: the branch chip takes the room and shrinks first; the
-     model and the timer keep theirs. */
-  .model {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 40%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 10.5px;
+     agent's mark and the timer keep theirs. */
+  .agent {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
     color: var(--muted);
   }
   .session-name {

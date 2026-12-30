@@ -8,6 +8,12 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Changed
+
+- Each session's row in the sidebar shows its agent's mark (Claude Code, opencode, Codex, Gemini
+  CLI; other agents their initial) in place of the model's name, with the agent and its model in
+  the tooltip.
+
 ## [1.13.0] - 2026-12-23
 
 ### Added

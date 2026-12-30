@@ -339,8 +339,10 @@ isn't seen.
 
 ### Model
 
-The session's row and its title bar show the agent's model next to its name (*Opus 5.5*; the full
-id in the tooltip). Claude Code reports it through its hooks: the `model` of the hook payload when
+The session's title bar shows the agent's model next to its name (*Opus 5.5*; the full id in the
+tooltip). Its row in the sidebar shows the agent's mark instead (Claude Code, opencode, Codex and
+Gemini CLI have their own; other agents their initial), with the agent and its model in the
+tooltip (*Claude Code · Opus 5.5*); shells show none. Claude Code reports it through its hooks: the `model` of the hook payload when
 there is one, otherwise the model of the last assistant message in the session's transcript (read
 from its end, at most 256 KiB, at the start of the session, on each prompt and at the end of each
 turn), so `/model` shows up by the next turn. Other agents show one only when their command line

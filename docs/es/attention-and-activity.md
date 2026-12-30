@@ -346,8 +346,10 @@ Code) no se ve.
 
 ### Modelo
 
-La fila de la sesión y su barra de título muestran el modelo del agente junto a su nombre (*Opus
-5.5*; el id completo en el tooltip). Claude Code lo informa con sus hooks: el `model` del payload
+La barra de título de la sesión muestra el modelo del agente junto a su nombre (*Opus 5.5*; el id
+completo en el tooltip). Su fila en la barra lateral muestra en cambio la marca del agente (Claude
+Code, opencode, Codex y Gemini CLI tienen la suya; los demás agentes, su inicial), con el agente y
+su modelo en el tooltip (*Claude Code · Opus 5.5*); las shells no muestran ninguna. Claude Code lo informa con sus hooks: el `model` del payload
 del hook cuando lo trae, y si no, el modelo del último mensaje del asistente en el transcript de la
 sesión (leído desde el final, como mucho 256 KiB, al empezar la sesión, en cada prompt y al terminar
 cada turno), así que `/model` se ve en el siguiente turno. Los demás agentes solo muestran uno si su
