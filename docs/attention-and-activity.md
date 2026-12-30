@@ -298,7 +298,8 @@ Each session carries, in `session.list` and in events:
 `turnStartedAt` is set on going `running` from `idle` (or when you answer a wait detected by the
 terminal) and on every `UserPromptSubmit`; an approval (explicit wait → `running`) continues the
 same turn. The app shows how long the agent has been working (e.g. 4m 12s), the time since the last
-output (from 10 s on) and, when idle, how long the turn took (e.g. 6m).
+output (from 10 s on) and, when idle, how long the turn took (e.g. 6m), at the right of the
+session's first line in the sidebar.
 
 ### "Stalled?"
 
@@ -339,8 +340,10 @@ isn't seen.
 
 ### Model
 
-The session's row and its title bar show the agent's model next to its name (*Opus 5.5*; the full
-id in the tooltip). Claude Code reports it through its hooks: the `model` of the hook payload when
+The session's title bar shows the agent's model next to its name (*Opus 5.5*; the full id in the
+tooltip). Its row in the sidebar shows the agent's mark instead (Claude Code, opencode, Codex and
+Gemini CLI have their own; other agents their initial), with the agent and its model in the
+tooltip (*Claude Code · Opus 5.5*); shells show none. Claude Code reports it through its hooks: the `model` of the hook payload when
 there is one, otherwise the model of the last assistant message in the session's transcript (read
 from its end, at most 256 KiB, at the start of the session, on each prompt and at the end of each
 turn), so `/model` shows up by the next turn. Other agents show one only when their command line

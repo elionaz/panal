@@ -471,7 +471,7 @@ starts over. panal reads that, so you see it without running `/usage`:
   across restarts; a window that already started over is no longer shown. **⟳** reads it again:
   codex's from its files (no model is asked, no quota spent); Claude's comes with its sessions'
   status line, so it shows the last one reported;
-- each session's row shows `ctx 42% · $12.30`: how full its context is and its cost so far
+- each session's row shows `◔ 42% · $12.30`: how full its context is and its cost so far
   (estimated by Claude Code at list price, not what your plan charges);
 - `panal usage` prints the same: each account's limits and each session's context and cost
   (`--refresh`: like ⟳).

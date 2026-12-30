@@ -26,6 +26,12 @@
       {/each}
     </g>
   </svg>
+{:else if agent === 'opencode'}
+  <!-- opencode: a square frame holding a solid block. -->
+  <svg class="mark" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
+    <rect x="2.6" y="1.6" width="10.8" height="12.8" fill="none" stroke="currentColor" stroke-width="1.6" />
+    <rect x="5.4" y="7.2" width="5.2" height="4.4" fill="currentColor" opacity="0.55" />
+  </svg>
 {:else if agent === 'gemini'}
   <svg class="mark" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
     <path d="M8 1C8.6 5 11 7.4 15 8C11 8.6 8.6 11 8 15C7.4 11 5 8.6 1 8C5 7.4 7.4 5 8 1Z" fill="#4c8df6" />
