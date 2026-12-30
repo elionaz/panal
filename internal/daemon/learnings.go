@@ -118,24 +118,31 @@ func (s *Server) reviewLearnings(proj project.Project, r reviewRec) {
 // trimLearningsLocked keeps the newest learningKeep of projectID (the
 // pending and accepted ones before the rejected). s.learn.mu held.
 func (s *Server) trimLearningsLocked(projectID string) {
+	s.learn.list = trimProjectLearnings(s.learn.list, projectID)
+}
+
+// trimProjectLearnings keeps at most learningKeep of projectID's
+// learnings in list (newest first): the oldest rejected ones go first.
+func trimProjectLearnings(list []protocol.Learning, projectID string) []protocol.Learning {
 	n := 0
-	for _, l := range s.learn.list {
+	for _, l := range list {
 		if l.ProjectID == projectID {
 			n++
 		}
 	}
-	for i := len(s.learn.list) - 1; i >= 0 && n > learningKeep; i-- {
-		if l := s.learn.list[i]; l.ProjectID == projectID && l.State == protocol.LearningRejected {
-			s.learn.list = slices.Delete(s.learn.list, i, i+1)
+	for i := len(list) - 1; i >= 0 && n > learningKeep; i-- {
+		if l := list[i]; l.ProjectID == projectID && l.State == protocol.LearningRejected {
+			list = slices.Delete(list, i, i+1)
 			n--
 		}
 	}
-	for i := len(s.learn.list) - 1; i >= 0 && n > learningKeep; i-- {
-		if s.learn.list[i].ProjectID == projectID {
-			s.learn.list = slices.Delete(s.learn.list, i, i+1)
+	for i := len(list) - 1; i >= 0 && n > learningKeep; i-- {
+		if list[i].ProjectID == projectID {
+			list = slices.Delete(list, i, i+1)
 			n--
 		}
 	}
+	return list
 }
 
 func (s *Server) publishLearnings(projectID string, raised bool) {

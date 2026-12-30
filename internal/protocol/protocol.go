@@ -21,7 +21,6 @@ import (
 	"github.com/elionaz/panal/internal/mailbox"
 	"github.com/elionaz/panal/internal/profile"
 	"github.com/elionaz/panal/internal/project"
-	"github.com/elionaz/panal/internal/settings"
 )
 
 // Version is the protocol version, reported by daemon.ping. Additive
@@ -1671,10 +1670,13 @@ const ConfigFormat = 1
 // the other computer by remote) and the reviewers' learnings. Paths under
 // the home directory are written as "~/…".
 type ConfigBundle struct {
-	Version      int                `json:"version"`
-	ExportedAt   time.Time          `json:"exportedAt"`
-	PanalVersion string             `json:"panalVersion,omitempty"`
-	Settings     *settings.Settings `json:"settings,omitempty"`
+	Version      int       `json:"version"`
+	ExportedAt   time.Time `json:"exportedAt"`
+	PanalVersion string    `json:"panalVersion,omitempty"`
+	// Settings is settings.Settings as JSON: an import applies only the
+	// keys it has, so settings the file lacks (or newer than it) keep
+	// this computer's values.
+	Settings     json.RawMessage    `json:"settings,omitempty"`
 	Profiles     []profile.Entry    `json:"profiles"`
 	Instructions []InstructionTopic `json:"instructions"`
 	Projects     []ConfigProject    `json:"projects"`

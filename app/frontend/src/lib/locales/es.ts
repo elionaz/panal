@@ -733,7 +733,7 @@ export const es: Dict = {
   'settings.updates': 'Actualizaciones',
   'settings.updates.version': 'panal {version}',
   'config.head': 'Exportar / importar',
-  'config.help': 'Lleva tus ajustes, agentes, instrucciones, proyectos y los aprendizajes del revisor a otra computadora. Las sesiones, el historial y las credenciales se quedan aquí.',
+  'config.help': 'Lleva tus ajustes, agentes, instrucciones, proyectos y los aprendizajes del revisor a otra computadora. Las sesiones y el historial se quedan aquí. El env y los args de tus agentes van tal cual: si tienen una API key, guarda el archivo en privado.',
   'config.export': 'Exportar…',
   'config.import': 'Importar…',
   'config.exported': 'Guardado en {file}',

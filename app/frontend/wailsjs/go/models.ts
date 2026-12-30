@@ -1089,7 +1089,7 @@ export namespace protocol {
 	    // Go type: time
 	    exportedAt: any;
 	    panalVersion?: string;
-	    settings?: settings.Settings;
+	    settings?: number[];
 	    profiles: profile.Entry[];
 	    instructions: InstructionTopic[];
 	    projects: ConfigProject[];
@@ -1104,7 +1104,7 @@ export namespace protocol {
 	        this.version = source["version"];
 	        this.exportedAt = this.convertValues(source["exportedAt"], null);
 	        this.panalVersion = source["panalVersion"];
-	        this.settings = this.convertValues(source["settings"], settings.Settings);
+	        this.settings = source["settings"];
 	        this.profiles = this.convertValues(source["profiles"], profile.Entry);
 	        this.instructions = this.convertValues(source["instructions"], InstructionTopic);
 	        this.projects = this.convertValues(source["projects"], ConfigProject);

@@ -327,7 +327,31 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	if i < 0 {
 		return Project{}, fmt.Errorf("%w: %s", ErrNotFound, id)
 	}
-	p := r.projects[i]
+	p, err := applyPatch(r.projects[i], patch, r.projects)
+	if err != nil {
+		return Project{}, err
+	}
+	prev := r.projects
+	r.projects = slices.Clone(prev)
+	r.projects[i] = p
+	if err := r.saveLocked(); err != nil {
+		r.projects = prev
+		return Project{}, err
+	}
+	return p, nil
+}
+
+// CheckPatch reports what Update would reject in patch, but a name
+// another project already has (config import checks a file first).
+func CheckPatch(patch Patch) error {
+	_, err := applyPatch(Project{}, patch, nil)
+	return err
+}
+
+// applyPatch is p with patch applied; others are the registry's projects
+// (for the name's uniqueness).
+func applyPatch(p Project, patch Patch, others []Project) (Project, error) {
+	id := p.ID
 	if patch.Name != nil {
 		name := strings.TrimSpace(*patch.Name)
 		if name == "" {
@@ -337,7 +361,7 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 			return Project{}, apierr.New(apierr.ProjectNameInvalid, map[string]any{"max": maxNameRunes},
 				"a project name has at most %d characters and no control characters", maxNameRunes)
 		}
-		for _, o := range r.projects {
+		for _, o := range others {
 			// Another project's id counts too: references resolve ids first.
 			if o.ID != id && (o.Name == name || o.ID == name) {
 				return Project{}, apierr.New(apierr.ProjectNameTaken, map[string]any{"name": name},
@@ -440,13 +464,6 @@ func (r *Registry) Update(id string, patch Patch) (Project, error) {
 	}
 	if patch.ReviewFixProfile != nil {
 		p.Review.FixProfileID = new(strings.TrimSpace(*patch.ReviewFixProfile))
-	}
-	prev := r.projects
-	r.projects = slices.Clone(prev)
-	r.projects[i] = p
-	if err := r.saveLocked(); err != nil {
-		r.projects = prev
-		return Project{}, err
 	}
 	return p, nil
 }

@@ -63,7 +63,21 @@ func cmdConfigExport(ctx context.Context, c *client.Client, args []string) error
 	}
 	fmt.Fprintf(os.Stderr, "exported to %s: %d agents, %d instructions, %d projects, %d learnings\n",
 		out, len(b.Profiles), len(b.Instructions), len(b.Projects), len(b.Learnings))
+	if carriesEnvOrArgs(b) {
+		fmt.Fprintln(os.Stderr, "note: your agents' env and args are in it as they are; if they hold an API key or a token, keep the file private")
+	}
 	return nil
+}
+
+// carriesEnvOrArgs reports whether an agent entry of b has env or args
+// (where API keys end up), which the file carries in clear text.
+func carriesEnvOrArgs(b protocol.ConfigBundle) bool {
+	for _, e := range b.Profiles {
+		if (e.Env != nil && len(*e.Env) > 0) || (e.Args != nil && len(*e.Args) > 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // importFlags are panal config import's arguments.
@@ -193,14 +207,9 @@ func cmdConfigImport(ctx context.Context, c *client.Client, args []string, stdin
 	mode := f.mode
 	if mode == "" {
 		mode = protocol.ConfigMerge
-		if ask && !f.dryRun {
-			fmt.Fprint(out, "Merge (keep what only this computer has) or replace (make it the file's)? [M/r] ")
-			line, _ := in.ReadString('\n')
-			if a := strings.ToLower(strings.TrimSpace(line)); a == "r" || a == "replace" {
-				mode = protocol.ConfigReplace
-			}
-		}
 	}
+	// The changes first; then, when asked, merge or replace (and the
+	// changes of a replace).
 	p := protocol.ConfigImportParams{Bundle: b, Mode: mode, DryRun: true, Paths: paths}
 	preview, err := c.ConfigImport(ctx, p)
 	if err != nil {
@@ -209,6 +218,17 @@ func cmdConfigImport(ctx context.Context, c *client.Client, args []string, stdin
 	writeImport(out, preview)
 	if f.dryRun {
 		return nil
+	}
+	if f.mode == "" && ask {
+		fmt.Fprint(out, "Merge (keep what only this computer has) or replace (make it the file's)? [M/r] ")
+		line, _ := in.ReadString('\n')
+		if a := strings.ToLower(strings.TrimSpace(line)); a == "r" || a == "replace" {
+			p.Mode = protocol.ConfigReplace
+			if preview, err = c.ConfigImport(ctx, p); err != nil {
+				return err
+			}
+			writeImport(out, preview)
+		}
 	}
 	if !f.yes {
 		if !ask {
