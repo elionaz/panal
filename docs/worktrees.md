@@ -327,7 +327,9 @@ looked up (and opened) there. Comments are read in pages of 100, all of them.
 use (a profile: your Claude, Codex, opencode… plan, no API key). Pick the agent (by default the
 same one as the session) and panal opens a **reviewer** session in a new worktree at the pull
 request's latest commit, with a first task it writes: look at the changes (`git diff
-<merge-base>...HEAD`), run the checks if it wants, and report. The reviewer never commits, pushes
+<merge-base>...HEAD`), run the checks if it wants, and report. In the sidebar it hangs under the
+session whose pull request it reviews, with a magnifier in place of the dot (the agent making the
+changes a review asked for, a wrench), and takes no ⌘1–9 place. The reviewer never commits, pushes
 or comments itself; it ends with:
 
 ```sh

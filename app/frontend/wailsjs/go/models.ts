@@ -1402,6 +1402,7 @@ export namespace protocol {
 	    model?: string;
 	    reviewerWorktree?: string;
 	    fixer?: string;
+	    serves?: string;
 	    state: string;
 	    summary?: string;
 	    findings?: string[];
@@ -1435,6 +1436,7 @@ export namespace protocol {
 	        this.model = source["model"];
 	        this.reviewerWorktree = source["reviewerWorktree"];
 	        this.fixer = source["fixer"];
+	        this.serves = source["serves"];
 	        this.state = source["state"];
 	        this.summary = source["summary"];
 	        this.findings = source["findings"];

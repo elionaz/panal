@@ -61,7 +61,7 @@ func TestReviewFix(t *testing.T) {
 		t.Fatalf("review: %+v", got)
 	}
 	fixer := findSession(t, c, got.Fixer)
-	if fixer.Name != "fix #20" || fixer.ProfileID != "cat" || fixer.WorktreePath == "" {
+	if fixer.Name != "fix #20" || fixer.ProfileID != "cat" || fixer.WorktreePath == "" || fixer.Origin != protocol.OriginFixer {
 		t.Fatalf("fixer: %+v", fixer)
 	}
 	// On the pull request's own branch, at its head, pushing to origin.

@@ -335,8 +335,10 @@ requests se buscan (y se abren) ahí. Los comentarios se leen en páginas de 100
 ya usas (un perfil: tu plan de Claude, Codex, opencode…, sin clave de API). Elige el agente (por
 defecto el mismo de la sesión) y panal abre una sesión **revisora** en un worktree nuevo en el
 último commit del pull request, con una primera tarea que escribe panal: mirar los cambios (`git
-diff <merge-base>...HEAD`), correr los checks si quiere e informar. El revisor nunca hace commit,
-push ni comentarios por su cuenta; termina con:
+diff <merge-base>...HEAD`), correr los checks si quiere e informar. En el sidebar cuelga de la
+sesión cuyo pull request revisa, con una lupa en lugar del punto (el agente que hace los cambios que
+pidió una revisión, una llave), y no ocupa lugar en ⌘1–9. El revisor nunca hace commit, push ni
+comentarios por su cuenta; termina con:
 
 ```sh
 panal review submit --verdict approve|changes --summary "<qué revisó y qué encontró>" \

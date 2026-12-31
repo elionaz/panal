@@ -7,3 +7,5 @@ export function originName(origin: string | undefined): string {
 
 /** A session panal started to review a pull request (review.start). */
 export const REVIEWER_ORIGIN = 'reviewer'
+/** A session panal started to make the changes a review asked for. */
+export const FIXER_ORIGIN = 'fixer'

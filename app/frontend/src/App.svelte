@@ -28,7 +28,7 @@
   import LaunchApproval from './lib/LaunchApproval.svelte'
   import AddProject from './lib/AddProject.svelte'
   import Handoff from './lib/Handoff.svelte'
-  import { topLevel } from './lib/handoff'
+  import { topLevelOf } from './lib/autorows'
   import { setLangSetting, setSystemLang, t, th } from './lib/i18n.svelte'
   import { TerminalManager } from './lib/terminals'
   import {
@@ -1145,7 +1145,7 @@
         else openGrid()
         return
       case 'session': {
-        const list = topLevel(sessions.filter((s) => s.projectId === currentProjectId))
+        const list = topLevelOf(sessions.filter((s) => s.projectId === currentProjectId), needOpen)
         if (list[sc.n - 1]) select(list[sc.n - 1].id)
         return
       }

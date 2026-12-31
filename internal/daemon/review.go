@@ -294,6 +294,9 @@ func (s *Server) reviewStart(p protocol.ReviewStartParams) (protocol.Review, err
 		prior = append(prior, r)
 	}
 	rec.Round = len(prior) + 1
+	if len(prior) > 0 {
+		rec.Serves = serves(prior[0].Review, author) // the latest
+	}
 	s.reviews.list = slices.Insert(s.reviews.list, 0, rec)
 	if len(s.reviews.list) > reviewKeep {
 		s.reviews.list = s.reviews.list[:reviewKeep]
@@ -646,4 +649,22 @@ func (s *Server) closeReviewer(sess *session.Session) {
 	}
 	s.discardWorktree(rec)
 	s.publishWorktrees(rec.ProjectID)
+}
+
+// serves: whom a new round's author works for, from the latest round
+// before it: a fixer works for the session that worked on the pull request
+// (its round's author, or the one that author served).
+func serves(latest protocol.Review, author string) string {
+	who := ""
+	switch {
+	case author == "":
+	case latest.Fixer == author:
+		who = cmpOr(latest.Serves, latest.Author)
+	case latest.Author == author:
+		who = latest.Serves
+	}
+	if who == author {
+		return ""
+	}
+	return who
 }
