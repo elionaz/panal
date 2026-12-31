@@ -32,7 +32,8 @@
   import { projectColor, type ProjectPatch } from './badge'
   import { dropSlot, moveTo } from './reorder'
   import { SHELL_PROFILE, folderSharers, inProjectFolder, joinNames } from './shared'
-  import { arrange, topLevel } from './handoff'
+  import { arrange } from './handoff'
+  import { nest, topLevelOf, type NestedRow } from './autorows'
   import { proposedMode } from './spawnmode'
   import ModelPicker from './ModelPicker.svelte'
   import AgentIcon from './AgentIcon.svelte'
@@ -295,7 +296,7 @@
       if (next) onReorderProjects(next)
     } else {
       // The rows as shown (slots count them): folded earlier sessions keep their place.
-      const next = moveTo(arrange(byProject.get(projectId) ?? [], expanded).map((r) => r.s.id), id, slot)
+      const next = moveTo(nest(arrange(byProject.get(projectId) ?? [], expanded), needOpen).map((r) => r.s.id), id, slot)
       if (next) onReorderSessions(projectId, next)
     }
   }
@@ -334,6 +335,15 @@
 
   /** Sessions whose earlier ones (continued with another agent) are shown. */
   let expanded = $state<Record<string, boolean>>({})
+
+  /** A session panal started: what for and for whom, first in its tooltip. */
+  function autoTip(row: NestedRow<Session>, list: Session[]): string {
+    const a = row.auto
+    if (!a) return ''
+    const parent = a.parent ? list.find((x) => x.id === a.parent) : undefined
+    const key = a.kind === 'review' ? 'session.autoReview' : 'session.autoFix'
+    return t(key, { n: a.number ?? '?', name: parent ? sessionTitle(parent) : '?' }) + '\n'
+  }
 
   function badgeClass(s: Session): string {
     // Ended by panal (stop, continue…): a signal's exit code, no failure.
@@ -762,7 +772,7 @@
             <span class="attn-count" title={t('sidebar.needAttention', { n: pending })}
               >{pending}</span
             >
-          {:else if list.length}<span class="count">{topLevel(list).length}</span>{/if}
+          {:else if list.length}<span class="count">{topLevelOf(list, needOpen).length}</span>{/if}
           <span class="row-actions">
             <button class="icon" title={t('sidebar.projectOverview')} aria-label={t('sidebar.projectOverview')} onclick={(e) => {
               e.stopPropagation()
@@ -914,7 +924,7 @@
         {/if}
 
         {#if !collapsed[p.id]}
-          {@const rows = arrange(list, expanded)}
+          {@const rows = nest(arrange(list, expanded), needOpen)}
           <ul class="sessions" style:--c={`var(--${projectColor(p)})`}>
             {#each rows as row, i (row.s.id)}
               {@const s = row.s}
@@ -923,7 +933,7 @@
               {@const head = s.mode === 'worktree' && s.branch ? s.git?.head || s.branch : s.git?.head}
               {@const stg = s.state === 'exited' ? null : sessionStage(s, needOpen, needMerged)}
               {@const agent = sessionAgent(s)}
-              <li class:child={row.child}>
+              <li class:child={row.child} class:under={!!row.under} class:auto={!!row.auto}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
@@ -931,7 +941,7 @@
                   class:dragging={drag?.kind === 'session' && drag.id === s.id}
                   class:drop-before={dropBefore('session', p.id, i)}
                   class:drop-after={dropAfter('session', p.id, i, rows.length)}
-                  draggable={renaming !== s.id}
+                  draggable={renaming !== s.id && !row.under}
                   ondragstart={(e) => onDragStart(e, 'session', s.id, p.id)}
                   ondragover={(e) => onDragOver(e, 'session', p.id, i)}
                   ondrop={onDrop}
@@ -941,7 +951,7 @@
                   class:needs={needsAttention(s)}
                   class:talking={!!currentActivity(msgActivity, s.id, now)}
                   style:--talk={`var(--${sessionColor(s.id) || 'blue'})`}
-                  title={tooltip(s)}
+                  title={autoTip(row, list) + tooltip(s)}
                   onclick={() => renaming !== s.id && onSelect(s.id)}
                   oncontextmenu={(e) => {
                     e.preventDefault()
@@ -949,7 +959,32 @@
                   }}
                 >
                   <div class="line">
-                    <span class="dot {badgeClass(s)}"></span>
+                    {#if row.auto}
+                      <span class="mark {badgeClass(s)}" aria-hidden="true">
+                        {#if row.auto.kind === 'review'}
+                          <svg viewBox="0 0 12 12" width="11" height="11"
+                            ><circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5" /><path
+                              d="M7.6 7.6 10.8 10.8"
+                              stroke="currentColor"
+                              stroke-width="1.6"
+                              stroke-linecap="round"
+                            /></svg
+                          >
+                        {:else}
+                          <svg viewBox="0 0 12 12" width="11" height="11"
+                            ><path
+                              d="M8.6 1.2a2.6 2.6 0 0 0-2.4 3.5L1.6 9.3a1 1 0 0 0 1.4 1.4l4.6-4.6a2.6 2.6 0 0 0 3.5-2.4l-1.5 1.5-1.4-.4-.4-1.4z"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.2"
+                              stroke-linejoin="round"
+                            /></svg
+                          >
+                        {/if}
+                      </span>
+                    {:else}
+                      <span class="dot {badgeClass(s)}"></span>
+                    {/if}
                     {#if renaming === s.id}
                       <input
                         class="rename"
@@ -988,7 +1023,7 @@
                       >
                     {/if}
                     {#if s.permission === 'bypass'}<span class="perm" title={permHelp(s.permission)}>⚠</span>{/if}
-                    {#if s.origin}<span class="origin" title={originTitle(s.origin)}>{originLabel(s.origin)}</span>{/if}
+                    {#if s.origin && !row.auto}<span class="origin" title={originTitle(s.origin)}>{originLabel(s.origin)}</span>{/if}
                     {#if s.git && s.git.files > 0}
                       <span class="changes" title={changesTitle(s)}>{changesLabel(s.git)}</span>
                     {/if}
@@ -2041,6 +2076,38 @@
   li.child .session {
     margin-left: 14px;
     opacity: 0.75;
+  }
+  li.under .session {
+    margin-left: 14px;
+  }
+  li.auto .session-name {
+    color: var(--muted);
+  }
+  /* A session panal started: a magnifier (reviewer) or a wrench (fixer) in
+     place of the dot, in the dot's color for its state. */
+  .mark {
+    flex: none;
+    display: inline-flex;
+    width: 11px;
+    height: 11px;
+    margin: 0 -2px;
+    color: var(--grey);
+  }
+  .mark.running {
+    color: var(--blue);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .mark.idle,
+  .mark.attention.done {
+    color: var(--green);
+  }
+  .mark.waiting_input,
+  .mark.attention {
+    color: var(--amber);
+  }
+  .mark.attention.error,
+  .mark.exited.fail {
+    color: var(--red);
   }
   li.child .session-name {
     color: var(--muted);

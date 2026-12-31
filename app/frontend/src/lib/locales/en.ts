@@ -443,6 +443,8 @@ export const en = {
   'launch.approve': 'Start it',
   'launch.reject': 'Reject',
   'launch.more': { one: '1 more waiting', other: '{n} more waiting' },
+  'session.autoReview': 'Reviews pull request #{n} of {name}',
+  'session.autoFix': 'Makes the changes asked for on pull request #{n} of {name}',
   'session.reviewer': 'Reviewer',
   'session.reviewerHint': 'Reviews a pull request; panal closes it after its verdict',
   'session.fromBot': 'Started by {who}',

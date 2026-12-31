@@ -8,6 +8,13 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Changed
+
+- Sessions panal starts by itself for a pull request (its reviewer, and the agent that makes the
+  changes a review asked for) hang in the sidebar under the session whose pull request it is, with
+  a magnifier (or a wrench) in place of the status dot and a dimmer name. They take no ⌘1–9 place
+  and are not counted with the project's sessions.
+
 ## [1.14.0] - 2026-12-30
 
 ### Changed

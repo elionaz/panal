@@ -420,6 +420,8 @@ export const es: Dict = {
   'launch.approve': 'Abrirlo',
   'launch.reject': 'Rechazar',
   'launch.more': { one: '1 más esperando', other: '{n} más esperando' },
+  'session.autoReview': 'Revisa el pull request #{n} de {name}',
+  'session.autoFix': 'Hace los cambios pedidos en el pull request #{n} de {name}',
   'session.reviewer': 'Revisor',
   'session.reviewerHint': 'Revisa un pull request; panal la cierra después de su veredicto',
   'session.fromBot': 'Abierta por {who}',
