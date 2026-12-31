@@ -70,7 +70,7 @@ func (s *Server) reviewFix(p protocol.ReviewFixParams) (protocol.Review, error) 
 	}
 
 	sp := protocol.SpawnParams{ProjectID: proj.ID, ProfileID: prof, Prompt: fixTask(*latest, pr)}
-	var extra spawnExtra
+	extra := spawnExtra{origin: protocol.OriginFixer}
 	if rec, err := s.wts.Get(o.worktreeID); o.worktreeID != "" && err == nil && dirExists(rec.Path) {
 		sp.WorktreeID = rec.ID // where its session worked
 	} else {

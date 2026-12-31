@@ -3,7 +3,7 @@
 // session whose pull request it is, not as sessions of their own.
 import type { ForgeProjectItem, Session } from './api'
 import { arrange, type Row } from './handoff'
-import { REVIEWER_ORIGIN } from './launch'
+import { FIXER_ORIGIN, REVIEWER_ORIGIN } from './launch'
 
 type Info = Pick<Session, 'id' | 'origin'>
 
@@ -15,6 +15,8 @@ export interface AutoOf {
   kind: AutoKind
   /** The session whose pull request it is, when it is in forge.needs. */
   parent?: string
+  /** Who that may be, most likely first (parent is the first). */
+  parents?: string[]
   /** That pull request's number. */
   number?: number
 }
@@ -23,15 +25,25 @@ export interface AutoOf {
  * items name each pull request's reviewer and fixer). */
 export function autoOf(s: Info, items: readonly ForgeProjectItem[]): AutoOf | null {
   // Never itself: a fixer works on the pull request's branch, so it is the
-  // item's session (its owner) while it runs.
-  const other = (...ids: (string | undefined)[]) => ids.find((id) => !!id && id !== s.id)
+  // item's session (its owner, and the next round's author) while it runs.
+  // serves: the session that worked on the pull request before a fixer.
+  const of = (kind: AutoKind, it: ForgeProjectItem | undefined, ...ids: (string | undefined)[]): AutoOf => {
+    const parents = [...new Set(ids.filter((id): id is string => !!id && id !== s.id))]
+    return { kind, parent: parents[0], ...(parents.length ? { parents } : {}), number: it?.pr.number }
+  }
   const asReviewer = items.find((it) => it.review?.reviewer === s.id)
   if (asReviewer || s.origin === REVIEWER_ORIGIN) {
-    return { kind: 'review', parent: other(asReviewer?.sessionId, asReviewer?.review?.author), number: asReviewer?.pr.number }
+    const r = asReviewer?.review
+    return of('review', asReviewer, r?.serves, asReviewer?.sessionId, r?.author)
   }
-  // The fixer hangs under the session that worked on the pull request.
-  const asFixer = items.find((it) => it.review?.fixer === s.id)
-  if (asFixer) return { kind: 'fix', parent: other(asFixer.review?.author, asFixer.sessionId), number: asFixer.pr.number }
+  // The fixer hangs under the session that worked on the pull request; its
+  // origin says what it is after the next round starts (a new review that
+  // names no fixer, with it as the author).
+  const asFixer = items.find((it) => it.review?.fixer === s.id || (s.origin === FIXER_ORIGIN && it.sessionId === s.id))
+  if (asFixer || s.origin === FIXER_ORIGIN) {
+    const r = asFixer?.review
+    return of('fix', asFixer, r?.serves, r?.author, asFixer?.sessionId)
+  }
   return null
 }
 
@@ -60,10 +72,11 @@ export function nest<S extends Info>(rows: Row<S>[], items: readonly ForgeProjec
   const tops = new Set(rows.filter((r) => !r.child && !autos.has(r.s.id)).map((r) => r.s.id))
   for (const r of rows) {
     const a = autos.get(r.s.id)
-    if (a?.parent && tops.has(a.parent) && !r.child) {
-      const list = under.get(a.parent) ?? []
-      list.push({ ...r, auto: a, under: a.parent, n: -1, earlier: 0 })
-      under.set(a.parent, list)
+    const parent = a?.parents?.find((id) => tops.has(id))
+    if (a && parent && !r.child) {
+      const list = under.get(parent) ?? []
+      list.push({ ...r, auto: { ...a, parent }, under: parent, n: -1, earlier: 0 })
+      under.set(parent, list)
     }
   }
   const moved = new Set([...under.values()].flat().map((r) => r.s.id))

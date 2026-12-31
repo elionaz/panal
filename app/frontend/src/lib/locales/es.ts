@@ -425,6 +425,8 @@ export const es: Dict = {
   'session.autoReviewPR': 'Revisa el pull request #{n}',
   'session.autoFixPR': 'Hace los cambios pedidos en el pull request #{n}',
   'session.reviewer': 'Revisor',
+  'session.fixer': 'Corrector',
+  'session.fixerHint': 'Hace los cambios que pidió una revisión en un pull request',
   'session.reviewerHint': 'Revisa un pull request; panal la cierra después de su veredicto',
   'session.fromBot': 'Abierta por {who}',
   'setup.offer': 'Git ignora {files}, así que este worktree no los tiene.',

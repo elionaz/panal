@@ -448,6 +448,8 @@ export const en = {
   'session.autoReviewPR': 'Reviews pull request #{n}',
   'session.autoFixPR': 'Makes the changes asked for on pull request #{n}',
   'session.reviewer': 'Reviewer',
+  'session.fixer': 'Fixer',
+  'session.fixerHint': 'Makes the changes a review asked for on a pull request',
   'session.reviewerHint': 'Reviews a pull request; panal closes it after its verdict',
   'session.fromBot': 'Started by {who}',
   'setup.offer': 'Git ignores {files}, so this worktree doesn\'t have them.',

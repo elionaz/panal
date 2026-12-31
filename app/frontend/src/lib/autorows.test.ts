@@ -11,13 +11,13 @@ const shown = (rows: { s: Session; n: number; under?: string }[]) => rows.map((r
 describe('autoOf', () => {
   it('knows panal\'s reviewer and fixer, and whose pull request it is', () => {
     const items = [item('main', { reviewer: 'rv', fixer: 'fx' }, 168)]
-    expect(autoOf(sess('rv', { origin: 'reviewer' }), items)).toEqual({ kind: 'review', parent: 'main', number: 168 })
-    expect(autoOf(sess('fx'), items)).toEqual({ kind: 'fix', parent: 'main', number: 168 })
+    expect(autoOf(sess('rv', { origin: 'reviewer' }), items)).toMatchObject({ kind: 'review', parent: 'main', number: 168 })
+    expect(autoOf(sess('fx'), items)).toMatchObject({ kind: 'fix', parent: 'main', number: 168 })
     expect(autoOf(sess('main'), items)).toBeNull()
     // A fixer owns the pull request's branch while it runs: its parent is
     // the session that worked on it, never itself.
     const own = [item('fx', { fixer: 'fx', author: 'main' }, 7)]
-    expect(autoOf(sess('fx'), own)).toEqual({ kind: 'fix', parent: 'main', number: 7 })
+    expect(autoOf(sess('fx'), own)).toMatchObject({ kind: 'fix', parent: 'main', number: 7 })
     expect(autoOf(sess('fx'), [item('fx', { fixer: 'fx' }, 7)])).toEqual({ kind: 'fix', parent: undefined, number: 7 })
     // A reviewer whose pull request is not listed any more: still panal's.
     expect(autoOf(sess('old', { origin: 'reviewer' }), [])).toEqual({ kind: 'review', parent: undefined, number: undefined })
@@ -68,6 +68,23 @@ describe('nest', () => {
     const l3 = [sess('a', { origin: 'reviewer' }), sess('b', { origin: 'reviewer' })]
     const i3 = [item('b', { reviewer: 'a' }), item('a', { reviewer: 'b' }, 13)]
     expect(shown(nest(arrange(l3, {}), i3))).toEqual(['a:0', 'b:1'])
+  })
+
+  it('keeps the fixer and the next round\'s reviewer under the session it works for', () => {
+    // Round 2 started after the fixer pushed: the latest review names no
+    // fixer, the fixer is the pull request's session and the author; the
+    // daemon carries whom it serves.
+    const l = [sess('alice', { state: 'exited' }), sess('other'), sess('fx', { origin: 'fixer' }), sess('rv2', { origin: 'reviewer' })]
+    const round2 = [item('fx', { author: 'fx', serves: 'alice', reviewer: 'rv2' }, 9)]
+    expect(shown(nest(arrange(l, {}), round2))).toEqual(['alice:0', '↳fx:-1', '↳rv2:-1', 'other:1'])
+    expect(nest(arrange(l, {}), round2)[1].auto).toMatchObject({ kind: 'fix', parent: 'alice', number: 9 })
+    // Nobody worked on it before (or that session is gone): the fixer stays
+    // where it is with its look, and so does the reviewer (it never hangs
+    // under one of panal's).
+    const alone = [item('fx', { author: 'fx', reviewer: 'rv2' }, 9)]
+    const r = nest(arrange(l.slice(1), {}), alone)
+    expect(shown(r)).toEqual(['other:0', 'fx:1', 'rv2:2'])
+    expect(r.map((x) => x.auto?.kind)).toEqual([undefined, 'fix', 'review'])
   })
 
   it('leaves ⌘1–9 to the user\'s sessions', () => {

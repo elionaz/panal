@@ -198,6 +198,10 @@ const OriginGrokBot = "grokbot"
 // (review.start).
 const OriginReviewer = "reviewer"
 
+// OriginFixer: a session panal started to make the changes a review asked
+// for (review.fix).
+const OriginFixer = "fixer"
+
 // OriginName is how the user knows an origin's bot.
 func OriginName(origin string) string {
 	switch origin {
@@ -205,6 +209,8 @@ func OriginName(origin string) string {
 		return "Grok Bot"
 	case OriginReviewer:
 		return "Reviewer"
+	case OriginFixer:
+		return "Fixer"
 	}
 	return origin
 }
@@ -1494,7 +1500,10 @@ type Review struct {
 	ReviewerWT string `json:"reviewerWorktree,omitempty"`
 	// Fixer: the session panal started to make the changes asked for
 	// (review.fix), when no session worked on the pull request.
-	Fixer     string   `json:"fixer,omitempty"`
+	Fixer string `json:"fixer,omitempty"`
+	// Serves: when Author is a fixer of an earlier round, the session that
+	// worked on the pull request before it (carried round to round).
+	Serves    string   `json:"serves,omitempty"`
 	State     string   `json:"state"` // Review*
 	Summary   string   `json:"summary,omitempty"`
 	Findings  []string `json:"findings,omitempty"`

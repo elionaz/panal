@@ -2,7 +2,7 @@
   import { IS_MAC, keyLabel } from './platform'
   import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import { permHelp } from './permission'
-  import { REVIEWER_ORIGIN, originName } from './launch'
+  import { FIXER_ORIGIN, REVIEWER_ORIGIN, originName } from './launch'
   import {
     api,
     attentionLabel,
@@ -63,9 +63,11 @@
 
   /** Who started a session that the user did not: a bot, or panal's reviewer. */
   function originLabel(origin: string): string {
+    if (origin === FIXER_ORIGIN) return t('session.fixer')
     return origin === REVIEWER_ORIGIN ? t('session.reviewer') : originName(origin)
   }
   function originTitle(origin: string): string {
+    if (origin === FIXER_ORIGIN) return t('session.fixerHint')
     return origin === REVIEWER_ORIGIN ? t('session.reviewerHint') : t('session.fromBot', { who: originName(origin) })
   }
 
