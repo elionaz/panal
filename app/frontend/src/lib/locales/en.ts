@@ -445,6 +445,8 @@ export const en = {
   'launch.more': { one: '1 more waiting', other: '{n} more waiting' },
   'session.autoReview': 'Reviews pull request #{n} of {name}',
   'session.autoFix': 'Makes the changes asked for on pull request #{n} of {name}',
+  'session.autoReviewPR': 'Reviews pull request #{n}',
+  'session.autoFixPR': 'Makes the changes asked for on pull request #{n}',
   'session.reviewer': 'Reviewer',
   'session.reviewerHint': 'Reviews a pull request; panal closes it after its verdict',
   'session.fromBot': 'Started by {who}',

@@ -340,9 +340,11 @@
   function autoTip(row: NestedRow<Session>, list: Session[]): string {
     const a = row.auto
     if (!a) return ''
+    // Only what is known: without the pull request, the origin's line says it.
+    if (a.number === undefined) return ''
     const parent = a.parent ? list.find((x) => x.id === a.parent) : undefined
-    const key = a.kind === 'review' ? 'session.autoReview' : 'session.autoFix'
-    return t(key, { n: a.number ?? '?', name: parent ? sessionTitle(parent) : '?' }) + '\n'
+    const kind = a.kind === 'review' ? 'Review' : 'Fix'
+    return (parent ? t(`session.auto${kind}`, { n: a.number, name: sessionTitle(parent) }) : t(`session.auto${kind}PR`, { n: a.number })) + '\n'
   }
 
   function badgeClass(s: Session): string {
