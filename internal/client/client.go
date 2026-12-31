@@ -663,6 +663,14 @@ func (c *Client) ForgeComments(ctx context.Context, p protocol.ForgeCommentsPara
 	return r, err
 }
 
+// ForgeRequireReview makes panal/review a required check of the
+// project's default branch (GitHub).
+func (c *Client) ForgeRequireReview(ctx context.Context, projectID string) (protocol.ForgeRequireReview, error) {
+	var r protocol.ForgeRequireReview
+	err := c.Call(ctx, protocol.MethodForgeRequireReview, protocol.ForgeRequireReviewParams{ProjectID: projectID}, &r)
+	return r, err
+}
+
 // ForgeMerge merges a pull request on the host.
 func (c *Client) ForgeMerge(ctx context.Context, p protocol.ForgeMergeParams) (protocol.ForgeStatus, error) {
 	var r protocol.ForgeStatus

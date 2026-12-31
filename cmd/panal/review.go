@@ -20,6 +20,7 @@ const reviewUsage = `usage: panal review start [--agent PROFILE] [--model M] <se
        panal review submit --verdict approve|changes --summary TEXT|--summary-file FILE|- [--finding TEXT]... [--learning TEXT]...
        panal review list [--json] [project]
        panal review fix [--agent PROFILE] <project> <number>
+       panal review require <project>
        panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N] [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto] [--fix-agent P|author] [--block on|off]`
 
 // many is a repeatable string flag.
@@ -52,6 +53,20 @@ func cmdReview(ctx context.Context, c *client.Client, args []string) error {
 		return nil
 	case "defaults":
 		return reviewDefaults(ctx, c, rest)
+	case "require":
+		if len(rest) != 1 {
+			return errors.New(reviewUsage)
+		}
+		r, err := c.ForgeRequireReview(ctx, rest[0])
+		if err != nil {
+			return err
+		}
+		if r.Added {
+			fmt.Printf("%s now requires panal/review: GitHub refuses merging what the reviewer has not approved\n", r.Branch)
+		} else {
+			fmt.Printf("%s already requires panal/review\n", r.Branch)
+		}
+		return nil
 	case "fix":
 		fs := flag.NewFlagSet("review fix", flag.ContinueOnError)
 		agent := fs.String("agent", "", "the profile that makes the changes (default: the project's fix agent, else the pull request's own)")

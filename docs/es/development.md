@@ -98,11 +98,13 @@ builds sin ldflags dicen `dev`.
 2. Etiqueta `main` y sube el tag:
 
    ```sh
-   scripts/tag-release.sh 0.1.0      # -n: solo revisa
+   scripts/tag-release.sh 0.1.0      # -n: solo revisa; -f: etiqueta con revisiones sin aprobar
    ```
 
-   Etiqueta `origin/main` (no tu checkout) cuando su CHANGELOG tiene la sección `## [0.1.0]` y el
-   CI pasó en ese commit (espera mientras corre), y sube `v0.1.0`. A mano es
+   Etiqueta `origin/main` (no tu checkout) cuando su CHANGELOG tiene la sección `## [0.1.0]`, el CI
+   pasó en ese commit (espera mientras corre) y ningún pull request mergeado desde el tag anterior
+   tiene la revisión de panal (el estado `panal/review` de su último commit) todavía corriendo o
+   pidiendo cambios, y sube `v0.1.0`. Los pull requests sin ese estado se listan como nota. A mano es
    `git tag -a v0.1.0 -m "panal 0.1.0" origin/main && git push origin v0.1.0`.
 
 3. `.github/workflows/release.yml` corre con el tag (runner de macOS) y:

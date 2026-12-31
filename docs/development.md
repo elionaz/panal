@@ -97,11 +97,13 @@ report `dev`.
 2. Tag `main` and push the tag:
 
    ```sh
-   scripts/tag-release.sh 0.1.0      # -n: check only
+   scripts/tag-release.sh 0.1.0      # -n: check only; -f: tag with reviews not approved
    ```
 
-   It tags `origin/main` (not your checkout) once its CHANGELOG has the `## [0.1.0]` section and
-   CI passed on that commit (it waits while CI runs), then pushes `v0.1.0`. By hand, that is
+   It tags `origin/main` (not your checkout) once its CHANGELOG has the `## [0.1.0]` section, CI
+   passed on that commit (it waits while CI runs) and no pull request merged since the previous tag
+   has panal's review (its last commit's `panal/review` status) still running or asking for changes,
+   then pushes `v0.1.0`. Pull requests with no such status are listed as a note. By hand, that is
    `git tag -a v0.1.0 -m "panal 0.1.0" origin/main && git push origin v0.1.0`.
 
 3. `.github/workflows/release.yml` runs on the tag (macOS runner) and:
