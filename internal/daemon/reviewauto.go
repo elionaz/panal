@@ -48,12 +48,12 @@ func (a *reviewAutoState) was(key, what, sha string) bool {
 
 // reviewDue: the automatic reviewer will review it of proj at its head
 // (as reviewFolder decides): it reviews automatically, the pull request
-// is open with a live session, has no review at its head, rounds are left
+// is open with a live agent session, has no review at its head, rounds are left
 // and no start failed at this head. A running review is the item's own.
 func (s *Server) reviewDue(proj project.Project, it protocol.ForgeProjectItem) bool {
 	pr := it.PR
 	cfg := s.reviewConfig(proj)
-	if !cfg.Auto || pr.State != forge.StateOpen || pr.HeadSHA == "" || it.SessionID == "" || !it.SessionLive {
+	if !cfg.Auto || pr.State != forge.StateOpen || pr.HeadSHA == "" || !s.reviewableOwner(proj.ID, it) {
 		return false
 	}
 	latest := s.latestReview(proj.ID, "", pr.Number)
@@ -64,6 +64,25 @@ func (s *Server) reviewDue(proj project.Project, it protocol.ForgeProjectItem) b
 		return false
 	}
 	return !s.reviewAuto.was(proj.ID+"#"+strconv.Itoa(pr.Number), "start", pr.HeadSHA)
+}
+
+// reviewableOwner: a session reviewProject would review it for runs: an
+// agent session (not a shell, not suspended, not a reviewer) that is the
+// item's own or works in its worktree. A shell left open there is not
+// one (it.SessionLive counts it).
+func (s *Server) reviewableOwner(projectID string, it protocol.ForgeProjectItem) bool {
+	for _, sess := range s.projectSessions(projectID) {
+		if sess.ProfileID == "shell" || sess.Suspended() || !sess.Alive() || s.sessionOrigin(sess.ID) == protocol.OriginReviewer {
+			continue
+		}
+		if sess.ID == it.SessionID {
+			return true
+		}
+		if g := s.sessionGit(sess.ID); it.WorktreeID != "" && g != nil && g.WorktreeID == it.WorktreeID {
+			return true
+		}
+	}
+	return false
 }
 
 // once reports whether what at sha is new for pull request key (and

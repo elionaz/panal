@@ -69,18 +69,22 @@ prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$sha^" 2>/dev/null || t
 if [ -n "$prev" ]; then
   since=$(git log -1 --format=%cI "$prev")
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+  # Listed first, so a failure stops here (set -e) instead of an empty
+  # loop letting everything through.
+  prs=$(gh pr list --state merged --base main --search "merged:>$since" --limit 100 \
+    --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"')
   blocked= unreviewed=
   while read -r number oid; do
     [ -n "$number" ] || continue
     state=$(gh api "repos/$repo/commits/$oid/status" \
-      --jq '[.statuses[] | select(.context == "panal/review")][0].state // ""')
+      --jq '[.statuses[] | select(.context == "panal/review")][0].state // ""') ||
+      die "could not read #$number's checks on GitHub"
     case $state in
       success) echo "  #$number reviewed: approved" ;;
       "") unreviewed="$unreviewed #$number" ;;
       *) echo "  #$number reviewed: $state" >&2; blocked="$blocked #$number" ;;
     esac
-  done < <(gh pr list --state merged --base main --search "merged:>$since" --limit 100 \
-    --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"')
+  done <<<"$prs"
   [ -z "$unreviewed" ] || echo "note: no panal review on$unreviewed"
   if [ -n "$blocked" ]; then
     [ -n "$force" ] || die "the reviewer has not approved$blocked (pending or changes asked for): fix them first, or -f to tag anyway"

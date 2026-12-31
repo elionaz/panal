@@ -112,10 +112,26 @@ func TestForgeNeeds(t *testing.T) {
 	if res, err = c.ForgeNeeds(ctx, false); err != nil || len(res.Open) != 1 || !res.Open[0].ReviewDue {
 		t.Fatalf("review due with automatic reviews: %+v (%v)", res.Open, err)
 	}
+	// The agent ends and a shell stays open in its worktree: the folder
+	// still has a live session, but the reviewer starts only for an agent.
+	sh, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell", WorktreeID: res.Open[0].WorktreeID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Kill(ctx, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, c, ids[0], "exited")
+	if res, err = c.ForgeNeeds(ctx, false); err != nil || len(res.Open) != 1 || res.Open[0].ReviewDue {
+		t.Fatalf("review due with only a shell left: %+v (%v)", res.Open, err)
+	}
+	if !res.Open[0].SessionLive {
+		t.Fatalf("the shell should count as live in the worktree: %+v", res.Open[0])
+	}
 
 	// No live session left: the open pull request of panal's keeps the
 	// project watched, and a check that turns red (same count) is told.
-	for _, id := range ids {
+	for _, id := range []string{ids[1], sh.ID} {
 		if _, err := c.Kill(ctx, id); err != nil {
 			t.Fatal(err)
 		}
