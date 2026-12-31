@@ -206,6 +206,12 @@ const OriginReviewer = "reviewer"
 // for (review.fix).
 const OriginFixer = "fixer"
 
+// PanalOrigin: the origin is panal's own (a session it started for a pull
+// request), not an outside bot's.
+func PanalOrigin(origin string) bool {
+	return origin == OriginReviewer || origin == OriginFixer
+}
+
 // OriginName is how the user knows an origin's bot.
 func OriginName(origin string) string {
 	switch origin {

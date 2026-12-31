@@ -134,3 +134,6 @@ func SetProjectPRTTL(d time.Duration) func() {
 // OwnRepo is ownRepo: remoteURL is one of the remotes of the repository
 // in dir.
 var OwnRepo = ownRepo
+
+// SetOrigin marks a session as asked for by origin (as review.fix does).
+func (s *Server) SetOrigin(id, origin string) { s.setOrigin(id, origin) }

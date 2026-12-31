@@ -35,6 +35,12 @@ const launchProfiles = testProfiles + `
 // reading comes from Grok Bot once armed is set (it is cleared then).
 func botDaemon(t *testing.T, origin func(net.Conn) string) (*client.Client, paths.Paths) {
 	t.Helper()
+	c, p, _ := botDaemonSrv(t, origin)
+	return c, p
+}
+
+func botDaemonSrv(t *testing.T, origin func(net.Conn) string) (*client.Client, paths.Paths, *daemon.Server) {
+	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "agt")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +71,7 @@ func botDaemon(t *testing.T, origin func(net.Conn) string) (*client.Client, path
 	})
 	c := client.New(p.Socket())
 	waitFor(t, "daemon up", func() bool { return c.Ping(context.Background()) == nil })
-	return c, p
+	return c, p, srv
 }
 
 // armedBot: the next connection that is checked is Grok Bot's.
@@ -363,11 +369,19 @@ func TestOriginFromProcessTree(t *testing.T) {
 func TestBotLaunchAutoApproved(t *testing.T) {
 	defer daemon.SetMaxAutoBotSessions(1)()
 	armed, origin := armedBot()
-	c, _ := botDaemon(t, origin)
+	c, _, srv := botDaemonSrv(t, origin)
 	ctx := ctxT(t)
 	proj, err := c.ProjectAdd(ctx, tempRepo(t), "app")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// panal's own sessions (a fixer, a reviewer) take no bot's place.
+	for _, o := range []string{protocol.OriginFixer, protocol.OriginReviewer} {
+		own, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: "app", ProfileID: "catagent"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.SetOrigin(own.ID, o)
 	}
 	events, err := c.Subscribe(ctx)
 	if err != nil {
