@@ -409,6 +409,7 @@ func (s *Server) forgeNeeds(p protocol.ForgeNeedsParams) protocol.ForgeNeeds {
 		for _, it := range res.Open {
 			if panalPR(it) {
 				it.ProjectID = projs[i].ID
+				it.ReviewDue = s.reviewDue(projs[i], it)
 				out.Open = append(out.Open, it)
 			}
 		}

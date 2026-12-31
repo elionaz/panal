@@ -61,6 +61,7 @@ func writeList(t *testing.T, path string, prs ...string) {
 func TestForgeNeeds(t *testing.T) {
 	defer daemon.SetProjectPRPoll(50 * time.Millisecond)()
 	defer daemon.SetProjectPRTTL(20 * time.Millisecond)()
+	defer daemon.SetReviewPoll(time.Hour)() // no automatic review starts here
 	c, _, stop := startDaemon(t)
 	defer stop()
 	ctx := ctxT(t)
@@ -99,6 +100,18 @@ func TestForgeNeeds(t *testing.T) {
 	if res.Counts[proj.ID] != 2 || res.Fixes[proj.ID] == "" {
 		t.Fatalf("counts / fixes: %+v %+v", res.Counts, res.Fixes)
 	}
+	if res.Open[0].ReviewDue {
+		t.Fatal("review due without automatic reviews")
+	}
+	// Automatic reviews on: the open one with a live session and no review
+	// waits for it.
+	on := true
+	if _, err := c.UpdateProject(ctx, protocol.ProjectUpdateParams{ID: proj.ID, ReviewAuto: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err = c.ForgeNeeds(ctx, false); err != nil || len(res.Open) != 1 || !res.Open[0].ReviewDue {
+		t.Fatalf("review due with automatic reviews: %+v (%v)", res.Open, err)
+	}
 
 	// No live session left: the open pull request of panal's keeps the
 	// project watched, and a check that turns red (same count) is told.
@@ -121,5 +134,50 @@ func TestForgeNeeds(t *testing.T) {
 	}
 	if len(res.Open) != 1 || res.Open[0].PR.Checks.State != forge.ChecksFailing {
 		t.Fatalf("after the check failed: %+v", res.Open)
+	}
+	if res.Open[0].ReviewDue {
+		t.Fatal("review due with no live session (the reviewer would not start)")
+	}
+}
+
+// forge.requireReview adds panal/review to the required checks of the
+// project's default branch, through gh.
+func TestForgeRequireReview(t *testing.T) {
+	c, _, stop := startDaemon(t)
+	defer stop()
+	ctx := ctxT(t)
+	repo := tempRepo(t)
+	gitT(t, repo, "remote", "add", "origin", "https://github.com/acme/app.git")
+	gitT(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitT(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	proj, err := c.ProjectAdd(ctx, repo, "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	script := `#!/bin/sh
+printf '%s\n' "$*" >> '` + log + `'
+case "$*" in
+  *"-X POST repos/acme/app/branches/main/protection/required_status_checks/contexts"*) echo '["go","panal/review"]' ;;
+  "api repos/acme/app/branches/main/protection/required_status_checks") echo '{"strict":true,"contexts":["go"],"checks":[{"context":"go"}]}' ;;
+  *) echo "fake gh: $*" >&2; exit 2 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testExtraPath.Store(dir)
+	defer testExtraPath.Store("")
+	r, err := c.ForgeRequireReview(ctx, proj.ID)
+	if err != nil || r.Branch != "main" || !r.Added {
+		t.Fatalf("require: %+v (%v)", r, err)
+	}
+	calls, _ := os.ReadFile(log)
+	if !strings.Contains(string(calls), "-f contexts[]=panal/review") {
+		t.Fatalf("gh calls: %s", calls)
+	}
+	if _, err := c.ForgeRequireReview(ctx, "nope"); err == nil {
+		t.Fatal("an unknown project")
 	}
 }

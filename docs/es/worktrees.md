@@ -436,7 +436,10 @@ barrera:
   corre, éxito cuando el revisor aprueba, fallido cuando pide cambios. Se ve con los checks del pull
   request. Para que el host también rechace el merge, desde su web o cualquier otro lado: en GitHub,
   haz de `panal/review` un check obligatorio en la protección de la rama base (*Settings →
-  Branches*); en GitLab, donde es un job externo del pipeline del commit, activa *Settings → Merge
+  Branches*, o **Exigir en GitHub** en los ajustes del revisor / `panal review require
+  <proyecto>`, que lo agrega a la protección de la rama principal sin tocar sus otros checks; la
+  rama ya tiene que estar protegida y tu login necesita acceso de admin); en GitLab, donde es un
+  job externo del pipeline del commit, activa *Settings → Merge
   requests → Pipelines must succeed* (entonces bloquea con cualquier job del pipeline, no solo
   este).
 - panal mismo no mergea un pull request que el revisor no aprobó en su último commit (sin revisión
@@ -445,6 +448,13 @@ barrera:
   commit aprobado, así el host lo rechaza si se subió algo en el medio.
 
 El estado usa el login propio de `gh`/`glab`; necesita permiso de escritura en el repositorio.
+
+Un proyecto que se revisa solo sin **Bloquear merge** tiene un hueco: un pull request se puede
+mergear (en panal, en la web del host, por un agente con `gh`) antes de que el revisor termine, y lo
+que encuentre llega tarde. Los ajustes del revisor listan esos proyectos con un botón **Bloquear
+merges en …**. Mientras tanto, un pull request que el revisor está revisando, o va a revisar (sin
+revisión en su commit todavía, su sesión viva, rondas disponibles), muestra `⧗ revisión` en el
+sidebar y no aparece entre los listos de **Necesita de mí**.
 
 ### Aprendizajes
 

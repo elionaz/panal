@@ -1136,6 +1136,17 @@ func (a *App) ReviewStartPR(projectID string, number int, profileID, model strin
 	return out, err
 }
 
+// RequireReview makes panal/review a required check of the project's
+// default branch on GitHub.
+func (a *App) RequireReview(projectID string) (protocol.ForgeRequireReview, error) {
+	var out protocol.ForgeRequireReview
+	err := a.callTimeout(pushTO, func(ctx context.Context) (err error) {
+		out, err = a.client.ForgeRequireReview(ctx, projectID)
+		return err
+	})
+	return out, err
+}
+
 // ReviewFix starts a session that makes the changes the latest review of
 // pull request number of projectID asked for (no session works on it).
 func (a *App) ReviewFix(projectID string, number int, profileID string) (protocol.Review, error) {

@@ -1330,6 +1330,10 @@
     color: var(--red);
     background: color-mix(in srgb, var(--red) 12%, transparent);
   }
+  .stage.st-review {
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 12%, transparent);
+  }
   .stage.st-ready {
     color: var(--green);
     background: color-mix(in srgb, var(--green) 12%, transparent);

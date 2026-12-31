@@ -80,6 +80,23 @@ export function resolveReview(own: ReviewOwn | null | undefined, def: ReviewDefa
   }
 }
 
+/** Projects whose merges can go ahead of the reviewer: it reviews them
+ * automatically but does not block (unguarded), and those that block
+ * (guarded: the host can be told to require panal/review too). */
+export function mergeGuards<P extends { review?: ReviewOwn | null }>(
+  projects: readonly P[],
+  def: ReviewDefaults,
+): { unguarded: P[]; guarded: P[] } {
+  const unguarded: P[] = []
+  const guarded: P[] = []
+  for (const p of projects) {
+    const eff = resolveReview(p.review, def)
+    if (eff.block) guarded.push(p)
+    else if (eff.auto) unguarded.push(p)
+  }
+  return { unguarded, guarded }
+}
+
 export type ReviewField = 'auto' | 'agent' | 'model' | 'rounds' | 'merge' | 'learnings' | 'fix' | 'fixAgent' | 'block'
 
 export const ALL_REVIEW_FIELDS: ReviewField[] = ['auto', 'agent', 'model', 'rounds', 'merge', 'learnings', 'fix', 'fixAgent', 'block']

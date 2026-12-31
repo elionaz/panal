@@ -8,6 +8,19 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Flow gates**, so nothing is merged or released ahead of panal's reviewer:
+  - a pull request the reviewer is at, or will be (the project reviews automatically and there is
+    no review at its commit yet), shows `⧗ review` in the sidebar and is no longer listed as ready
+    in **Needs me**;
+  - the reviewer's settings list the projects reviewed automatically whose merges are not blocked,
+    with a **Block merges in …** button;
+  - **Require on GitHub** (`panal review require <project>`) makes `panal/review` a required check
+    of the default branch, so GitHub refuses the merge from anywhere (its page, `gh`, an agent);
+  - `scripts/tag-release.sh` refuses to tag while a pull request merged since the previous tag has
+    panal's review pending or asking for changes (`-f` tags anyway).
+
 ## [1.14.0] - 2026-12-30
 
 ### Changed

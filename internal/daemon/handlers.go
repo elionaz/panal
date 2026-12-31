@@ -536,6 +536,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.forgeComments(p)
+	case protocol.MethodForgeRequireReview:
+		p, err := decode[protocol.ForgeRequireReviewParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.forgeRequireReview(p)
 	case protocol.MethodForgeMerge:
 		p, err := decode[protocol.ForgeMergeParams](req.Params)
 		if err != nil {

@@ -29,12 +29,22 @@ describe('prNeed', () => {
     expect(failReasons(item({ checks: { state: 'failing' }, conflicts: true }))).toEqual(['checks', 'conflicts'])
   })
 
+  it('waits for panal\'s reviewer when it is at it or will be', () => {
+    expect(prNeed(item({}, { review: review('running') }))).toBe('review')
+    expect(prNeed(item({}, { reviewDue: true }))).toBe('review')
+    // A newer commit than the approved one, and the reviewer will look at it.
+    expect(prNeed(item({ headSha: 'new' }, { review: review('approved'), reviewDue: true }))).toBe('review')
+    // Not while checks run or something fails: that comes first.
+    expect(prNeed(item({ checks: { state: 'pending' } }, { reviewDue: true }))).toBeNull()
+    expect(prNeed(item({ checks: { state: 'failing' } }, { reviewDue: true }))).toBe('failing')
+    expect(needsList([], [item({}, { reviewDue: true })]).total).toBe(0)
+  })
+
   it('is not the user\'s turn yet otherwise', () => {
     expect(prNeed(item({ checks: { state: 'pending' } }))).toBeNull()
     expect(prNeed(item({ state: 'draft' }))).toBeNull()
     expect(prNeed(item({ blocked: true }))).toBeNull()
     expect(prNeed(item({ review: 'review_required' }))).toBeNull()
-    expect(prNeed(item({}, { review: review('running') }))).toBeNull()
     expect(prNeed(item({ state: 'merged' }))).toBeNull()
   })
 

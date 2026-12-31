@@ -160,6 +160,44 @@ func ownRepo(ctx context.Context, dir, remoteURL string) (bool, error) {
 	return false, nil
 }
 
+// forgeRequireReview makes panal/review a required check of the default
+// branch of the project's origin, so the host refuses merging what the
+// reviewer has not approved from anywhere (its web page, gh, an agent).
+// Only GitHub; the branch must already be protected with required checks.
+func (s *Server) forgeRequireReview(p protocol.ForgeRequireReviewParams) (protocol.ForgeRequireReview, error) {
+	proj, err := s.projects.Get(p.ProjectID)
+	if err != nil {
+		return protocol.ForgeRequireReview{}, err
+	}
+	ctx, cancel := context.WithTimeout(s.bg, gitPushTO)
+	defer cancel()
+	if !gitx.IsRepo(ctx, proj.Path) {
+		return protocol.ForgeRequireReview{}, apierr.New(apierr.NotARepo, map[string]any{"dir": proj.Path}, "%s is not a git repository", proj.Path)
+	}
+	url, err := gitx.RemoteURL(ctx, proj.Path, "origin")
+	if err != nil {
+		return protocol.ForgeRequireReview{}, err
+	}
+	f, err := forge.For(strings.TrimSpace(url), proj.Path, s.cfg.SearchPath())
+	if err != nil {
+		return protocol.ForgeRequireReview{}, err
+	}
+	rq, ok := f.(forge.CheckRequirer)
+	if !ok {
+		return protocol.ForgeRequireReview{}, errors.New("required checks are set from panal only on GitHub: on GitLab, turn on Settings → Merge requests → Pipelines must succeed")
+	}
+	branch := gitx.RemoteDefaultBranch(ctx, proj.Path, "origin")
+	if branch == "" {
+		return protocol.ForgeRequireReview{}, errors.New("origin's default branch is unknown: run git remote set-head origin --auto")
+	}
+	added, err := rq.RequireCheck(ctx, branch, forge.StatusContext)
+	if err != nil {
+		return protocol.ForgeRequireReview{}, err
+	}
+	s.log.Info("review: required check", "project", proj.Name, "branch", branch, "added", added)
+	return protocol.ForgeRequireReview{Branch: branch, Added: added}, nil
+}
+
 // mergeAllowed refuses (apierr.ReviewBlocksMerge) merging pull request
 // pr of projectID when the project blocks merges and the reviewer has not
 // approved its latest commit.

@@ -5,7 +5,7 @@ import { needsAttention, type ForgeProjectItem, type Session } from './api'
 import { reviewView } from './forge'
 import { canFix } from './reviewcfg'
 
-export type PRNeed = 'failing' | 'ready'
+export type PRNeed = 'failing' | 'review' | 'ready'
 
 /** Why a pull request needs fixing, in the order they are shown. */
 export type FailReason = 'checks' | 'conflicts' | 'changes'
@@ -22,10 +22,13 @@ export function failReasons(it: ForgeProjectItem): FailReason[] {
 
 /**
  * failing: red checks, conflicts or changes asked for (on the host, or by
- * panal's reviewer at the pull request's commit). ready: not a draft,
- * checks green (or none), nothing blocking, the host's review not asking
- * for one, and panal's review (if any) approved at its commit. Anything
- * else (checks running, a review under way…) is not the user's turn yet.
+ * panal's reviewer at the pull request's commit). review: panal's
+ * reviewer is at it, or will be (the project reviews automatically and
+ * none is at its commit yet: reviewDue), so it is not to merge yet.
+ * ready: not a draft, checks green (or none), nothing blocking, the
+ * host's review not asking for one, and panal's review (if any) approved
+ * at its commit. Anything else (checks running…) is not the user's turn
+ * yet.
  */
 export function prNeed(it: ForgeProjectItem): PRNeed | null {
   const pr = it.pr
@@ -36,6 +39,7 @@ export function prNeed(it: ForgeProjectItem): PRNeed | null {
   if (checks !== 'passing' && checks !== 'none') return null
   if (pr.review === 'review_required') return null
   const rv = reviewView(it.review, pr)
+  if (rv?.state === 'running' || it.reviewDue) return 'review'
   if (rv && (rv.stale || rv.state !== 'approved')) return null
   return 'ready'
 }
@@ -73,7 +77,7 @@ export function needsList(sessions: readonly Session[], items: readonly ForgePro
   return { sessions: waiting, failing, ready, total: waiting.length + failing.length + ready.length }
 }
 
-export type Stage = 'pr' | 'failing' | 'ready' | 'merged'
+export type Stage = 'pr' | 'failing' | 'review' | 'ready' | 'merged'
 
 export interface SessionStage {
   stage: Stage

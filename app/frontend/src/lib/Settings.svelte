@@ -11,6 +11,7 @@
     ALL_REVIEW_FIELDS,
     GENERAL,
     hasOwnReview,
+    mergeGuards,
     ownValue,
     resolveReview,
     reviewDefaults,
@@ -417,9 +418,21 @@
     }
   }
   const reviewers = $derived(reviewAgents(profiles))
+  /** What Require on GitHub said, per project. */
+  let requireNote = $state<Record<string, string>>({})
+  async function requireReview(id: string) {
+    reviewError = ''
+    try {
+      const r = await api.requireReview(id)
+      requireNote = { ...requireNote, [id]: t(r.added ? 'settings.reviewRequired' : 'settings.reviewRequiredAlready', { branch: r.branch }) }
+    } catch (e) {
+      reviewError = errorMessage(e)
+    }
+  }
   /** The reviewer's general settings (settings.yaml review:), which a
    * project follows field by field unless it sets its own. */
   let reviewDef = $state<ReviewDefaults>(reviewDefaults(null))
+  const guards = $derived(mergeGuards(projects, reviewDef))
   const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
   const LEARN_MODES = ['approve', 'auto', 'off']
   const FIX_MODES = ['off', 'ask', 'auto']
@@ -1784,6 +1797,27 @@
               {/each}
             </tbody>
           </table>
+            {#if guards.unguarded.length}
+              <div class="guard warn">
+                <p>{t('settings.reviewUnguarded', { names: guards.unguarded.map((p) => p.name).join(', ') })}</p>
+                <div class="guard-actions">
+                  {#each guards.unguarded as p (p.id)}
+                    <button class="btn" onclick={() => setReview(p.id, reviewPatch('block', 'on'))}>{t('settings.reviewBlockOn', { name: p.name })}</button>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if guards.guarded.length}
+              <div class="guard">
+                <p class="hint">{t('settings.reviewRequireHelp')}</p>
+                <div class="guard-actions">
+                  {#each guards.guarded as p (p.id)}
+                    <button class="btn" onclick={() => requireReview(p.id)}>{t('settings.reviewRequire', { name: p.name })}</button>
+                    {#if requireNote[p.id]}<span class="hint">{requireNote[p.id]}</span>{/if}
+                  {/each}
+                </div>
+              </div>
+            {/if}
             <p class="hint">{t('settings.reviewHint')}</p>
             <p class="hint">{t('settings.learnHint')}</p>
             {#if shownLearnings.length}
@@ -2722,6 +2756,24 @@
   }
   .learn-title {
     margin-top: 12px;
+  }
+  .guard {
+    margin: 10px 0 4px;
+  }
+  .guard.warn {
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+  }
+  .guard p {
+    margin: 0 0 6px;
+  }
+  .guard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
   .learnings {
     list-style: none;

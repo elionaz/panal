@@ -411,3 +411,44 @@ func TestSetStatus(t *testing.T) {
 		t.Fatalf("glab: %s", c)
 	}
 }
+
+// RequireCheck adds panal/review to the required checks it reads (the
+// others and strict stay: only the contexts endpoint is posted to), not
+// twice, and names a missing protection or a login without admin.
+func TestRequireCheck(t *testing.T) {
+	const req = "repos/acme/app/branches/main/protection/required_status_checks"
+	cases := []struct {
+		name  string
+		rules [][2]string
+		added bool
+		post  bool
+		code  string
+	}{
+		{"adds", [][2]string{{"POST", "[]"}, {req, `{"strict":true,"contexts":["go","frontend"],"checks":[{"context":"go"},{"context":"frontend"}]}`}}, true, true, ""},
+		{"already", [][2]string{{req, `{"strict":true,"contexts":["go","panal/review"],"checks":[{"context":"panal/review"}]}`}}, false, false, ""},
+		{"no protection", [][2]string{{req, "!gh: Branch not protected (HTTP 404)"}}, false, false, apierr.ForgeNoProtection},
+		{"no admin", [][2]string{{req, "!gh: Must have admin rights to Repository. (HTTP 403)"}}, false, false, apierr.ForgeNoAdmin},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFake(t, "gh", c.rules)
+			fg, _ := For("https://github.com/acme/app", t.TempDir(), f.path)
+			added, err := fg.(CheckRequirer).RequireCheck(ctxT(t), "main", StatusContext)
+			if code(err) != c.code || (c.code == "" && err != nil) || added != c.added {
+				t.Fatalf("added %v, err %v", added, err)
+			}
+			calls := strings.Join(f.calls(), "\n")
+			if posted := strings.Contains(calls, "-X POST "+req+"/contexts -f contexts[]=panal/review"); posted != c.post {
+				t.Fatalf("posted %v: %s", posted, calls)
+			}
+			if strings.Contains(calls, "PUT") || strings.Contains(calls, "PATCH") || strings.Contains(calls, "DELETE") {
+				t.Fatalf("changed more than the contexts: %s", calls)
+			}
+		})
+	}
+	g := newFake(t, "glab", nil)
+	fl, _ := For("git@gitlab.example.org:team/proj.git", t.TempDir(), g.path)
+	if _, ok := fl.(CheckRequirer); ok {
+		t.Fatal("GitLab has no required checks to add to")
+	}
+}
