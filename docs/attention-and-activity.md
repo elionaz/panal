@@ -384,10 +384,12 @@ what is your turn:
   asked for, and panal's review, if there was one, approved at its commit. **Merge…** opens the
   changes, where the pull request is merged.
 
-Pull requests with checks running or a review under way wait until it's your turn. Other people's
+Pull requests with checks running, or that panal's reviewer is at or will be at, wait until it's
+your turn. Other people's
 pull requests stay in the project's [pull requests](worktrees.md#pull-requests-of-the-project).
 ↻ asks the code hosts again; otherwise the list follows the 2-minute refresh. Esc closes it.
 
 Each session with a pull request shows its **stage** in its second line: `PR #12` (open, nothing
-for you yet), `✗ to fix`, `✓ ready` or `merged`; the tooltip says why, and clicking it opens the
+for you yet), `✗ to fix`, `⧗ review` (panal's reviewer is at it, or will be: not to merge yet),
+`✓ ready` or `merged`; the tooltip says why, and clicking it opens the
 session's changes.

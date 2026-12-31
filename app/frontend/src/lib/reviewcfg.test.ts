@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GENERAL, canFix, hasOwnReview, ownValue, resolveReview, reviewDefaults, reviewPatch } from './reviewcfg'
+import { GENERAL, canFix, hasOwnReview, mergeGuards, ownValue, resolveReview, reviewDefaults, reviewPatch } from './reviewcfg'
 
 describe('reviewer settings', () => {
   const def = reviewDefaults({ auto: true, agent: 'claude', rounds: 4, merge: false, learnings: 'auto' })
@@ -63,5 +63,21 @@ describe('reviewer settings', () => {
     expect(canFix({ pr: { fork: true }, review: { state: 'changes' } }, 'ask')).toBe(false)
     expect(canFix({ pr: {}, review: { state: 'approved' } }, 'auto')).toBe(false)
     expect(canFix({ ...changes, repo: 'ios' }, 'ask')).toBe(false)
+  })
+})
+
+describe('mergeGuards', () => {
+  it('splits auto-reviewed projects by whether they block merges', () => {
+    const def = reviewDefaults({ auto: true })
+    const ps = [
+      { id: 'a' }, // follows: auto, no block
+      { id: 'b', review: { block: true } },
+      { id: 'c', review: { auto: false } }, // not reviewed: nothing to guard
+      { id: 'd', review: { auto: false, block: true } }, // blocks anyway
+    ]
+    const g = mergeGuards(ps, def)
+    expect(g.unguarded.map((p) => p.id)).toEqual(['a'])
+    expect(g.guarded.map((p) => p.id)).toEqual(['b', 'd'])
+    expect(mergeGuards(ps, reviewDefaults({ auto: true, block: true })).unguarded).toEqual([])
   })
 })

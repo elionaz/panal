@@ -290,6 +290,10 @@ export function RequestNotifications() {
   return window['go']['main']['App']['RequestNotifications']();
 }
 
+export function RequireReview(arg1) {
+  return window['go']['main']['App']['RequireReview'](arg1);
+}
+
 export function RescanProfiles() {
   return window['go']['main']['App']['RescanProfiles']();
 }

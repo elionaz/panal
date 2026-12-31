@@ -135,6 +135,13 @@ const (
 	// {number, state} (state: the latest review's, "" for none, "stale"
 	// for one at an older commit).
 	ReviewBlocksMerge = "review_blocks_merge"
+	// ForgeNoProtection: the branch has no protection with required
+	// checks to add panal/review to, or the login can't see it (GitHub
+	// answers 404 to non-admins too) (forge.requireReview). Data: {branch}.
+	ForgeNoProtection = "forge_no_protection"
+	// ForgeNoAdmin: the host's login can't change the branch's protection
+	// (forge.requireReview). Data: {branch}.
+	ForgeNoAdmin = "forge_no_admin"
 	// ReviewNotReviewer: review.submit from outside a reviewer session
 	// with a review in progress.
 	ReviewNotReviewer = "review_not_reviewer"

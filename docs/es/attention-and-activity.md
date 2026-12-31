@@ -390,11 +390,13 @@ de todos los proyectos lo que te toca:
   servidor, no piden revisión, y la revisión de panal, si hubo, los aprobó en su commit.
   **Mergear…** abre los cambios, donde se mergea el pull request.
 
-Los pull requests con checks corriendo o una revisión en curso esperan hasta que te toque. Los de
+Los pull requests con checks corriendo, o que el revisor de panal está revisando o va a revisar,
+esperan hasta que te toque. Los de
 otras personas siguen en los [pull requests del proyecto](worktrees.md#pull-requests-del-proyecto).
 ↻ vuelve a preguntar a los servidores de código; si no, la lista sigue el refresco de 2 minutos. Esc
 la cierra.
 
 Cada sesión con un pull request muestra su **etapa** en la segunda línea: `PR #12` (abierto, nada
-para ti todavía), `✗ arreglar`, `✓ listo` o `mergeado`; el tooltip dice por qué, y pulsarla abre
+para ti todavía), `✗ arreglar`, `⧗ revisión` (el revisor de panal lo está revisando, o lo hará:
+todavía no se mergea), `✓ listo` o `mergeado`; el tooltip dice por qué, y pulsarla abre
 los cambios de la sesión.

@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/elionaz/panal/internal/apierr"
 )
 
 // github drives gh. Every command names the repository (-R owner/repo) so
@@ -400,6 +403,53 @@ func (g *github) SetStatus(ctx context.Context, sha, state, description, targetU
 		args = append(args, "-f", "target_url="+targetURL)
 	}
 	_, err := g.run(ctx, args...)
+	return err
+}
+
+// RequireCheck adds check to the required status checks of branch's
+// protection, keeping the others and the protection's other rules. A
+// branch without protection (or without required checks) is not
+// protected here: that is the user's call on the host.
+func (g *github) RequireCheck(ctx context.Context, branch, check string) (bool, error) {
+	path := "repos/" + escapePath(g.repo()) + "/branches/" + escapePath(branch) + "/protection/required_status_checks"
+	out, err := g.run(ctx, "api", path)
+	if err != nil {
+		return false, protectionErr(err, branch)
+	}
+	var rs struct {
+		Contexts []string `json:"contexts"`
+		Checks   []struct {
+			Context string `json:"context"`
+		} `json:"checks"`
+	}
+	if err := json.Unmarshal(out, &rs); err != nil {
+		return false, fmt.Errorf("gh api %s: %w", path, err)
+	}
+	for _, c := range rs.Checks {
+		if c.Context == check {
+			return false, nil
+		}
+	}
+	if slices.Contains(rs.Contexts, check) {
+		return false, nil
+	}
+	if _, err := g.run(ctx, "api", "-X", "POST", path+"/contexts", "-f", "contexts[]="+check); err != nil {
+		return false, protectionErr(err, branch)
+	}
+	return true, nil
+}
+
+// protectionErr names the host's refusals of a protection call.
+func protectionErr(err error, branch string) error {
+	m := err.Error()
+	switch {
+	case strings.Contains(m, "HTTP 404"):
+		return apierr.New(apierr.ForgeNoProtection, map[string]any{"branch": branch},
+			"%s has no branch protection with required checks, or your login can't see it (it needs admin access): turn it on in the repository's Settings → Branches first", branch)
+	case strings.Contains(m, "HTTP 403"):
+		return apierr.New(apierr.ForgeNoAdmin, map[string]any{"branch": branch},
+			"your login can't change %s's protection (it needs admin access to the repository)", branch)
+	}
 	return err
 }
 

@@ -426,7 +426,10 @@ project set <project> --review-fix … --review-fix-agent …`.
   runs, success when the reviewer approves, failure when it asks for changes. It shows with the
   pull request's checks. To have the host refuse the merge too, from its web page or anywhere
   else: on GitHub, make `panal/review` a required check in the branch protection of the base
-  branch (*Settings → Branches*); on GitLab, where it is an external job of the commit's pipeline,
+  branch (*Settings → Branches*, or **Require on GitHub** in the reviewer's settings / `panal review
+  require <project>`, which adds it to the default branch's protection, keeping its other checks;
+  the branch must be protected already and your login needs admin access); on GitLab, where it is
+  an external job of the commit's pipeline,
   turn on *Settings → Merge requests → Pipelines must succeed* (it then blocks on every job of the
   pipeline, not only this one).
 - panal itself does not merge a pull request the reviewer has not approved at its latest commit
@@ -435,6 +438,12 @@ project set <project> --review-fix … --review-fix-agent …`.
   approved commit, so the host refuses it if something was pushed in between.
 
 The status uses `gh`/`glab`'s own login; it needs write access to the repository.
+
+A project reviewed automatically without **Block merge** has a gap: a pull request can be merged
+(in panal, on the host's page, by an agent with `gh`) before the reviewer is done, and what it
+finds arrives too late. The reviewer's settings list those projects with a **Block merges in …**
+button. Meanwhile a pull request the reviewer is at, or will be (no review at its commit yet, its
+session live, rounds left), shows `⧗ review` in the sidebar and is not in **Needs me**'s ready ones.
 
 ### Learnings
 

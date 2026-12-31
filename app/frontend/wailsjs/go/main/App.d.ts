@@ -154,6 +154,8 @@ export function ReorderSessions(arg1:string,arg2:Array<string>):Promise<Array<pr
 
 export function RequestNotifications():Promise<string>;
 
+export function RequireReview(arg1:string):Promise<protocol.ForgeRequireReview>;
+
 export function RescanProfiles():Promise<Array<profile.Profile>>;
 
 export function Resize(arg1:string,arg2:number,arg3:number):Promise<void>;

@@ -175,6 +175,12 @@ type StatusSetter interface {
 	SetStatus(ctx context.Context, sha, state, description, targetURL string) error
 }
 
+// CheckRequirer makes a commit status context a required check of a
+// branch's protection (GitHub). added is false when it already was.
+type CheckRequirer interface {
+	RequireCheck(ctx context.Context, branch, check string) (added bool, err error)
+}
+
 // For is the forge of the repository remote points to (remoteURL), run
 // with PATH path. It fails with apierr.ForgeUnsupported for other hosts
 // and apierr.ForgeCLIMissing when the CLI is not installed.

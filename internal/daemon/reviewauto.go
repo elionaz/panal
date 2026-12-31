@@ -39,6 +39,52 @@ type reviewAutoState struct {
 	done map[string]string
 }
 
+// was reports whether what at sha was recorded for pull request key.
+func (a *reviewAutoState) was(key, what, sha string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.done[key] == what+"@"+sha
+}
+
+// reviewDue: the automatic reviewer will review it of proj at its head
+// (as reviewFolder decides): it reviews automatically, the pull request
+// is open with a live agent session, has no review at its head, rounds are left
+// and no start failed at this head. A running review is the item's own.
+func (s *Server) reviewDue(proj project.Project, it protocol.ForgeProjectItem) bool {
+	pr := it.PR
+	cfg := s.reviewConfig(proj)
+	if !cfg.Auto || pr.State != forge.StateOpen || pr.HeadSHA == "" || !s.reviewableOwner(proj.ID, it) {
+		return false
+	}
+	latest := s.latestReview(proj.ID, "", pr.Number)
+	if latest != nil && (latest.State == protocol.ReviewRunning || latest.HeadSHA == pr.HeadSHA) {
+		return false
+	}
+	if s.reviewRounds(proj.ID, pr.Number) >= cfg.Rounds {
+		return false
+	}
+	return !s.reviewAuto.was(proj.ID+"#"+strconv.Itoa(pr.Number), "start", pr.HeadSHA)
+}
+
+// reviewableOwner: a session reviewProject would review it for runs: an
+// agent session (not a shell, not suspended, not a reviewer) that is the
+// item's own or works in its worktree. A shell left open there is not
+// one (it.SessionLive counts it).
+func (s *Server) reviewableOwner(projectID string, it protocol.ForgeProjectItem) bool {
+	for _, sess := range s.projectSessions(projectID) {
+		if sess.ProfileID == "shell" || sess.Suspended() || !sess.Alive() || s.sessionOrigin(sess.ID) == protocol.OriginReviewer {
+			continue
+		}
+		if sess.ID == it.SessionID {
+			return true
+		}
+		if g := s.sessionGit(sess.ID); it.WorktreeID != "" && g != nil && g.WorktreeID == it.WorktreeID {
+			return true
+		}
+	}
+	return false
+}
+
 // once reports whether what at sha is new for pull request key (and
 // records it).
 func (a *reviewAutoState) once(key, what, sha string) bool {

@@ -1475,6 +1475,7 @@ export namespace protocol {
 	    sessionLive?: boolean;
 	    fixing?: boolean;
 	    review?: Review;
+	    reviewDue?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ForgeProjectItem(source);
@@ -1491,6 +1492,7 @@ export namespace protocol {
 	        this.sessionLive = source["sessionLive"];
 	        this.fixing = source["fixing"];
 	        this.review = this.convertValues(source["review"], Review);
+	        this.reviewDue = source["reviewDue"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1672,6 +1674,20 @@ export namespace protocol {
 	}
 	
 	
+	export class ForgeRequireReview {
+	    branch: string;
+	    added: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForgeRequireReview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.branch = source["branch"];
+	        this.added = source["added"];
+	    }
+	}
 	export class ForgeStatus {
 	    unavailable?: string;
 	    message?: string;

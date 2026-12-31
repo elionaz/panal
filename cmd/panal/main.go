@@ -112,6 +112,8 @@ Usage:
   panal review list [--json] [project]   the latest reviews
   panal review fix [--agent P] <project> <number>   a new session makes the changes the
                                       reviewer asked for on a pull request no session works on
+  panal review require <project>     GitHub requires panal/review to merge into the project's
+                                      default branch (adds it to its protection's checks)
   panal review defaults [--auto on|off] [--agent P|session] [--model M|default] [--rounds N]
                 [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto]
                 [--fix-agent P|author] [--block on|off]   the reviewer's general settings (projects follow them

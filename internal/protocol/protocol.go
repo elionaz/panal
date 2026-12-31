@@ -118,7 +118,11 @@ const (
 	MethodForgeNeeds    = "forge.needs"
 	MethodForgeComments = "forge.comments"
 	MethodForgeMerge    = "forge.merge"
-	MethodForgeCreate   = "forge.create"
+	// MethodForgeRequireReview makes panal/review a required check of the
+	// project's default branch on GitHub (ForgeRequireReviewParams →
+	// ForgeRequireReview).
+	MethodForgeRequireReview = "forge.requireReview"
+	MethodForgeCreate        = "forge.create"
 
 	// Messages between the sessions of a project (panal msg). The
 	// daemon tells the sender from the connection: a call from inside a
@@ -1591,6 +1595,17 @@ type ForgeNeeds struct {
 	Fixes map[string]string `json:"fixes"`
 }
 
+type ForgeRequireReviewParams struct {
+	ProjectID string `json:"projectId"`
+}
+
+// ForgeRequireReview: the branch whose protection now requires
+// panal/review; Added is false when it already did.
+type ForgeRequireReview struct {
+	Branch string `json:"branch"`
+	Added  bool   `json:"added"`
+}
+
 type ForgeProjectParams struct {
 	ProjectID string `json:"projectId"`
 	Refresh   bool   `json:"refresh,omitempty"`
@@ -1647,6 +1662,10 @@ type ForgeProjectItem struct {
 	// Fixing: Review.Fixer runs (it makes the changes asked for).
 	Fixing bool    `json:"fixing,omitempty"`
 	Review *Review `json:"review,omitempty"`
+	// ReviewDue: the project reviews automatically and this pull request
+	// waits for that review (none at its head yet, its session live,
+	// rounds left): not ready to merge (forge.needs).
+	ReviewDue bool `json:"reviewDue,omitempty"`
 }
 
 // ProjectReviewer is a project's reviewer as it applies (its own
