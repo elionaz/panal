@@ -56,8 +56,8 @@ A `.panal.yaml` without `roles` has none; an invalid role (unknown `on`, no `tas
 A repository can carry any role, and a role runs an agent that pushes: so panal runs a project's
 roles only once you trusted them, like the worktree `setup` command. **Settings → Agents → Roles**
 shows each project's roles and **Trust**; from the CLI `panal role trust <project>`. Any change to
-the roles in `.panal.yaml` (a task, a new role) asks again; until then they wait, and the project
-shows *roles changed, not trusted*.
+the roles in `.panal.yaml` (a task, a new role) asks again; until then they wait, and Settings
+shows them as *not trusted*.
 
 ## Where it works
 
@@ -72,6 +72,9 @@ When a role's moment comes on a pull request:
   the session whose pull request it is, with its own mark, like the reviewer. It is panal's
   session, not a bot's: it takes none of the places auto-approved bots have.
 - `pr-merged` always starts its own session (the branch is gone).
+- Only panal's own pull requests (a branch of one of its sessions or worktrees, or one its reviewer
+  looked at), never one from a fork; one role at a time on a pull request (the next waits until the
+  role's session is done). A task sent as a message needs messages on (Settings → Messages).
 
 ## Finishing, and the rule for next time
 
@@ -92,10 +95,11 @@ panal role done --summary "<what it did>" [--learning "<a rule so this does not 
 
 ## Giving up
 
-After its `attempts` on one pull request, a role stops there: the pull request shows *⚠ ci-fixer
-gave up* in the sidebar and is listed in **Needs me**, with the last summary. It starts again on
-that pull request only if you clear it (**Retry** in Needs me, or `panal role retry <project>
-<number> <role>`).
+After its `attempts` on one pull request, a role stops there while its moment is still there (the
+CI still fails): panal tells you, the pull request is listed in **Needs me** as one to fix (*ci-fixer
+gave up*; its mark in the sidebar says so too) and Settings shows the runs with their summaries. It
+starts again on that pull request only if you clear it (**Retry ci-fixer** in Needs me, or `panal
+role retry <project> <number> <role>`).
 
 ## From the CLI
 

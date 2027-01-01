@@ -3,12 +3,15 @@
 // merge; and each session's stage in the sidebar.
 import { needsAttention, type ForgeProjectItem, type Session } from './api'
 import { reviewView } from './forge'
+import type { t as translate } from './i18n.svelte'
 import { canFix } from './reviewcfg'
+
+type Translate = typeof translate
 
 export type PRNeed = 'failing' | 'review' | 'ready'
 
 /** Why a pull request needs fixing, in the order they are shown. */
-export type FailReason = 'checks' | 'conflicts' | 'changes'
+export type FailReason = 'checks' | 'conflicts' | 'changes' | 'gaveup'
 
 export function failReasons(it: ForgeProjectItem): FailReason[] {
   const pr = it.pr
@@ -17,7 +20,27 @@ export function failReasons(it: ForgeProjectItem): FailReason[] {
   if (pr.conflicts) out.push('conflicts')
   const rv = reviewView(it.review, pr)
   if (pr.review === 'changes_requested' || (rv && !rv.stale && rv.state === 'changes')) out.push('changes')
+  if (gaveUp(it).length) out.push('gaveup')
   return out
+}
+
+/** failReasons in words (t: the app's translate). */
+export function failText(it: ForgeProjectItem, t: Translate): string {
+  return failReasons(it)
+    .map((r) =>
+      r === 'checks'
+        ? t('pr.checks.failing', { n: it.pr.checks.failed || 1 })
+        : r === 'gaveup'
+          ? t('needs.reason.gaveup', { roles: gaveUp(it).join(', ') })
+          : t(`needs.reason.${r}` as 'needs.reason.changes'),
+    )
+    .join(' · ')
+}
+
+/** The project's roles that gave up on it (docs/roles.md): their attempts
+ * are used and their moment is still there. */
+export function gaveUp(it: ForgeProjectItem): string[] {
+  return (it.roles ?? []).filter((r) => r.gaveUp).map((r) => r.name)
 }
 
 /**

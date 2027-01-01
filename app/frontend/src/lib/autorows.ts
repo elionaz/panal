@@ -3,13 +3,13 @@
 // session whose pull request it is, not as sessions of their own.
 import type { ForgeProjectItem, Session } from './api'
 import { arrange, type Row } from './handoff'
-import { FIXER_ORIGIN, REVIEWER_ORIGIN } from './launch'
+import { FIXER_ORIGIN, REVIEWER_ORIGIN, ROLE_ORIGIN } from './launch'
 
 type Info = Pick<Session, 'id' | 'origin'>
 
 /** What panal started a session for: to review a pull request, or to
  * make the changes its review asked for; null for the user's own. */
-export type AutoKind = 'review' | 'fix'
+export type AutoKind = 'review' | 'fix' | 'role'
 
 export interface AutoOf {
   kind: AutoKind
@@ -19,6 +19,8 @@ export interface AutoOf {
   parents?: string[]
   /** That pull request's number. */
   number?: number
+  /** The role's name (kind role). */
+  role?: string
 }
 
 /** Whether panal started s, for what and for whom (forge.needs' open
@@ -44,6 +46,12 @@ export function autoOf(s: Info, items: readonly ForgeProjectItem[]): AutoOf | nu
     const r = asFixer?.review
     return of('fix', asFixer, r?.serves, r?.author, asFixer?.sessionId)
   }
+  // A role's own session (docs/roles.md), under the session it serves.
+  for (const it of items) {
+    const ir = it.roles?.find((x) => x.own && x.sessionId === s.id)
+    if (ir) return { ...of('role', it, ir.serves, it.sessionId, it.review?.author), role: ir.name }
+  }
+  if (s.origin === ROLE_ORIGIN) return of('role', undefined)
   return null
 }
 

@@ -30,6 +30,7 @@
     type BrowserStatus,
     type HermesStatus,
     type Learning,
+    type ProjectRoles,
     type Profile,
     type Project,
     type ProfileEntry,
@@ -471,12 +472,38 @@
       reviewError = errorMessage(e)
     }
   }
+  /** Each project's roles (.panal.yaml, docs/roles.md): only the ones
+   * that have some (or left some out). */
+  let roleList = $state<ProjectRoles[]>([])
+  let roleError = $state('')
+  async function loadRoles() {
+    const out: ProjectRoles[] = []
+    for (const p of projects) {
+      try {
+        const r = await api.roles(p.id)
+        if (r.roles.length || r.errors?.length) out.push(r)
+      } catch {
+        // a folder that is not a repository, or gone: no roles
+      }
+    }
+    roleList = out
+  }
+  async function trustRoles(projectId: string) {
+    roleError = ''
+    try {
+      const r = await api.roleTrust(projectId)
+      roleList = roleList.map((x) => (x.projectId === projectId ? r : x))
+    } catch (e) {
+      roleError = errorMessage(e)
+    }
+  }
   let learnSeen = -1
   $effect(() => {
     if (tab === 'agents' && (!learnLoaded || learnStamp !== learnSeen)) {
       learnLoaded = true
       learnSeen = learnStamp
       void loadLearnings()
+      void loadRoles()
     }
   })
   async function decideLearning(id: string, accept: boolean, text = '', remove = false) {
@@ -1825,7 +1852,11 @@
               <ul class="learnings">
                 {#each shownLearnings as l (l.id)}
                   <li class:pending={l.state === 'pending'}>
-                    <span class="learn-meta">{projectName(l.projectId)}{l.number ? ` · #${l.number}` : ''}</span>
+                    <span class="learn-meta"
+                      >{projectName(l.projectId)}{l.number ? ` · #${l.number}` : ''}{l.role ? ` · ${t('settings.learnFromRole', { role: l.role })}` : ''}{l.topic
+                        ? ` · ${l.topic}`
+                        : ''}</span
+                    >
                     {#if editingLearning?.id === l.id}
                       <input class="learn-edit" type="text" bind:value={editingLearning.text} />
                       <button class="btn primary" onclick={() => editingLearning && decideLearning(l.id, true, editingLearning.text)}>{t('settings.learnSave')}</button>
@@ -1846,6 +1877,49 @@
               </ul>
             {/if}
             {#if reviewError}<div class="error">{reviewError}</div>{/if}
+        </div>
+        <div class="card roles">
+          <div class="card-title">{t('settings.rolesTitle')}</div>
+          <p class="hint">{t('settings.rolesInfo')}</p>
+          {#each roleList as r (r.projectId)}
+            <div class="role-project">
+              <div class="role-head">
+                <span class="role-name">{projectName(r.projectId)}</span>
+                {#if r.trusted}
+                  <span class="chip ok">{t('settings.rolesTrusted')}</span>
+                {:else}
+                  <span class="chip warn">{t('settings.rolesUntrusted')}</span>
+                  <button class="btn primary" onclick={() => trustRoles(r.projectId)}>{t('settings.rolesTrust')}</button>
+                {/if}
+              </div>
+              <table class="role-table">
+                <tbody>
+                  {#each r.roles as x (x.name)}
+                    <tr title={x.task}>
+                      <td class="mono">{x.name}</td>
+                      <td>{x.on}</td>
+                      <td>{x.agent || t('settings.rolesSessionAgent')}</td>
+                      <td>{t('settings.rolesAttempts', { n: x.attempts })}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+              {#each r.errors ?? [] as e (e)}<p class="hint warn-text">{t('settings.rolesLeftOut', { why: e })}</p>{/each}
+              {#if r.runs.length}
+                <ul class="role-runs">
+                  {#each r.runs.slice(0, 5) as run (run.id)}
+                    <li>
+                      <span class="learn-meta">#{run.number} · {run.role} · {t(`settings.roleRun.${run.state}` as 'settings.roleRun.done')}</span>
+                      <span class="role-sum">{run.summary || run.error || ''}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {:else}
+            <p class="hint">{t('settings.rolesNone')}</p>
+          {/each}
+          {#if roleError}<div class="error">{roleError}</div>{/if}
         </div>
       </section>
     {:else if tab === 'notify'}
@@ -2790,6 +2864,57 @@
   }
   .learnings li.pending .learn-text {
     font-weight: 500;
+  }
+  .role-project {
+    margin-top: 10px;
+  }
+  .role-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .role-name {
+    font-weight: 600;
+  }
+  .chip.ok {
+    border-color: color-mix(in srgb, var(--green) 50%, transparent);
+    color: var(--green);
+  }
+  .chip.warn {
+    border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+    color: var(--amber);
+  }
+  .role-table {
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .role-table td {
+    padding: 2px 12px 2px 0;
+    color: var(--fg-dim);
+  }
+  .role-table td.mono {
+    font-family: var(--mono, monospace);
+    color: var(--fg);
+  }
+  .warn-text {
+    color: var(--amber);
+  }
+  .role-runs {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .role-runs li {
+    display: flex;
+    gap: 8px;
+  }
+  .role-sum {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .learn-meta {
     flex: none;

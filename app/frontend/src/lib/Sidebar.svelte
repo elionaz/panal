@@ -2,7 +2,7 @@
   import { IS_MAC, keyLabel } from './platform'
   import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import { permHelp } from './permission'
-  import { FIXER_ORIGIN, REVIEWER_ORIGIN, originName } from './launch'
+  import { FIXER_ORIGIN, REVIEWER_ORIGIN, ROLE_ORIGIN, originName } from './launch'
   import {
     api,
     attentionLabel,
@@ -54,7 +54,7 @@
     type UsageWindow,
   } from './usage'
   import { branchParts } from './branch'
-  import { failReasons, sessionStage, type Stage } from './needs'
+  import { failText, sessionStage, type Stage } from './needs'
   import { prRef } from './forge'
   import { orphanList, removable } from './orphans'
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
@@ -64,10 +64,12 @@
   /** Who started a session that the user did not: a bot, or panal's reviewer. */
   function originLabel(origin: string): string {
     if (origin === FIXER_ORIGIN) return t('session.fixer')
+    if (origin === ROLE_ORIGIN) return t('session.role')
     return origin === REVIEWER_ORIGIN ? t('session.reviewer') : originName(origin)
   }
   function originTitle(origin: string): string {
     if (origin === FIXER_ORIGIN) return t('session.fixerHint')
+    if (origin === ROLE_ORIGIN) return t('session.roleHint')
     return origin === REVIEWER_ORIGIN ? t('session.reviewerHint') : t('session.fromBot', { who: originName(origin) })
   }
 
@@ -345,8 +347,9 @@
     // Only what is known: without the pull request, the origin's line says it.
     if (a.number === undefined) return ''
     const parent = a.parent ? list.find((x) => x.id === a.parent) : undefined
-    const kind = a.kind === 'review' ? 'Review' : 'Fix'
-    return (parent ? t(`session.auto${kind}`, { n: a.number, name: sessionTitle(parent) }) : t(`session.auto${kind}PR`, { n: a.number })) + '\n'
+    const kind = a.kind === 'review' ? 'Review' : a.kind === 'role' ? 'Role' : 'Fix'
+    const args = { n: a.number, role: a.role ?? '' }
+    return (parent ? t(`session.auto${kind}`, { ...args, name: sessionTitle(parent) }) : t(`session.auto${kind}PR`, args)) + '\n'
   }
 
   function badgeClass(s: Session): string {
@@ -505,9 +508,7 @@
   function stageTitle(stage: Stage, it: ForgeProjectItem): string {
     const why =
       stage === 'failing'
-        ? failReasons(it)
-            .map((r) => (r === 'checks' ? t('pr.checks.failing', { n: it.pr.checks.failed || 1 }) : t(`needs.reason.${r}`)))
-            .join(' · ')
+        ? failText(it, t)
         : t(`stage.${stage}Hint`)
     return `${it.pr.title}\n${why}`
   }
@@ -973,6 +974,16 @@
                               stroke-width="1.6"
                               stroke-linecap="round"
                             /></svg
+                          >
+                        {:else if row.auto.kind === 'role'}
+                          <svg viewBox="0 0 12 12" width="11" height="11"
+                            ><path
+                              d="M6 1.2 10.2 3.6v4.8L6 10.8 1.8 8.4V3.6z"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.3"
+                              stroke-linejoin="round"
+                            /><circle cx="6" cy="6" r="1.3" fill="currentColor" /></svg
                           >
                         {:else}
                           <svg viewBox="0 0 12 12" width="11" height="11"

@@ -972,6 +972,9 @@ export namespace protocol {
 	    state: string;
 	    number?: number;
 	    reviewId?: string;
+	    role?: string;
+	    roleRun?: string;
+	    topic?: string;
 	    // Go type: time
 	    at: any;
 	    // Go type: time
@@ -991,6 +994,9 @@ export namespace protocol {
 	        this.state = source["state"];
 	        this.number = source["number"];
 	        this.reviewId = source["reviewId"];
+	        this.role = source["role"];
+	        this.roleRun = source["roleRun"];
+	        this.topic = source["topic"];
 	        this.at = this.convertValues(source["at"], null);
 	        this.decidedAt = this.convertValues(source["decidedAt"], null);
 	        this.dropped = source["dropped"];
@@ -1385,6 +1391,34 @@ export namespace protocol {
 		}
 	}
 	
+	export class ItemRole {
+	    name: string;
+	    state: string;
+	    sessionId?: string;
+	    own?: boolean;
+	    serves?: string;
+	    summary?: string;
+	    gaveUp?: boolean;
+	    attempts: number;
+	    used: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ItemRole(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.state = source["state"];
+	        this.sessionId = source["sessionId"];
+	        this.own = source["own"];
+	        this.serves = source["serves"];
+	        this.summary = source["summary"];
+	        this.gaveUp = source["gaveUp"];
+	        this.attempts = source["attempts"];
+	        this.used = source["used"];
+	    }
+	}
 	export class Review {
 	    id: string;
 	    projectId: string;
@@ -1476,6 +1510,7 @@ export namespace protocol {
 	    fixing?: boolean;
 	    review?: Review;
 	    reviewDue?: boolean;
+	    roles?: ItemRole[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ForgeProjectItem(source);
@@ -1493,6 +1528,7 @@ export namespace protocol {
 	        this.fixing = source["fixing"];
 	        this.review = this.convertValues(source["review"], Review);
 	        this.reviewDue = source["reviewDue"];
+	        this.roles = this.convertValues(source["roles"], ItemRole);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1860,6 +1896,7 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	
 	export class LaunchRequest {
 	    id: string;
 	    origin: string;
@@ -2097,6 +2134,138 @@ export namespace protocol {
 	    }
 	}
 	
+	export class RoleRun {
+	    id: string;
+	    projectId: string;
+	    role: string;
+	    on: string;
+	    number: number;
+	    title?: string;
+	    url?: string;
+	    key: string;
+	    headSha?: string;
+	    state: string;
+	    sessionId?: string;
+	    own?: boolean;
+	    serves?: string;
+	    profileId?: string;
+	    summary?: string;
+	    learnings?: string[];
+	    topic?: string;
+	    error?: string;
+	    // Go type: time
+	    at: any;
+	    // Go type: time
+	    doneAt: any;
+	    cleared?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RoleRun(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.projectId = source["projectId"];
+	        this.role = source["role"];
+	        this.on = source["on"];
+	        this.number = source["number"];
+	        this.title = source["title"];
+	        this.url = source["url"];
+	        this.key = source["key"];
+	        this.headSha = source["headSha"];
+	        this.state = source["state"];
+	        this.sessionId = source["sessionId"];
+	        this.own = source["own"];
+	        this.serves = source["serves"];
+	        this.profileId = source["profileId"];
+	        this.summary = source["summary"];
+	        this.learnings = source["learnings"];
+	        this.topic = source["topic"];
+	        this.error = source["error"];
+	        this.at = this.convertValues(source["at"], null);
+	        this.doneAt = this.convertValues(source["doneAt"], null);
+	        this.cleared = source["cleared"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RoleInfo {
+	    name: string;
+	    on: string;
+	    task: string;
+	    agent?: string;
+	    attempts: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RoleInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.on = source["on"];
+	        this.task = source["task"];
+	        this.agent = source["agent"];
+	        this.attempts = source["attempts"];
+	    }
+	}
+	export class ProjectRoles {
+	    projectId: string;
+	    path?: string;
+	    roles: RoleInfo[];
+	    errors?: string[];
+	    trusted: boolean;
+	    runs: RoleRun[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ProjectRoles(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.path = source["path"];
+	        this.roles = this.convertValues(source["roles"], RoleInfo);
+	        this.errors = source["errors"];
+	        this.trusted = source["trusted"];
+	        this.runs = this.convertValues(source["runs"], RoleRun);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ProjectUpdateParams {
 	    id: string;
 	    name?: string;
@@ -2139,6 +2308,8 @@ export namespace protocol {
 	        this.reviewReset = source["reviewReset"];
 	    }
 	}
+	
+	
 	
 	export class Progress {
 	    state: string;

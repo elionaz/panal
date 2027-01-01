@@ -7,7 +7,7 @@
   import { api, attentionLabel, errorMessage, sessionTitle, type ForgeProjectItem, type Project, type Session } from './api'
   import { prRef } from './forge'
   import { t } from './i18n.svelte'
-  import { failReasons, needFix, needsList } from './needs'
+  import { failText, gaveUp, needFix, needsList } from './needs'
 
   interface Props {
     projects: Project[]
@@ -39,9 +39,7 @@
   const hasPlace = (it: ForgeProjectItem) => !!it.sessionId || !!it.worktreeId
 
   function reasonText(it: ForgeProjectItem): string {
-    return failReasons(it)
-      .map((r) => (r === 'checks' ? t('pr.checks.failing', { n: it.pr.checks.failed || 1 }) : t(`needs.reason.${r}`)))
-      .join(' · ')
+    return failText(it, t)
   }
 
   async function fix(it: ForgeProjectItem) {
@@ -50,6 +48,21 @@
     try {
       await api.reviewFix(it.projectId ?? '', it.pr.number, '')
       notice = t('prs.fixStarted', { ref: prRef(kindOf(it), it.pr.number) })
+      onRefresh()
+    } catch (e) {
+      fixError = errorMessage(e)
+    } finally {
+      busy = ''
+    }
+  }
+
+  /** Role runs again on it where it gave up (role.retry). */
+  async function retry(it: ForgeProjectItem, role: string) {
+    busy = key(it)
+    notice = fixError = ''
+    try {
+      await api.roleRetry(it.projectId ?? '', it.pr.number, role)
+      notice = t('needs.retried', { role, ref: prRef(kindOf(it), it.pr.number) })
       onRefresh()
     } catch (e) {
       fixError = errorMessage(e)
@@ -110,6 +123,11 @@
         {:else if !ready && needFix(it, fixes)}
           <button class="btn" disabled={!!busy} title={t('needs.fixHint')} onclick={() => fix(it)}>{t('needs.fix')}</button>
         {/if}
+        {#each ready ? [] : gaveUp(it) as role (role)}
+          <button class="btn" disabled={!!busy} title={t('needs.retryHint', { role })} onclick={() => retry(it, role)}
+            >{t('needs.retry', { role })}</button
+          >
+        {/each}
         {#if hasPlace(it)}
           <button class="btn" class:primary={ready} onclick={() => onOpenChanges(it)}>{ready ? t('needs.toMerge') : t('needs.open')}</button>
         {/if}

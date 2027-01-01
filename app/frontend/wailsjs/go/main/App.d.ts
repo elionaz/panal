@@ -174,6 +174,12 @@ export function ReviewStart(arg1:string,arg2:string,arg3:string,arg4:string,arg5
 
 export function ReviewStartPR(arg1:string,arg2:number,arg3:string,arg4:string):Promise<protocol.Review>;
 
+export function RoleRetry(arg1:string,arg2:number,arg3:string):Promise<void>;
+
+export function RoleTrust(arg1:string):Promise<protocol.ProjectRoles>;
+
+export function Roles(arg1:string):Promise<protocol.ProjectRoles>;
+
 export function SaveInstruction(arg1:protocol.InstructionTopic,arg2:string,arg3:string):Promise<protocol.Instructions>;
 
 export function SaveProfile(arg1:profile.Entry):Promise<Array<profile.Profile>>;

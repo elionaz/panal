@@ -59,8 +59,8 @@ Un repositorio puede traer cualquier rol, y un rol corre un agente que hace push
 corre los roles de un proyecto solo cuando confiaste en ellos, como el comando `setup` de los
 worktrees. **Ajustes → Agentes → Roles** muestra los roles de cada proyecto y **Confiar**; desde la
 CLI, `panal role trust <proyecto>`. Cualquier cambio a los roles de `.panal.yaml` (una tarea, un rol
-nuevo) vuelve a preguntar; mientras tanto esperan, y el proyecto muestra *roles cambiados, sin
-confianza*.
+nuevo) vuelve a preguntar; mientras tanto esperan, y Ajustes los muestra
+*sin confianza*.
 
 ## Dónde trabaja
 
@@ -75,6 +75,10 @@ Cuando llega el momento de un rol en un pull request:
   cuelga de la sesión cuyo pull request es, con su propia marca, como el revisor. Es una sesión de
   panal, no de un bot: no ocupa ninguno de los lugares de los bots aprobados solos.
 - `pr-merged` siempre lanza su propia sesión (la rama ya no existe).
+- Solo en los pull requests de panal (la rama de una de sus sesiones o worktrees, o uno que miró su
+  revisor), nunca en uno de un fork; un rol a la vez en un pull request (el siguiente espera a que
+  termine la sesión del rol). Una tarea enviada como mensaje necesita los mensajes activos
+  (Ajustes → Mensajes).
 
 ## Cómo termina, y la regla para la próxima
 
@@ -95,10 +99,11 @@ panal role done --summary "<qué hizo>" [--learning "<una regla para que no vuel
 
 ## Cuando se rinde
 
-Después de sus `attempts` en un pull request, el rol se detiene ahí: el pull request muestra
-*⚠ ci-fixer se rindió* en el sidebar y aparece en **Needs me**, con el último resumen. Vuelve a
-correr en ese pull request solo si lo liberas (**Reintentar** en Needs me, o `panal role retry
-<proyecto> <número> <rol>`).
+Después de sus `attempts` en un pull request, el rol se detiene ahí mientras su momento siga (el CI
+sigue fallando): panal te avisa, el pull request aparece en **Needs me** como uno por arreglar
+(*ci-fixer se rindió*; su marca en el sidebar también lo dice) y Ajustes muestra las corridas con
+sus resúmenes. Vuelve a correr en ese pull request solo si lo liberas (**Reintentar ci-fixer** en
+Needs me, o `panal role retry <proyecto> <número> <rol>`).
 
 ## Desde la CLI
 

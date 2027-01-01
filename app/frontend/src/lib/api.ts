@@ -56,6 +56,10 @@ export type ForgePR = Omit<forge.PR, 'convertValues'>
 export type ForgeComment = Omit<forge.Comment, 'convertValues'>
 export type Review = Omit<protocol.Review, 'convertValues'>
 export type Learning = Omit<protocol.Learning, 'convertValues'>
+/** A project's roles (docs/roles.md), whether trusted, and their runs. */
+export type ProjectRoles = Omit<protocol.ProjectRoles, 'convertValues'>
+export type RoleRun = Omit<protocol.RoleRun, 'convertValues'>
+export type ItemRole = protocol.ItemRole
 export type ForgeProject = Omit<protocol.ForgeProject, 'convertValues'>
 export type ForgeProjectItem = Omit<protocol.ForgeProjectItem, 'convertValues'>
 export type ForgeNeeds = Omit<protocol.ForgeNeeds, 'convertValues'>
@@ -308,6 +312,9 @@ export const api = {
   usagePlans: (refresh = false): Promise<Usage[]> => App.UsagePlans(refresh) as Promise<Usage[]>,
   learnings: (projectId = ''): Promise<Learning[]> => App.Learnings(projectId),
   learningDecide: (id: string, accept: boolean, text = '', remove = false): Promise<Learning> => App.LearningDecide(id, accept, text, remove),
+  roles: (projectId: string): Promise<ProjectRoles> => App.Roles(projectId),
+  roleTrust: (projectId: string): Promise<ProjectRoles> => App.RoleTrust(projectId),
+  roleRetry: (projectId: string, number: number, role: string): Promise<void> => App.RoleRetry(projectId, number, role),
   forgeProject: (projectId: string, refresh = false): Promise<ForgeProject> => App.ForgeProject(projectId, refresh),
   /** Every project's pull requests of panal's (the "Needs me" view, each session's stage). */
   forgeNeeds: (refresh = false): Promise<ForgeNeeds> => App.ForgeNeeds(refresh),
