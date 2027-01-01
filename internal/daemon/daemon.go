@@ -87,6 +87,7 @@ type Server struct {
 	reviews    *reviewBook       // reviews of pull requests (review.go)
 	reviewAuto reviewAutoState   // automatic reviews and merges (reviewauto.go)
 	learn      *learnBook        // learnings reviewers proposed (learnings.go)
+	roles      *roleBook         // the roles' runs (roles.go)
 	plans      *planBook         // each agent's newest plan usage (plans.go)
 	pprs       projPRCache       // projects' pull requests (projectprs.go)
 	// reviewSent: per "<project>@<commit>", what keeps the commit's
@@ -232,6 +233,7 @@ func New(cfg Config) (*Server, error) {
 		origins:  make(map[string]string),
 		reviews:  loadReviews(cfg.Paths.Reviews()),
 		learn:    loadLearnings(cfg.Paths.Learnings()),
+		roles:    loadRoles(cfg.Paths.Roles()),
 		plans:    loadPlans(cfg.Paths.UsagePlans()),
 		contFrom: make(map[string][]string),
 		store:    store,
@@ -282,6 +284,7 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.browserSweep()
 	go s.browserWatch(s.bg)
 	go s.reviewLoop()
+	go s.roleLoop()
 	go s.projectPRLoop()
 	// Reviews that ended while the daemon stopped (or before their
 	// status was set) still say pending on the host.
@@ -417,8 +420,9 @@ func (s *Server) serveConn(conn net.Conn) {
 				return
 			}
 			continue
-		case protocol.MethodReviewSubmit:
-			// Needs the connection (the caller is the reviewer).
+		case protocol.MethodReviewSubmit, protocol.MethodRoleDone:
+			// Needs the connection (the caller is the reviewer, or the
+			// session doing a role's task).
 			result, err := s.handleReview(conn, req)
 			if werr := writeResponse(conn, req.ID, result, err); werr != nil {
 				return

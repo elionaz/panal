@@ -70,14 +70,20 @@ func cleanLearning(s string) string {
 
 // reviewLearnings records the learnings of review r as the project says.
 func (s *Server) reviewLearnings(proj project.Project, r reviewRec) {
+	s.addLearnings(proj, r.Learnings, protocol.Learning{Number: r.Number, ReviewID: r.ID})
+}
+
+// addLearnings proposes texts for proj's agents, like tmpl (where they
+// came from: a review, or a role's run when tmpl.Role is set).
+func (s *Server) addLearnings(proj project.Project, texts []string, tmpl protocol.Learning) {
 	mode := s.reviewConfig(proj).Learnings
-	if mode == project.LearningsOff || len(r.Learnings) == 0 {
+	if mode == project.LearningsOff || len(texts) == 0 {
 		return
 	}
 	now := time.Now().UTC()
 	var added int
 	s.learn.mu.Lock()
-	for _, text := range r.Learnings {
+	for _, text := range texts {
 		text = cleanLearning(text)
 		if text == "" {
 			continue
@@ -88,8 +94,8 @@ func (s *Server) reviewLearnings(proj project.Project, r reviewRec) {
 		}) {
 			continue
 		}
-		l := protocol.Learning{ID: newID(), ProjectID: proj.ID, Text: text, State: protocol.LearningPending,
-			Number: r.Number, ReviewID: r.ID, At: now}
+		l := tmpl
+		l.ID, l.ProjectID, l.Text, l.State, l.At = newID(), proj.ID, text, protocol.LearningPending, now
 		if mode == project.LearningsAuto {
 			l.State, l.DecidedAt = protocol.LearningAccepted, now
 		}
@@ -105,11 +111,17 @@ func (s *Server) reviewLearnings(proj project.Project, r reviewRec) {
 	if added == 0 {
 		return
 	}
-	s.log.Info("learnings proposed", "project", proj.Name, "review", r.ID, "n", added, "mode", mode)
-	if mode == project.LearningsAuto {
+	s.log.Info("learnings proposed", "project", proj.Name, "review", tmpl.ReviewID, "role", tmpl.Role, "n", added, "mode", mode)
+	switch {
+	case mode == project.LearningsAuto && tmpl.Role != "":
+		s.writeLearnings(proj)
+		s.reviewNotify(proj, i18n.RoleLearningNotifyAuto, added, tmpl.Role)
+	case mode == project.LearningsAuto:
 		s.writeLearnings(proj)
 		s.reviewNotify(proj, i18n.LearningNotifyAuto, added)
-	} else {
+	case tmpl.Role != "":
+		s.reviewNotify(proj, i18n.RoleLearningNotifyPending, tmpl.Role, added)
+	default:
 		s.reviewNotify(proj, i18n.LearningNotifyPending, added)
 	}
 	s.publishLearnings(proj.ID, mode != project.LearningsAuto)

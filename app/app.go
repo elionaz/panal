@@ -1201,6 +1201,33 @@ func (a *App) UsagePlans(refresh bool) ([]protocol.Usage, error) {
 	return nonNil(out), err
 }
 
+// Roles is a project's roles (docs/roles.md), whether trusted, their runs.
+func (a *App) Roles(projectID string) (protocol.ProjectRoles, error) {
+	var out protocol.ProjectRoles
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.Roles(ctx, projectID)
+		return err
+	})
+	return out, err
+}
+
+// RoleTrust trusts a project's roles as they are now.
+func (a *App) RoleTrust(projectID string) (protocol.ProjectRoles, error) {
+	var out protocol.ProjectRoles
+	err := a.call(func(ctx context.Context) (err error) {
+		out, err = a.client.RoleTrust(ctx, projectID)
+		return err
+	})
+	return out, err
+}
+
+// RoleRetry lets a role run again on a pull request where it gave up.
+func (a *App) RoleRetry(projectID string, number int, role string) error {
+	return a.call(func(ctx context.Context) error {
+		return a.client.RoleRetry(ctx, protocol.RoleRetryParams{ProjectID: projectID, Number: number, Role: role})
+	})
+}
+
 // LearningDecide accepts (text: an edited wording), rejects or removes
 // a learning.
 func (a *App) LearningDecide(id string, accept bool, text string, remove bool) (protocol.Learning, error) {

@@ -15,6 +15,9 @@
 // worktree.setup is a shell command run in a new worktree before the
 // agent starts; since a cloned repository could carry any command, the
 // daemon runs it only once the user trusted it (see Trust).
+//
+// roles (docs/roles.md) are agents panal sets to work by itself at a
+// moment of a pull request's life; trusted like setup (Trust.AllowRoles).
 package repoconfig
 
 import (
@@ -22,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -42,6 +46,51 @@ type Config struct {
 	Path     string
 	Worktree Worktree
 	Ports    Ports
+	// Roles are the valid roles; RoleErrors says why the others were
+	// left out (one line each).
+	Roles      []Role
+	RoleErrors []string
+}
+
+// Role events (Role.On).
+const (
+	OnCIFailed       = "ci-failed"
+	OnPROpened       = "pr-opened"
+	OnReviewApproved = "review-approved"
+	OnPRMerged       = "pr-merged"
+)
+
+// RoleOn lists the events a role can wait for.
+var RoleOn = []string{OnCIFailed, OnPROpened, OnReviewApproved, OnPRMerged}
+
+// Role attempts: the default and the most one may ask for.
+const (
+	RoleAttempts    = 2
+	RoleAttemptsMax = 5
+	roleNameMax     = 40
+	roleTaskMax     = 4000
+)
+
+// Role is an agent with a fixed task for one moment of a pull request.
+type Role struct {
+	Name     string `json:"name"`
+	On       string `json:"on"`
+	Task     string `json:"task"`
+	Agent    string `json:"agent,omitempty"` // "": the session's, else the reviewer's
+	Attempts int    `json:"attempts"`        // per pull request
+}
+
+// RolesDigest identifies a set of roles for Trust: any change to one of
+// them (or a new one) is a new digest. "" for none.
+func RolesDigest(roles []Role) string {
+	if len(roles) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, r := range roles {
+		fmt.Fprintf(&b, "%q %q %q %q %d\n", r.Name, r.On, r.Task, r.Agent, r.Attempts)
+	}
+	return digest(b.String())
 }
 
 // Worktree configures new worktrees.
@@ -68,6 +117,13 @@ type file struct {
 		Base *int     `yaml:"base"`
 		Env  []string `yaml:"env"`
 	} `yaml:"ports"`
+	Roles []struct {
+		Name     string `yaml:"name"`
+		On       string `yaml:"on"`
+		Task     string `yaml:"task"`
+		Agent    string `yaml:"agent"`
+		Attempts *int   `yaml:"attempts"`
+	} `yaml:"roles"`
 }
 
 // Load reads the configuration of the repository whose main checkout is
@@ -133,7 +189,54 @@ func Parse(path string, data []byte) (Config, error) {
 			c.Ports.Env = []string{"PORT"}
 		}
 	}
+	// A bad role is left out (said in RoleErrors); the others work.
+	seen := map[string]bool{}
+	for i, fr := range f.Roles {
+		r := Role{Name: strings.TrimSpace(fr.Name), On: strings.TrimSpace(fr.On), Task: strings.TrimSpace(fr.Task),
+			Agent: strings.TrimSpace(fr.Agent), Attempts: RoleAttempts}
+		if fr.Attempts != nil {
+			r.Attempts = *fr.Attempts
+		}
+		if err := checkRole(r); err != nil {
+			label := r.Name
+			if label == "" {
+				label = fmt.Sprintf("#%d", i+1)
+			}
+			c.RoleErrors = append(c.RoleErrors, fmt.Sprintf("roles %s: %v", label, err))
+			continue
+		}
+		if seen[r.Name] {
+			c.RoleErrors = append(c.RoleErrors, fmt.Sprintf("roles %s: the name is used by another role", r.Name))
+			continue
+		}
+		seen[r.Name] = true
+		c.Roles = append(c.Roles, r)
+	}
 	return c, nil
+}
+
+func checkRole(r Role) error {
+	if r.Name == "" || len(r.Name) > roleNameMax {
+		return fmt.Errorf("a name (up to %d characters) is needed", roleNameMax)
+	}
+	for _, c := range r.Name {
+		if !(c == '-' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+			return fmt.Errorf("the name may have letters, digits and -, not %q", c)
+		}
+	}
+	if !slices.Contains(RoleOn, r.On) {
+		return fmt.Errorf("on: %q is not one of %s", r.On, strings.Join(RoleOn, ", "))
+	}
+	if r.Task == "" {
+		return errors.New("a task is needed")
+	}
+	if len(r.Task) > roleTaskMax {
+		return fmt.Errorf("the task is longer than %d characters", roleTaskMax)
+	}
+	if r.Attempts < 1 || r.Attempts > RoleAttemptsMax {
+		return fmt.Errorf("attempts: %d is not between 1 and %d", r.Attempts, RoleAttemptsMax)
+	}
+	return nil
 }
 
 // checkRel accepts a path (or glob) that stays inside the repository.

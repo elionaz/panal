@@ -330,6 +330,18 @@ export function ReviewStartPR(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ReviewStartPR'](arg1, arg2, arg3, arg4);
 }
 
+export function RoleRetry(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RoleRetry'](arg1, arg2, arg3);
+}
+
+export function RoleTrust(arg1) {
+  return window['go']['main']['App']['RoleTrust'](arg1);
+}
+
+export function Roles(arg1) {
+  return window['go']['main']['App']['Roles'](arg1);
+}
+
 export function SaveInstruction(arg1, arg2, arg3) {
   return window['go']['main']['App']['SaveInstruction'](arg1, arg2, arg3);
 }

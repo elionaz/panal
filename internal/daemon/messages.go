@@ -387,7 +387,7 @@ func (s *Server) msgTake(caller *session.Session, p protocol.MsgTakeParams) (pro
 func senders(ms []mailbox.Message) []string {
 	var out []string
 	for _, m := range ms {
-		if m.From != mailbox.User && !slices.Contains(out, m.From) {
+		if m.From != mailbox.User && m.From != mailbox.Panal && !slices.Contains(out, m.From) {
 			out = append(out, m.From)
 		}
 	}

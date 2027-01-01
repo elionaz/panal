@@ -137,3 +137,11 @@ var OwnRepo = ownRepo
 
 // SetOrigin marks a session as asked for by origin (as review.fix does).
 func (s *Server) SetOrigin(id, origin string) { s.setOrigin(id, origin) }
+
+// SetRolePoll shortens how often roles look at pull requests; the
+// returned func restores it.
+func SetRolePoll(d time.Duration) func() {
+	old := rolePoll.get()
+	rolePoll.set(d)
+	return func() { rolePoll.set(old) }
+}

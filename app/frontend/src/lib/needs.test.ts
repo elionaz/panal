@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ForgeProjectItem, Session } from './api'
-import { failReasons, needFix, needsList, prNeed, sessionStage } from './needs'
+import { failReasons, failText, gaveUp, needFix, needsList, prNeed, sessionStage } from './needs'
 
 const item = (pr: Record<string, unknown> = {}, extra: Partial<ForgeProjectItem> = {}) =>
   ({
@@ -106,5 +106,22 @@ describe('sessionStage', () => {
   it('is merged when only a merged one is there, and null without any', () => {
     expect(sessionStage(sess('a'), [], [item({ state: 'merged' }, { sessionId: 'a' })])?.stage).toBe('merged')
     expect(sessionStage(sess('a'), [], [])).toBeNull()
+  })
+})
+
+describe('roles that gave up', () => {
+  const role = (name: string, gaveUp: boolean) => ({ name, state: 'done', gaveUp, attempts: 2, used: 2 })
+  it('makes the pull request the user\'s to fix, naming them', () => {
+    const it = item({}, { roles: [role('ci-fixer', true), role('changelog', false), role('docs', true)] })
+    expect(gaveUp(it)).toEqual(['ci-fixer', 'docs'])
+    expect(failReasons(it)).toContain('gaveup')
+    expect(prNeed(it)).toBe('failing')
+    const t = (k: string, a?: Record<string, string | number>) => `${k}${a ? JSON.stringify(a) : ''}`
+    expect(failText(it, t as never)).toBe('needs.reason.gaveup{"roles":"ci-fixer, docs"}')
+  })
+  it('not while none gave up', () => {
+    const it = item({}, { roles: [role('ci-fixer', false)] })
+    expect(gaveUp(it)).toEqual([])
+    expect(failReasons(it)).not.toContain('gaveup')
   })
 })

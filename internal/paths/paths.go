@@ -197,6 +197,9 @@ func (p Paths) Reviews() string { return filepath.Join(p.RuntimeDir, "reviews.js
 // Learnings holds the lessons reviewers proposed (internal/daemon/learnings.go).
 func (p Paths) Learnings() string { return filepath.Join(p.RuntimeDir, "learnings.json") }
 
+// Roles holds the roles' runs (internal/daemon/roles.go).
+func (p Paths) Roles() string { return filepath.Join(p.RuntimeDir, "roles.json") }
+
 // UsagePlans holds each agent's newest plan usage (internal/daemon/plans.go).
 func (p Paths) UsagePlans() string { return filepath.Join(p.RuntimeDir, "usage-plans.json") }
 

@@ -183,6 +183,12 @@ const (
 	// accepted ones become an instructions topic of the project.
 	MethodLearningList   = "learning.list"
 	MethodLearningDecide = "learning.decide"
+	// Roles (docs/roles.md): agents panal sets to work at a pull
+	// request's moments, from the repository's .panal.yaml.
+	MethodRoleList  = "role.list"
+	MethodRoleTrust = "role.trust"
+	MethodRoleRetry = "role.retry"
+	MethodRoleDone  = "role.done"
 
 	// config.export is the configuration to carry to another computer
 	// (ConfigBundle); config.import applies one (ConfigImportParams).
@@ -206,10 +212,14 @@ const OriginReviewer = "reviewer"
 // for (review.fix).
 const OriginFixer = "fixer"
 
+// OriginRole: a session panal started for one of the project's roles
+// (docs/roles.md).
+const OriginRole = "role"
+
 // PanalOrigin: the origin is panal's own (a session it started for a pull
 // request), not an outside bot's.
 func PanalOrigin(origin string) bool {
-	return origin == OriginReviewer || origin == OriginFixer
+	return origin == OriginReviewer || origin == OriginFixer || origin == OriginRole
 }
 
 // OriginName is how the user knows an origin's bot.
@@ -221,6 +231,8 @@ func OriginName(origin string) string {
 		return "Reviewer"
 	case OriginFixer:
 		return "Fixer"
+	case OriginRole:
+		return "Role"
 	}
 	return origin
 }
@@ -1539,10 +1551,15 @@ type Learning struct {
 	ProjectID string `json:"projectId"`
 	Text      string `json:"text"`
 	// Proposed is the reviewer's wording when the user kept another one.
-	Proposed  string    `json:"proposed,omitempty"`
-	State     string    `json:"state"`            // Learning*
-	Number    int       `json:"number,omitempty"` // the pull request it came from
-	ReviewID  string    `json:"reviewId,omitempty"`
+	Proposed string `json:"proposed,omitempty"`
+	State    string `json:"state"`            // Learning*
+	Number   int    `json:"number,omitempty"` // the pull request it came from
+	ReviewID string `json:"reviewId,omitempty"`
+	// Role and RoleRun: proposed by a role (docs/roles.md) instead of the
+	// reviewer; Topic: what it is about (git, code).
+	Role      string    `json:"role,omitempty"`
+	RoleRun   string    `json:"roleRun,omitempty"`
+	Topic     string    `json:"topic,omitempty"`
 	At        time.Time `json:"at"`
 	DecidedAt time.Time `json:"decidedAt,omitzero"`
 	// Dropped: accepted, but left out of the project's topic, which was
@@ -1672,6 +1689,9 @@ type ForgeProjectItem struct {
 	// waits for that review (none at its head yet, its session live,
 	// rounds left): not ready to merge (forge.needs).
 	ReviewDue bool `json:"reviewDue,omitempty"`
+	// Roles: the project's roles that ran on it (docs/roles.md), each's
+	// latest run.
+	Roles []ItemRole `json:"roles,omitempty"`
 }
 
 // ProjectReviewer is a project's reviewer as it applies (its own
@@ -1789,3 +1809,112 @@ type ConfigImportResult struct {
 	// Backup is the folder the previous files were copied to.
 	Backup string `json:"backup,omitempty"`
 }
+
+// ItemRole is a role's latest run on a pull request.
+type ItemRole struct {
+	Name  string `json:"name"`
+	State string `json:"state"` // RoleRun*
+	// SessionID: the session doing it (its own, or the pull request's
+	// session the task was sent to); Own: panal started it for the role.
+	SessionID string `json:"sessionId,omitempty"`
+	Own       bool   `json:"own,omitempty"`
+	// Serves: the session whose pull request it is (Own ones hang under it).
+	Serves  string `json:"serves,omitempty"`
+	Summary string `json:"summary,omitempty"`
+	// GaveUp: its attempts are used up and its moment is still there
+	// (role.retry starts it again).
+	GaveUp   bool `json:"gaveUp,omitempty"`
+	Attempts int  `json:"attempts"`
+	Used     int  `json:"used"`
+}
+
+// Role run states.
+const (
+	RoleRunRunning = "running" // the task was given (a session of its own, or a message)
+	RoleRunDone    = "done"    // panal role done
+	RoleRunFailed  = "failed"  // it could not be started, or ended without reporting (Error says why)
+	RoleRunSkipped = "skipped" // there already when the roles were trusted: not run
+)
+
+// RoleRun is one time a role was given its task on a pull request.
+type RoleRun struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	Role      string `json:"role"`
+	On        string `json:"on"`
+	Number    int    `json:"number"`
+	Title     string `json:"title,omitempty"`
+	URL       string `json:"url,omitempty"`
+	// Key: the moment it ran for (the head commit, or "open", "merged").
+	Key     string `json:"key"`
+	HeadSHA string `json:"headSha,omitempty"`
+	State   string `json:"state"`
+	// SessionID: who does it; Own: a session panal started for it (else
+	// the task went to the pull request's live session as a message).
+	SessionID string `json:"sessionId,omitempty"`
+	Own       bool   `json:"own,omitempty"`
+	Serves    string `json:"serves,omitempty"`
+	ProfileID string `json:"profileId,omitempty"`
+	Summary   string `json:"summary,omitempty"`
+	// Learnings it proposed, and what they are about (git, code).
+	Learnings []string  `json:"learnings,omitempty"`
+	Topic     string    `json:"topic,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	At        time.Time `json:"at"`
+	DoneAt    time.Time `json:"doneAt,omitzero"`
+	// Cleared: role.retry let it run again; it counts no more.
+	Cleared bool `json:"cleared,omitempty"`
+}
+
+// RoleInfo is a role from .panal.yaml.
+type RoleInfo struct {
+	Name     string `json:"name"`
+	On       string `json:"on"`
+	Task     string `json:"task"`
+	Agent    string `json:"agent,omitempty"`
+	Attempts int    `json:"attempts"`
+}
+
+// RoleListParams: a project's roles.
+type RoleListParams struct {
+	ProjectID string `json:"projectId"`
+}
+
+// ProjectRoles is role.list's answer.
+type ProjectRoles struct {
+	ProjectID string `json:"projectId"`
+	// Path: the .panal.yaml read ("" for none).
+	Path   string     `json:"path,omitempty"`
+	Roles  []RoleInfo `json:"roles"`
+	Errors []string   `json:"errors,omitempty"` // roles left out, and why
+	// Trusted: these roles are trusted (they run); false while there are
+	// roles nobody trusted yet, or changed since.
+	Trusted bool      `json:"trusted"`
+	Runs    []RoleRun `json:"runs"` // newest first
+}
+
+// RoleTrustParams trusts the project's roles as they are now.
+type RoleTrustParams struct {
+	ProjectID string `json:"projectId"`
+}
+
+// RoleRetryParams lets a role run again on a pull request where it gave up.
+type RoleRetryParams struct {
+	ProjectID string `json:"projectId"`
+	Number    int    `json:"number"`
+	Role      string `json:"role"`
+}
+
+// RoleDoneParams is a role's last step (the caller is its session, or the
+// pull request's session it was sent to).
+type RoleDoneParams struct {
+	Summary   string   `json:"summary"`
+	Learnings []string `json:"learnings,omitempty"`
+	Topic     string   `json:"topic,omitempty"` // git | code
+}
+
+// Learning topics (RoleDoneParams.Topic, Learning.Topic).
+const (
+	TopicGit  = "git"
+	TopicCode = "code"
+)

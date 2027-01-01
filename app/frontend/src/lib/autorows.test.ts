@@ -87,6 +87,25 @@ describe('nest', () => {
     expect(r.map((x) => x.auto?.kind)).toEqual([undefined, 'fix', 'review'])
   })
 
+  it('hangs a role\'s own session under the session it serves', () => {
+    const l = [sess('main'), sess('other'), sess('ci', { origin: 'role' })]
+    const its = [
+      {
+        sessionId: 'ci',
+        pr: { number: 42 },
+        roles: [{ name: 'ci-fixer', state: 'running', sessionId: 'ci', own: true, serves: 'main', attempts: 2, used: 1 }],
+      } as unknown as ForgeProjectItem,
+    ]
+    const r = nest(arrange(l, {}), its)
+    expect(shown(r)).toEqual(['main:0', '↳ci:-1', 'other:1'])
+    expect(r[1].auto).toMatchObject({ kind: 'role', role: 'ci-fixer', parent: 'main', number: 42 })
+    // A role's task sent to the pull request's session is not panal's.
+    const sent = [{ sessionId: 'main', pr: { number: 42 }, roles: [{ name: 'ci-fixer', state: 'running', sessionId: 'main', own: false }] }]
+    expect(autoOf(sess('main'), sent as unknown as ForgeProjectItem[])).toBeNull()
+    // Known only by its origin: still panal's, in place.
+    expect(autoOf(sess('ci', { origin: 'role' }), [])).toMatchObject({ kind: 'role' })
+  })
+
   it('leaves ⌘1–9 to the user\'s sessions', () => {
     expect(topLevelOf(list, items).map((s) => s.id)).toEqual(['main', 'shell', 'fixes'])
   })

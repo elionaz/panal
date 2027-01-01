@@ -782,6 +782,32 @@ func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]prot
 	return r, err
 }
 
+// Roles is a project's roles (id or name), whether trusted, and their runs.
+func (c *Client) Roles(ctx context.Context, projectID string) (protocol.ProjectRoles, error) {
+	var r protocol.ProjectRoles
+	err := c.Call(ctx, protocol.MethodRoleList, protocol.RoleListParams{ProjectID: projectID}, &r)
+	return r, err
+}
+
+// RoleTrust trusts a project's roles as they are now.
+func (c *Client) RoleTrust(ctx context.Context, projectID string) (protocol.ProjectRoles, error) {
+	var r protocol.ProjectRoles
+	err := c.Call(ctx, protocol.MethodRoleTrust, protocol.RoleTrustParams{ProjectID: projectID}, &r)
+	return r, err
+}
+
+// RoleRetry lets a role run again on a pull request where it gave up.
+func (c *Client) RoleRetry(ctx context.Context, p protocol.RoleRetryParams) error {
+	return c.Call(ctx, protocol.MethodRoleRetry, p, nil)
+}
+
+// RoleDone is a role's last step (from the session doing it).
+func (c *Client) RoleDone(ctx context.Context, p protocol.RoleDoneParams) (protocol.RoleRun, error) {
+	var r protocol.RoleRun
+	err := c.Call(ctx, protocol.MethodRoleDone, p, &r)
+	return r, err
+}
+
 // LearningDecide accepts, rejects or removes a learning.
 func (c *Client) LearningDecide(ctx context.Context, p protocol.LearningDecideParams) (protocol.Learning, error) {
 	var r protocol.Learning

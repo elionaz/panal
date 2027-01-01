@@ -16,6 +16,7 @@ import (
 	"github.com/elionaz/panal/internal/gitx"
 	"github.com/elionaz/panal/internal/project"
 	"github.com/elionaz/panal/internal/protocol"
+	"github.com/elionaz/panal/internal/repoconfig"
 )
 
 // forge.project: the pull requests of a project's repository, whoever
@@ -348,24 +349,31 @@ func (s *Server) forgeProject(p protocol.ForgeProjectParams) (protocol.ForgeProj
 		}
 		res.Repos = append(res.Repos, pr)
 	}
-	item := func(rp repoPR) protocol.ForgeProjectItem {
+	var roles []repoconfig.Role
+	if cfg, trusted, err := s.projectRoles(proj); err == nil && trusted {
+		roles = cfg.Roles
+	}
+	item := func(rp repoPR, merged bool) protocol.ForgeProjectItem {
 		it := protocol.ForgeProjectItem{PR: rp.pr, Repo: rp.repo, Review: s.latestReview(proj.ID, rp.repo, rp.pr.Number)}
 		it.Fixing = it.Review != nil && it.Review.Fixer != "" && s.sessionLive(it.Review.Fixer)
 		if o, ok := owners[rp.repo][rp.pr.Head]; ok && !rp.pr.Fork {
 			it.SessionID, it.SessionName, it.WorktreeID = o.sessionID, o.name, o.worktreeID
 			it.SessionLive = s.ownerLive(o)
 		}
+		if rp.repo == "" {
+			it.Roles = s.itemRoles(proj.ID, roles, it, merged)
+		}
 		return it
 	}
 	open, recent := mergeRepoPRs(e.repos)
 	panal := false
 	for _, rp := range open {
-		it := item(rp)
+		it := item(rp, false)
 		panal = panal || panalPR(it)
 		res.Open = append(res.Open, it)
 	}
 	for _, rp := range recent {
-		res.Recent = append(res.Recent, item(rp))
+		res.Recent = append(res.Recent, item(rp, true))
 	}
 	s.pprs.mu.Lock()
 	if s.pprs.panal == nil {

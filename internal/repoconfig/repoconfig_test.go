@@ -178,3 +178,81 @@ func TestSuggestAndCreate(t *testing.T) {
 		t.Fatalf("Create over a file: %v", err)
 	}
 }
+
+func TestParseRoles(t *testing.T) {
+	c, err := Parse("x.yaml", []byte(`roles:
+  - name: ci-fixer
+    on: ci-failed
+    task: "  Fix the CI  "
+  - name: changelog
+    on: pr-opened
+    agent: codex
+    task: Add the entry
+    attempts: 1
+  - name: bad name
+    on: ci-failed
+    task: x
+  - on: pr-merged
+    task: x
+  - name: late
+    on: whenever
+    task: x
+  - name: empty
+    on: pr-opened
+  - name: greedy
+    on: pr-opened
+    task: x
+    attempts: 9
+  - name: ci-fixer
+    on: pr-merged
+    task: again
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Role{
+		{Name: "ci-fixer", On: OnCIFailed, Task: "Fix the CI", Attempts: RoleAttempts},
+		{Name: "changelog", On: OnPROpened, Task: "Add the entry", Agent: "codex", Attempts: 1},
+	}
+	if !slices.Equal(c.Roles, want) {
+		t.Fatalf("roles = %+v", c.Roles)
+	}
+	if len(c.RoleErrors) != 6 {
+		t.Fatalf("errors = %q", c.RoleErrors)
+	}
+	for i, frag := range []string{"bad name", "#4", "late: on", "empty: a task", "greedy: attempts", "ci-fixer: the name is used"} {
+		if !strings.Contains(c.RoleErrors[i], frag) {
+			t.Errorf("error %d = %q, want %q", i, c.RoleErrors[i], frag)
+		}
+	}
+	// Any change is another digest; none is "".
+	d := RolesDigest(c.Roles)
+	changed := slices.Clone(c.Roles)
+	changed[0].Task += "!"
+	if d == "" || d == RolesDigest(changed) || RolesDigest(nil) != "" {
+		t.Fatal("digest")
+	}
+}
+
+func TestTrustRoles(t *testing.T) {
+	tr := OpenTrust(filepath.Join(t.TempDir(), "trust.json"))
+	if tr.AllowedRoles("/r", "d1") || tr.AllowedRoles("/r", "") {
+		t.Fatal("trusted before")
+	}
+	if err := tr.Allow("/r", "npm i"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.AllowRoles("/r", "d1"); err != nil {
+		t.Fatal(err)
+	}
+	// Each keeps the other.
+	if !tr.Allowed("/r", "npm i") || !tr.AllowedRoles("/r", "d1") || tr.AllowedRoles("/r", "d2") || tr.AllowedRoles("/other", "d1") {
+		t.Fatal("roles trust")
+	}
+	if err := tr.Allow("/r", "pnpm i"); err != nil {
+		t.Fatal(err)
+	}
+	if !tr.AllowedRoles("/r", "d1") || tr.Allowed("/r", "npm i") {
+		t.Fatal("setup change lost the roles, or kept the old command")
+	}
+}

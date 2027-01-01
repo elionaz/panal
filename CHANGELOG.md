@@ -8,6 +8,20 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Roles** ([docs/roles.md](docs/roles.md)): agents with a fixed task that panal sets to work by
+  itself at a moment of a pull request (`ci-failed`, `pr-opened`, `review-approved`, `pr-merged`),
+  written in the repository's `.panal.yaml`:
+  - they run only once you trust them (Settings → Agents → Roles, or `panal role trust`); any
+    change asks again;
+  - the task goes to the pull request's live session as a message, or to a session panal starts for
+    the role, which pushes to the pull request's branch and hangs under its session in the sidebar;
+  - each ends with `panal role done`, whose `--learning` rules (the lesson, so it does not happen
+    again) go to the project's learnings, with approval by default;
+  - after its attempts on a pull request (2 by default) a role gives up: the pull request is listed
+    in Needs me with **Retry**.
+
 ## [1.15.0] - 2026-12-31
 
 ### Added
