@@ -452,6 +452,7 @@ diffs: [docs/worktrees.md](docs/worktrees.md).
   notifications, activity, "stalled?" and progress.
 - [docs/worktrees.md](docs/worktrees.md): per-session worktrees, diff, merge and removal.
 - [docs/messages.md](docs/messages.md): messages between the sessions of a project.
+- [docs/roles.md](docs/roles.md): roles, agents panal sets to work at moments of a pull request (the CI failed…).
 - [docs/mcp.md](docs/mcp.md): panal's MCP tools for agents.
 - [docs/harness.md](docs/harness.md): how panal fits around your agents' harness (instructions,
   tools, environment, review).
