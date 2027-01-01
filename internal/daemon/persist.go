@@ -83,6 +83,12 @@ func (s *Server) restoreSessions() {
 		if policy == settings.RestoreNever && !restart[rec.ID] {
 			continue
 		}
+		if protocol.PanalOrigin(rec.Origin) && rec.Cwd != "" && !dirExists(rec.Cwd) {
+			// panal's own (a reviewer, fixer or role) whose worktree is
+			// gone: it can never be resumed and it is not the user's.
+			s.log.Info("session from the previous run discarded: its worktree is gone", "id", rec.ID, "origin", rec.Origin)
+			continue
+		}
 		sess, info := s.restoreOne(rec)
 		s.mu.Lock()
 		if s.sessions[rec.ID] != nil { // cannot happen: ids are unique
@@ -242,18 +248,22 @@ func (s *Server) forgetRecord(sess *session.Session) {
 	if s.stopping.Load() {
 		return
 	}
-	if !s.isCurrent(sess) {
+	if !s.notReplaced(sess) {
 		return
 	}
 	s.dropPersisted(sess.ID)
 }
 
-// isCurrent: sess is still the daemon's session for its id (not replaced
-// by a resumed one).
-func (s *Server) isCurrent(sess *session.Session) bool {
+// notReplaced: sess is still the daemon's session for its id, or it was
+// removed (an exited session's row, closeReviewer's second kill), which
+// can happen before its exit is handled: either way it ended, and its
+// record goes. Only a session replaced by a resumed one with the same id
+// keeps the record, which is the new one's.
+func (s *Server) notReplaced(sess *session.Session) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sessions[sess.ID] == sess
+	cur, ok := s.sessions[sess.ID]
+	return !ok || cur == sess
 }
 
 func (s *Server) dropPersisted(id string) {

@@ -8,6 +8,18 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Fixed
+
+- After a daemon restart (an update), the sessions panal had closed on its own (reviewers, and role
+  sessions) no longer come back as suspended sessions that cannot be resumed ("the worktree … no
+  longer exists"). A session removed right after it exited kept its record, so every restart
+  brought it back; its history was not archived either. Ones already left behind are discarded at
+  startup.
+- While the app restarts the daemon, the banner counts the sessions it is resuming ("Restarting…
+  12 of 27 sessions resumed"), and the sidebar's "sessions from the previous run" notice no longer
+  lists them. Sessions whose resume failed get their own notice, with the reason and **Discard
+  all** only; **Resume all** no longer retries them, and failures name the sessions.
+
 ## [1.16.0] - 2027-01-01
 
 ### Added

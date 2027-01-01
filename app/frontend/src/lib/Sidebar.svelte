@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { restoredSplit, sharedReason } from './daemon'
   import { IS_MAC, keyLabel } from './platform'
   import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
   import { permHelp } from './permission'
@@ -96,8 +97,11 @@
     /** Suspended sessions (restored after a daemon restart). */
     onResume: (id: string) => void
     onDiscard: (id: string) => void
-    onResumeAll: () => void
-    onDiscardAll: () => void
+    onResumeAll: (ids: string[]) => void
+    onDiscardAll: (ids: string[]) => void
+    /** Sessions a daemon restart in progress is resuming: not the user's
+     * to decide. */
+    resuming?: string[]
     /** Closes (kills) these sessions of a project; confirmed here first. */
     onCloseAll: (ids: string[]) => void
     onAddProject: () => void
@@ -163,6 +167,7 @@
     onDiscard,
     onResumeAll,
     onDiscardAll,
+    resuming = [],
     onCloseAll,
     onAddProject,
     overviewOpen = false,
@@ -388,7 +393,9 @@
     return needsAttention(s) || s.state === 'waiting_input' || s.state === 'exited' || s.state === 'suspended'
   }
 
-  const suspendedCount = $derived(sessions.filter((s) => s.state === 'suspended').length)
+  /** Suspended sessions that need the user (restoredSplit, lib/daemon.ts). */
+  const restored = $derived(restoredSplit(sessions, resuming))
+  const failedReason = $derived(sharedReason(restored.failed))
   // The plan limits of each agent's account, from its sessions' newest report.
   const plans = $derived(planUsage(sessions, now, keptPlans))
   // What the live sessions cost so far (list price), null when none says.
@@ -667,12 +674,24 @@
     {/if}
   </div>
 
-  {#if suspendedCount}
+  {#if restored.resumable.length}
     <div class="restored" role="status">
-      <span>{t('sidebar.restoredBanner', { n: suspendedCount })}</span>
+      <span>{t('sidebar.restoredBanner', { n: restored.resumable.length })}</span>
       <span class="restored-actions">
-        <button onclick={onResumeAll}>{t('sidebar.resumeAll')}</button>
-        <button class="danger" onclick={onDiscardAll}>{t('sidebar.discardAll')}</button>
+        <button onclick={() => onResumeAll(restored.resumable.map((s) => s.id))}>{t('sidebar.resumeAll')}</button>
+        <button class="danger" onclick={() => onDiscardAll(restored.resumable.map((s) => s.id))}>{t('sidebar.discardAll')}</button>
+      </span>
+    </div>
+  {/if}
+  {#if restored.failed.length}
+    <div class="restored failed" role="status" title={restored.failed.map((s) => `${s.name || s.id}: ${s.resumeError}`).join('\n')}>
+      <span
+        >{failedReason
+          ? t('sidebar.restoredFailedWhy', { n: restored.failed.length, why: t(`sidebar.restoredWhy.${failedReason}`) })
+          : t('sidebar.restoredFailed', { n: restored.failed.length })}</span
+      >
+      <span class="restored-actions">
+        <button class="danger" onclick={() => onDiscardAll(restored.failed.map((s) => s.id))}>{t('sidebar.discardAll')}</button>
       </span>
     </div>
   {/if}
@@ -1723,6 +1742,9 @@
   .session .resume {
     font-size: 10.5px;
     padding: 1px 6px;
+  }
+  .restored.failed {
+    background: color-mix(in srgb, var(--red) 10%, transparent);
   }
   .restored .danger {
     color: var(--red);

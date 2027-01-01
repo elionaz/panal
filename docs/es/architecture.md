@@ -238,7 +238,13 @@ lista, con su scrollback, pero sin proceso. Luego decide `sessions.restore`
 ([configuration.md](configuration.md#settingsyaml)): `ask` (por defecto) las deja suspendidas hasta
 que eliges **Reanudar** o **Descartar** (en la fila de la barra lateral o en el aviso «N sesiones de
 la ejecución anterior · Reanudar todas / Descartar todas»; CLI `panal resume|discard <id>|--all`),
-`always` las reanuda enseguida y `never` las descarta.
+`always` las reanuda enseguida y `never` las descarta. Las sesiones cuyo intento de reanudar ya
+falló tienen su propio aviso, con el motivo («2 sesiones no se pudieron reanudar: su carpeta o
+worktree ya no existe») y solo **Descartar todas**. Una sesión de panal (un revisor, un arreglador o
+un rol) cuyo worktree ya no existe se descarta al arrancar: nunca podría reanudarse. Cuando la app
+reinicia el daemon (tras una actualización, o con **Reiniciar ahora**), las sesiones que está
+reanudando no aparecen en ese aviso; el aviso de arriba las cuenta («Reiniciando… 12 de 27 sesiones
+reanudadas»).
 
 **Reanudar** relanza el perfil en la misma carpeta — el mismo worktree en las sesiones de worktree
 — con el mismo id, tamaño y fecha de creación. La terminal nueva empieza con el scrollback

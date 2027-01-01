@@ -237,6 +237,12 @@ scrollback, but without a process. Then `sessions.restore` ([configuration.md](c
 decides: `ask` (default) leaves them suspended until you choose **Resume** or **Discard** (sidebar
 row, or the "N sessions from the previous run · Resume all / Discard all" banner; CLI
 `panal resume|discard <id>|--all`), `always` resumes them right away and `never` discards them.
+Sessions whose resume already failed get their own banner, with the reason ("2 sessions could not
+be resumed: their folder or worktree is gone") and only **Discard all**. One of panal's own sessions
+(a reviewer, fixer or role) whose worktree is gone is discarded at startup: it could never be
+resumed. When the app restarts the daemon (after an update, or **Restart now**), the sessions it is
+resuming are not in that banner; the top banner counts them instead ("Restarting… 12 of 27 sessions
+resumed").
 
 **Resuming** respawns the profile in the same folder — the same worktree for worktree sessions —
 with the same id, size and creation time. The new terminal starts with the saved scrollback, the

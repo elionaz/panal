@@ -145,3 +145,12 @@ func SetRolePoll(d time.Duration) func() {
 	rolePoll.set(d)
 	return func() { rolePoll.set(old) }
 }
+
+// CloseReviewer closes session id the way a reviewer is closed once it
+// gave its verdict (kill, wait for the exit, remove it); it returns when
+// done.
+func (s *Server) CloseReviewer(id string) {
+	if sess, err := s.lookup(id); err == nil {
+		s.closeReviewer(sess)
+	}
+}
