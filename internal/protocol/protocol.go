@@ -1832,7 +1832,7 @@ type ItemRole struct {
 const (
 	RoleRunRunning = "running" // the task was given (a session of its own, or a message)
 	RoleRunDone    = "done"    // panal role done
-	RoleRunFailed  = "failed"  // it could not be started (Error says why)
+	RoleRunFailed  = "failed"  // it could not be started, or ended without reporting (Error says why)
 	RoleRunSkipped = "skipped" // there already when the roles were trusted: not run
 )
 

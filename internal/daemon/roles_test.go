@@ -46,7 +46,7 @@ func TestRoles(t *testing.T) {
 	defer daemon.SetRolePoll(30 * time.Millisecond)()
 	c, p, stop := startDaemon(t)
 	defer stop()
-	ctx := ctxT(t)
+	ctx := ctxLong(t) // a review, then several role sessions: over 10s under load
 	if err := os.WriteFile(p.Settings(), []byte("ui:\n  language: en\nmessages:\n  enabled: true\n  auto_deliver: false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -148,8 +148,9 @@ func TestRoles(t *testing.T) {
 	}
 	waitFor(t, "the role session closed", func() bool { return findSession(t, c, run.SessionID).State == "exited" })
 
-	// Its one attempt is used and the check still fails at this commit:
-	// it gave up, and stays so.
+	// Its one attempt is used, but it did its task at this commit (the
+	// check still failing is not its moment coming again): not given up,
+	// and no second run.
 	item := func() protocol.ForgeProjectItem {
 		res, err := c.ForgeProject(ctx, proj.ID, true)
 		if err != nil {
@@ -163,14 +164,18 @@ func TestRoles(t *testing.T) {
 		t.Fatal("no #20")
 		return protocol.ForgeProjectItem{}
 	}
-	waitFor(t, "gave up", func() bool {
+	ciFixer := func() protocol.ItemRole {
 		for _, ir := range item().Roles {
-			if ir.Name == "ci-fixer" && ir.GaveUp && ir.Used == 1 {
-				return true
+			if ir.Name == "ci-fixer" {
+				return ir
 			}
 		}
-		return false
-	})
+		t.Fatal("no ci-fixer on #20")
+		return protocol.ItemRole{}
+	}
+	if ir := ciFixer(); ir.GaveUp || ir.Used != 1 || ir.State != protocol.RoleRunDone {
+		t.Fatalf("after its task: %+v", ir)
+	}
 	if r, _ := c.Roles(ctx, "app"); len(r.Runs) != 1 {
 		t.Fatalf("runs: %+v", r.Runs)
 	}
@@ -199,6 +204,15 @@ func TestRoles(t *testing.T) {
 	if _, err := c.RoleDone(ctx, protocol.RoleDoneParams{Summary: "x"}); err == nil {
 		t.Fatal("done from outside a session")
 	}
+	// The session that got it goes without reporting: the run ends
+	// (failed), its attempt is used on an unhandled moment, it gave up.
+	if _, err := c.Kill(ctx, owner.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "gave up", func() bool { ir := ciFixer(); return ir.GaveUp && ir.Used == 1 })
+	if r := mustRoles(t, c); len(r) != 2 || r[0].State != protocol.RoleRunFailed || !strings.Contains(r[0].Error, "without reporting") {
+		t.Fatalf("runs after the session went: %+v", r)
+	}
 	for _, r := range mustRoles(t, c) {
 		if r.Role == "greeter" {
 			t.Fatalf("the greeter ran: %+v", r)
@@ -210,7 +224,7 @@ func mustRoles(t *testing.T, c interface {
 	Roles(ctx context.Context, id string) (protocol.ProjectRoles, error)
 }) []protocol.RoleRun {
 	t.Helper()
-	r, err := c.Roles(ctxT(t), "app")
+	r, err := c.Roles(ctxLong(t), "app")
 	if err != nil {
 		t.Fatal(err)
 	}

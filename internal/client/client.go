@@ -782,7 +782,6 @@ func (c *Client) Learnings(ctx context.Context, projectID, state string) ([]prot
 	return r, err
 }
 
-// LearningDecide accepts, rejects or removes a learning.
 // Roles is a project's roles (id or name), whether trusted, and their runs.
 func (c *Client) Roles(ctx context.Context, projectID string) (protocol.ProjectRoles, error) {
 	var r protocol.ProjectRoles
@@ -809,6 +808,7 @@ func (c *Client) RoleDone(ctx context.Context, p protocol.RoleDoneParams) (proto
 	return r, err
 }
 
+// LearningDecide accepts, rejects or removes a learning.
 func (c *Client) LearningDecide(ctx context.Context, p protocol.LearningDecideParams) (protocol.Learning, error) {
 	var r protocol.Learning
 	err := c.Call(ctx, protocol.MethodLearningDecide, p, &r)

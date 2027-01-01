@@ -40,6 +40,29 @@ var rolePoll = newDur(time.Minute)
 // roleTO bounds one project's look (host calls included).
 const roleTO = 2 * time.Minute
 
+// roleSpawnGrace: how long a run may wait for its session to be known.
+const roleSpawnGrace = 2 * time.Minute
+
+// sessState is what roleRunStale knows of a run's session.
+type sessState int
+
+const (
+	sessUnknown sessState = iota // not found (not started yet, or removed)
+	sessLive
+	sessEnded // exited or suspended
+)
+
+func (s *Server) sessStateOf(id string) sessState {
+	sess, err := s.lookup(id)
+	switch {
+	case err != nil:
+		return sessUnknown
+	case sess.Alive() && !sess.Suspended():
+		return sessLive
+	}
+	return sessEnded
+}
+
 const (
 	roleKeep       = 500  // runs kept (all projects)
 	roleSummaryMax = 2000 // a run's summary
@@ -125,6 +148,60 @@ func used(runs []protocol.RoleRun) int {
 }
 
 func running(r protocol.RoleRun) bool { return r.State == protocol.RoleRunRunning }
+
+// gaveUpOn: r's attempts on a pull request (runs, newest first) are used
+// while its moment key is still there and not handled: no run for it, or
+// the last one for it failed. A role that did its task is not giving up
+// because its moment stays (a pr-opened pull request is still open).
+func gaveUpOn(r repoconfig.Role, runs []protocol.RoleRun, key string) bool {
+	if key == "" || used(runs) < r.Attempts || slices.ContainsFunc(runs, running) {
+		return false
+	}
+	for _, x := range runs {
+		if x.Key == key && x.State != protocol.RoleRunSkipped {
+			return x.State == protocol.RoleRunFailed
+		}
+	}
+	return true
+}
+
+// roleRunStale: why a running run is over though it never reported ("":
+// it is not). sess: its session's state (sessLive, sessEnded, or
+// sessUnknown: not found, as in the moment between its id being given and
+// the session starting, or once it was removed); key: its role's moment on
+// the pull request now. A run whose session is gone ended without reporting
+// (a role's own session exited, was closed, or died with the daemon; the
+// session a message went to is gone); one sent as a message also ends
+// when the pull request moved on (its moment's key changed or went).
+// Before its session is known (spawning), a run is left alone for
+// roleSpawnGrace.
+func roleRunStale(run protocol.RoleRun, sess sessState, key string, now time.Time) string {
+	if run.State != protocol.RoleRunRunning {
+		return ""
+	}
+	if run.SessionID == "" || sess == sessUnknown {
+		if now.Sub(run.At) > roleSpawnGrace {
+			if run.SessionID == "" {
+				return "its session never started"
+			}
+			return "it ended without reporting (panal role done)"
+		}
+		return ""
+	}
+	if sess == sessEnded {
+		return "it ended without reporting (panal role done)"
+	}
+	if !run.Own && key != run.Key {
+		return "no report before the pull request moved on"
+	}
+	return ""
+}
+
+// handled: a run took key (working on it, done, or skipped); a failed one
+// leaves it for another attempt.
+func handled(runs []protocol.RoleRun, key string) bool {
+	return slices.ContainsFunc(runs, func(r protocol.RoleRun) bool { return r.Key == key && r.State != protocol.RoleRunFailed })
+}
 
 func hasKey(runs []protocol.RoleRun, key string) bool {
 	return slices.ContainsFunc(runs, func(r protocol.RoleRun) bool { return r.Key == key })
@@ -228,6 +305,14 @@ func (s *Server) roleProject(ctx context.Context, proj project.Project, roles []
 	for _, it := range res.Recent {
 		items = append(items, cand{it, true})
 	}
+	s.roleReap(proj, roles, func(number int) (protocol.ForgeProjectItem, bool, bool) {
+		for _, c := range items {
+			if c.it.PR.Number == number && c.it.Repo == "" {
+				return c.it, c.merged, true
+			}
+		}
+		return protocol.ForgeProjectItem{}, false, false
+	})
 	for _, r := range roles {
 		for _, c := range items {
 			it := c.it
@@ -245,7 +330,7 @@ func (s *Server) roleProject(ctx context.Context, proj project.Project, roles []
 					Title: it.PR.Title, URL: it.PR.URL, Key: key, State: protocol.RoleRunSkipped, At: time.Now().UTC()})
 				continue
 			}
-			if n := used(runs); n >= r.Attempts && !slices.ContainsFunc(runs, running) {
+			if n := used(runs); gaveUpOn(r, runs, key) {
 				told := fmt.Sprintf("%s#%d %s", proj.ID, it.PR.Number, r.Name)
 				s.roles.mu.Lock()
 				first := !s.roles.told[told]
@@ -258,7 +343,7 @@ func (s *Server) roleProject(ctx context.Context, proj project.Project, roles []
 				}
 				continue
 			}
-			if hasKey(runs, key) || used(runs) >= r.Attempts {
+			if handled(runs, key) || used(runs) >= r.Attempts {
 				continue
 			}
 			if s.roleBusy(proj.ID, it.PR.Number) {
@@ -278,17 +363,61 @@ func (s *Server) roleProject(ctx context.Context, proj project.Project, roles []
 	}
 }
 
-// roleBusy: a role's session of its own still works on pull request
-// number (a second one would push over it).
+// roleBusy: a role still works on pull request number, in a session of
+// its own or as a message to the pull request's session (one role at a
+// time: a second agent would push over it, and the session could not
+// tell two tasks apart).
 func (s *Server) roleBusy(projectID string, number int) bool {
 	s.roles.mu.Lock()
 	defer s.roles.mu.Unlock()
 	for _, r := range s.roles.Runs {
-		if r.ProjectID == projectID && r.Number == number && r.State == protocol.RoleRunRunning && r.Own && s.sessionLive(r.SessionID) {
+		if r.ProjectID == projectID && r.Number == number && r.State == protocol.RoleRunRunning {
 			return true
 		}
 	}
 	return false
+}
+
+// roleReap ends proj's running runs that are over without a report
+// (roleRunStale), so they count as a failed attempt and do not block the
+// role. itemOf finds a pull request among the project's lists.
+func (s *Server) roleReap(proj project.Project, roles []repoconfig.Role, itemOf func(int) (protocol.ForgeProjectItem, bool, bool)) {
+	byName := map[string]repoconfig.Role{}
+	for _, r := range roles {
+		byName[r.Name] = r
+	}
+	s.roles.mu.Lock()
+	var check []protocol.RoleRun
+	for _, r := range s.roles.Runs {
+		if r.ProjectID == proj.ID && r.State == protocol.RoleRunRunning {
+			check = append(check, r)
+		}
+	}
+	s.roles.mu.Unlock()
+	now := time.Now().UTC()
+	for _, run := range check {
+		key := run.Key // not listed any more: only a gone session ends it
+		if it, merged, ok := itemOf(run.Number); ok {
+			if r, ok := byName[run.Role]; ok {
+				key = roleMoment(r, it, merged)
+			}
+		}
+		st := sessUnknown
+		if run.SessionID != "" {
+			st = s.sessStateOf(run.SessionID)
+		}
+		why := roleRunStale(run, st, key, now)
+		if why == "" {
+			continue
+		}
+		_, _, _ = s.roles.update(run.ID, func(x *protocol.RoleRun) {
+			if x.State == protocol.RoleRunRunning {
+				x.State, x.Error, x.DoneAt = protocol.RoleRunFailed, why, now
+			}
+		})
+		s.log.Info("role: run ended", "project", proj.Name, "role", run.Role, "pr", run.Number, "why", why)
+		s.publishReview(proj.ID)
+	}
 }
 
 // roleOwner is the live agent session working on it (the item's own or
@@ -519,8 +648,7 @@ func (s *Server) roleDone(caller *session.Session, p protocol.RoleDoneParams) (p
 }
 
 // closeRole ends a role's own session once it reported; its worktree
-// stays when it is the pull request's (closeReviewer removes only a
-// worktree nobody else uses).
+// stays (it is the pull request's).
 func (s *Server) closeRole(sess *session.Session) {
 	select {
 	case <-time.After(reviewCloseDelay.get()):
@@ -626,7 +754,7 @@ func (s *Server) itemRoles(projectID string, roles []repoconfig.Role, it protoco
 		key := roleMoment(r, it, merged)
 		ir := protocol.ItemRole{Name: r.Name, State: last.State, SessionID: last.SessionID, Own: last.Own, Serves: last.Serves,
 			Summary: last.Summary, Attempts: r.Attempts, Used: n}
-		ir.GaveUp = n >= r.Attempts && key != "" && !slices.ContainsFunc(runs, running)
+		ir.GaveUp = gaveUpOn(r, runs, key)
 		out = append(out, ir)
 	}
 	return out

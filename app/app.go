@@ -1201,8 +1201,6 @@ func (a *App) UsagePlans(refresh bool) ([]protocol.Usage, error) {
 	return nonNil(out), err
 }
 
-// LearningDecide accepts (text: an edited wording), rejects or removes
-// a learning.
 // Roles is a project's roles (docs/roles.md), whether trusted, their runs.
 func (a *App) Roles(projectID string) (protocol.ProjectRoles, error) {
 	var out protocol.ProjectRoles
@@ -1230,6 +1228,8 @@ func (a *App) RoleRetry(projectID string, number int, role string) error {
 	})
 }
 
+// LearningDecide accepts (text: an edited wording), rejects or removes
+// a learning.
 func (a *App) LearningDecide(id string, accept bool, text string, remove bool) (protocol.Learning, error) {
 	var out protocol.Learning
 	err := a.call(func(ctx context.Context) (err error) {

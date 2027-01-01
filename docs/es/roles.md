@@ -99,8 +99,12 @@ panal role done --summary "<qué hizo>" [--learning "<una regla para que no vuel
 
 ## Cuando se rinde
 
-Después de sus `attempts` en un pull request, el rol se detiene ahí mientras su momento siga (el CI
-sigue fallando): panal te avisa, el pull request aparece en **Needs me** como uno por arreglar
+Después de sus `attempts` en un pull request, el rol se detiene ahí si su momento sigue y no está
+resuelto (el CI falla en un commit que no arregló, o su último intento falló). Un intento falla
+cuando su agente no pudo arrancar, o terminó sin `panal role done` (su sesión salió o se cerró, o la
+sesión a la que fue el mensaje ya no está o el pull request avanzó antes). Un rol que hizo su tarea
+no se rinde porque su momento siga (un pull request de `pr-opened` sigue abierto). Entonces panal te
+avisa, el pull request aparece en **Needs me** como uno por arreglar
 (*ci-fixer se rindió*; su marca en el sidebar también lo dice) y Ajustes muestra las corridas con
 sus resúmenes. Vuelve a correr en ese pull request solo si lo liberas (**Reintentar ci-fixer** en
 Needs me, o `panal role retry <proyecto> <número> <rol>`).

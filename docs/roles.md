@@ -95,8 +95,12 @@ panal role done --summary "<what it did>" [--learning "<a rule so this does not 
 
 ## Giving up
 
-After its `attempts` on one pull request, a role stops there while its moment is still there (the
-CI still fails): panal tells you, the pull request is listed in **Needs me** as one to fix (*ci-fixer
+After its `attempts` on one pull request, a role stops there if its moment is still there and not
+handled (the CI fails at a commit it did not fix, or its last try failed). A try fails when its
+agent could not start, or ended without `panal role done` (its session exited or was closed, or the
+session a message went to is gone or the pull request moved on first). A role that did its task is
+not giving up because its moment stays (a `pr-opened` pull request is still open). Then panal tells
+you, the pull request is listed in **Needs me** as one to fix (*ci-fixer
 gave up*; its mark in the sidebar says so too) and Settings shows the runs with their summaries. It
 starts again on that pull request only if you clear it (**Retry ci-fixer** in Needs me, or `panal
 role retry <project> <number> <role>`).
