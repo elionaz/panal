@@ -938,7 +938,7 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 		<-sess.Done()
 		code, _ := sess.ExitCode()
 		s.log.Info("session exited", "id", id, "code", code)
-		if rec, ok := s.store.Get(id); ok && s.isCurrent(sess) {
+		if rec, ok := s.store.Get(id); ok && s.notReplaced(sess) {
 			s.archive(sess, rec, time.Now())
 		}
 		s.forgetRecord(sess)

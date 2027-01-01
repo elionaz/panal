@@ -56,7 +56,7 @@
   import { arrangeWithin, moveBy } from './lib/reorder'
   import { shortcutOf, type Toward } from './lib/shortcuts'
   import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, themeOf } from './lib/themes'
-  import { shouldAutoRestart } from './lib/daemon'
+  import { restartIds as liveForRestart, restartProgress, shouldAutoRestart } from './lib/daemon'
   import {
     availableUpdate,
     dismissUpdate,
@@ -101,6 +101,18 @@
   /** The daemon runs another version (left over from before an update). */
   let daemonOld = $state<DaemonStatus | null>(null)
   let restartingDaemon = $state(false)
+  /** The sessions a restart in progress resumes, and those of them seen
+   * suspended since it began (the new daemon has them). */
+  let restartIds = $state<string[]>([])
+  let restartSeen = $state(new Set<string>())
+  $effect(() => {
+    if (!restartIds.length) return
+    const add = sessions.filter((s) => s.state === 'suspended' && restartIds.includes(s.id) && !restartSeen.has(s.id))
+    if (add.length) restartSeen = new Set([...restartSeen, ...add.map((s) => s.id)])
+  })
+  const restartProg = $derived(restartProgress(sessions, restartIds, restartSeen))
+  /** A session's name for a notice (its id when it has none). */
+  const sessionLabel = (id: string) => sessions.find((s) => s.id === id)?.name || id
   let loaded = $state(false)
   let settingsOpen = $state(false)
   type SettingsTab = 'general' | 'agents'
@@ -730,13 +742,16 @@
     }
     confirmRestart = false
     restartingDaemon = true
+    restartSeen = new Set()
+    restartIds = liveForRestart(sessions)
     const b = await guard(api.restartDaemon())
     restartingDaemon = false
     if (b) {
       daemonOld = null
-      if (b.failed?.length) showError(b.failed.map((f) => `${f.sessionId}: ${f.error}`).join('\n'))
+      if (b.failed?.length) showError(b.failed.map((f) => `${sessionLabel(f.sessionId)}: ${f.error}`).join('\n'))
     }
-    void refreshAll()
+    await refreshAll()
+    restartIds = []
   }
 
   /** A session of the current project not already shown in a pane. */
@@ -914,14 +929,19 @@
     await guard(api.discard(id)) // session.removed updates the list
   }
 
-  async function resumeAll() {
-    const b = await guard(api.resumeAll())
-    if (b?.failed?.length) showError(b.failed.map((f) => `${f.sessionId}: ${f.error}`).join('\n'))
+  /** The banner's sessions (those that need the user), not every
+   * suspended one: a session whose resume failed is not tried again. */
+  async function resumeAll(ids: string[]) {
+    const results = await Promise.allSettled(ids.map((id) => api.resume(id)))
+    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${sessionLabel(ids[i])}: ${errorMessage(r.reason)}`] : []))
+    if (failed.length) showError(failed.join('\n'))
     void refreshSessions()
   }
 
-  async function discardAll() {
-    await guard(api.discardAll())
+  async function discardAll(ids: string[]) {
+    const results = await Promise.allSettled(ids.map((id) => api.discard(id)))
+    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${sessionLabel(ids[i])}: ${errorMessage(r.reason)}`] : []))
+    if (failed.length) showError(failed.join('\n'))
     void refreshSessions()
   }
 
@@ -1283,6 +1303,7 @@
     onDiscard={discard}
     onResumeAll={resumeAll}
     onDiscardAll={discardAll}
+    resuming={restartIds}
     onCloseAll={closeAll}
     onAddProject={addProject}
     onRemoveProject={removeProject}
@@ -1663,7 +1684,11 @@
               ? t('banner.daemonOld', { version: daemonOld.daemonVersion })
               : t('banner.daemonOldUnknown')}
           <button disabled={restartingDaemon} onclick={() => restartDaemon()}>
-            {restartingDaemon ? t('banner.restarting') : t('banner.restartNow')}
+            {restartingDaemon
+              ? restartProg.started && restartProg.n
+                ? t('banner.restartProgress', { done: restartProg.done, n: restartProg.n })
+                : t('banner.restarting')
+              : t('banner.restartNow')}
           </button>
         {/if}
       </div>
