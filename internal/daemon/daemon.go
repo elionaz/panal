@@ -120,10 +120,10 @@ type Server struct {
 	modelLists modelCache
 	// sessionKey signs each session's PANAL_SESSION_PROOF (proof.go).
 	sessionKey []byte
-	ports      map[string]sessPort // each session's port (ports.go), same lock
-	stopped    map[string]bool     // sessions panal ended (lineage.go), same lock
-	contFrom   map[string][]string // session → the ones it continues, same lock
-	origins    map[string]string   // sessions an outside bot started (launch.go), same lock
+	ports      map[string]sessPorts // each session's ports (ports.go), same lock
+	stopped    map[string]bool      // sessions panal ended (lineage.go), same lock
+	contFrom   map[string][]string  // session → the ones it continues, same lock
+	origins    map[string]string    // sessions an outside bot started (launch.go), same lock
 
 	// launches: bots' session requests waiting for the user (launch.go).
 	launches launchState
@@ -228,7 +228,7 @@ func New(cfg Config) (*Server, error) {
 		models:   make(map[string]string),
 		usage:    make(map[string]protocol.Usage),
 		usageAt:  make(map[string]time.Time),
-		ports:    make(map[string]sessPort),
+		ports:    make(map[string]sessPorts),
 		stopped:  make(map[string]bool),
 		origins:  make(map[string]string),
 		reviews:  loadReviews(cfg.Paths.Reviews()),
@@ -520,8 +520,8 @@ func (s *Server) sessionInfo(sess *session.Session) protocol.SessionInfo {
 	info.Usage = s.sessionUsage(sess.ID)
 	info.Stopped, info.ContinuedFrom = s.lineage(sess.ID)
 	info.Origin = s.sessionOrigin(sess.ID)
-	if p := s.sessionPort(sess.ID); len(p.Env) > 0 {
-		info.Port = p.Port // the project asked for ports: show it
+	if ps := s.sessionPorts(sess.ID); ps.asked() {
+		info.Port, info.Ports = ps.primary().Port, portInfo(ps) // the project asked for ports: show them
 	}
 	info.Permission = permissionMode(info.Cmd, info.Args)
 	if g := s.sessionGit(sess.ID); g != nil {

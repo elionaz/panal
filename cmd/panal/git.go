@@ -145,19 +145,25 @@ func cmdWorktree(ctx context.Context, c *client.Client, args []string) error {
 		delBranch := fs.Bool("delete-branch", false, "also delete the branch")
 		dry := fs.Bool("dry-run", false, "only report what would be lost (with --merged: what would be removed)")
 		merged := fs.Bool("merged", false, "remove a project's orphaned worktrees already merged, with their branches")
+		trustTD := fs.Bool("trust-teardown", false, "trust and run the repository's worktree teardown (.panal.yaml)")
+		noTD := fs.Bool("no-teardown", false, "remove without running the repository's worktree teardown")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
 			return err
 		}
+		if *trustTD && *noTD {
+			return errors.New("--trust-teardown and --no-teardown exclude each other")
+		}
 		if *merged {
 			if fs.NArg() != 1 || *force || *delBranch {
-				return errors.New("usage: panal worktree rm --merged [--dry-run] <projectId|name>")
+				return errors.New("usage: panal worktree rm --merged [--dry-run] [--trust-teardown|--no-teardown] <projectId|name>")
 			}
-			return removeMerged(ctx, c, fs.Arg(0), *dry)
+			return removeMerged(ctx, c, protocol.WorktreeRemoveMergedParams{ProjectID: fs.Arg(0), DryRun: *dry, TrustTeardown: *trustTD, SkipTeardown: *noTD})
 		}
 		if fs.NArg() != 1 {
-			return errors.New("usage: panal worktree rm [--force] [--delete-branch] [--dry-run] <id>\n       panal worktree rm --merged [--dry-run] <projectId|name>")
+			return errors.New("usage: panal worktree rm [--force] [--delete-branch] [--dry-run] [--trust-teardown|--no-teardown] <id>\n       panal worktree rm --merged [--dry-run] [--trust-teardown|--no-teardown] <projectId|name>")
 		}
-		res, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: fs.Arg(0), Force: *force, DeleteBranch: *delBranch, DryRun: *dry})
+		res, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: fs.Arg(0), Force: *force, DeleteBranch: *delBranch, DryRun: *dry,
+			TrustTeardown: *trustTD, SkipTeardown: *noTD})
 		if err != nil {
 			return err
 		}
@@ -167,9 +173,13 @@ func cmdWorktree(ctx context.Context, c *client.Client, args []string) error {
 			} else {
 				printLoss(res.Loss)
 			}
+			printTeardown(res.Teardown)
 			return nil
 		}
 		fmt.Println("worktree removed")
+		if res.TeardownError != "" {
+			fmt.Fprintf(os.Stderr, "the teardown failed: %s\n", res.TeardownError)
+		}
 		return nil
 	case "merge":
 		if len(args) != 2 {
@@ -247,11 +257,12 @@ func printLoss(l *gitx.LossError) {
 
 // removeMerged removes (or, dry, lists) a project's orphaned worktrees
 // whose branch is already merged.
-func removeMerged(ctx context.Context, c *client.Client, project string, dry bool) error {
-	res, err := c.WorktreeRemoveMerged(ctx, protocol.WorktreeRemoveMergedParams{ProjectID: project, DryRun: dry})
+func removeMerged(ctx context.Context, c *client.Client, p protocol.WorktreeRemoveMergedParams) error {
+	res, err := c.WorktreeRemoveMerged(ctx, p)
 	if err != nil {
 		return err
 	}
+	dry := p.DryRun
 	verb := "removed"
 	if dry {
 		verb = "would remove"
@@ -262,8 +273,25 @@ func removeMerged(ctx context.Context, c *client.Client, project string, dry boo
 	for _, sk := range res.Skipped {
 		fmt.Printf("kept %s (%s): %s\n", sk.Worktree.ID, sk.Worktree.Branch, sk.Reason)
 	}
+	for _, f := range res.TeardownFailed {
+		fmt.Fprintf(os.Stderr, "the teardown of %s (%s) failed: %s\n", f.Worktree.ID, f.Worktree.Branch, f.Reason)
+	}
 	if len(res.Removed) == 0 && len(res.Skipped) == 0 {
 		fmt.Println("no merged orphaned worktrees")
+	} else if dry {
+		printTeardown(res.Teardown)
 	}
 	return nil
+}
+
+// printTeardown says what a removal would run first (dry runs).
+func printTeardown(td *protocol.TeardownInfo) {
+	if td == nil {
+		return
+	}
+	if td.Trusted {
+		fmt.Printf("would run first: %s\n", td.Command)
+	} else {
+		fmt.Printf("%s asks to run first: %s (not trusted yet: --trust-teardown or --no-teardown)\n", td.File, td.Command)
+	}
 }

@@ -567,16 +567,34 @@ type WorktreeList struct {
 // WorktreeRemoveParams: without Force the daemon refuses when uncommitted
 // changes (or, with DeleteBranch, unmerged commits) would be lost. DryRun
 // only reports that (Loss) without removing anything.
+// WorktreeRemoveParams: TrustTeardown / SkipTeardown answer a
+// teardown_untrusted refusal (trust the repository's worktree.teardown
+// and run it, or remove without it).
 type WorktreeRemoveParams struct {
-	ID           string `json:"id"`
-	Force        bool   `json:"force,omitempty"`
-	DeleteBranch bool   `json:"deleteBranch,omitempty"`
-	DryRun       bool   `json:"dryRun,omitempty"`
+	ID            string `json:"id"`
+	Force         bool   `json:"force,omitempty"`
+	DeleteBranch  bool   `json:"deleteBranch,omitempty"`
+	DryRun        bool   `json:"dryRun,omitempty"`
+	TrustTeardown bool   `json:"trustTeardown,omitempty"`
+	SkipTeardown  bool   `json:"skipTeardown,omitempty"`
 }
 
+// WorktreeRemoveResult: Teardown (dry run) is the repository's
+// worktree.teardown, run before the removal; TeardownError says how it
+// failed (the worktree was removed anyway).
 type WorktreeRemoveResult struct {
-	Removed bool            `json:"removed"`
-	Loss    *gitx.LossError `json:"loss,omitempty"`
+	Removed       bool            `json:"removed"`
+	Loss          *gitx.LossError `json:"loss,omitempty"`
+	Teardown      *TeardownInfo   `json:"teardown,omitempty"`
+	TeardownError string          `json:"teardownError,omitempty"`
+}
+
+// TeardownInfo is a repository's worktree.teardown and whether the user
+// trusted it.
+type TeardownInfo struct {
+	Command string `json:"command"`
+	Trusted bool   `json:"trusted"`
+	File    string `json:"file"`
 }
 
 // HistorySearchParams: every word of Query must appear in the session
@@ -613,15 +631,21 @@ type HistoryResumeParams struct {
 
 // WorktreeRemoveMergedParams: DryRun only lists what would be removed.
 type WorktreeRemoveMergedParams struct {
-	ProjectID string `json:"projectId"`
-	DryRun    bool   `json:"dryRun,omitempty"`
+	ProjectID     string `json:"projectId"`
+	DryRun        bool   `json:"dryRun,omitempty"`
+	TrustTeardown bool   `json:"trustTeardown,omitempty"`
+	SkipTeardown  bool   `json:"skipTeardown,omitempty"`
 }
 
 // WorktreeRemoveMergedResult lists the worktrees removed (with DryRun:
-// those that would be) and the merged ones left, with why.
+// those that would be) and the merged ones left, with why. Teardown (dry
+// run) is the repository's worktree.teardown; TeardownFailed the removed
+// worktrees whose teardown failed, with how.
 type WorktreeRemoveMergedResult struct {
-	Removed []WorktreeInfo    `json:"removed"`
-	Skipped []WorktreeSkipped `json:"skipped"`
+	Removed        []WorktreeInfo    `json:"removed"`
+	Skipped        []WorktreeSkipped `json:"skipped"`
+	Teardown       *TeardownInfo     `json:"teardown,omitempty"`
+	TeardownFailed []WorktreeSkipped `json:"teardownFailed,omitempty"`
 }
 
 type WorktreeSkipped struct {
@@ -953,6 +977,13 @@ type AttachParams struct {
 	Rows uint16 `json:"rows,omitempty"`
 }
 
+// PortInfo is one of a session's ports and the variables set to it.
+type PortInfo struct {
+	Name string   `json:"name,omitempty"`
+	Port int      `json:"port"`
+	Env  []string `json:"env"`
+}
+
 // SessionInfo describes a session on the wire.
 type SessionInfo struct {
 	// SuggestCopy (only in spawn's answer, for a new worktree of a
@@ -960,8 +991,10 @@ type SessionInfo struct {
 	// ignores and the worktree therefore lacks (.env…), to offer copying.
 	SuggestCopy []string `json:"suggestCopy,omitempty"`
 	// Port is the session's own port (PORT…), when its repository's
-	// .panal.yaml asks for ports (PANAL_PORT is always set).
-	Port int `json:"port,omitempty"`
+	// .panal.yaml asks for ports (PANAL_PORT is always set); Ports are all
+	// of them, Port first (named ones have a Name).
+	Port  int        `json:"port,omitempty"`
+	Ports []PortInfo `json:"ports,omitempty"`
 	// Permission is the permission mode its command line asks for: bypass
 	// (runs everything unasked), auto-edit, plan, or "" (the agent asks).
 	Permission string `json:"permission,omitempty"`

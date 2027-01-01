@@ -28,6 +28,8 @@ type trustEntry struct {
 	// Setup is the sha256 of the trusted command (the file keeps no
 	// commands, only what they were).
 	Setup string `json:"setup"`
+	// Teardown is the sha256 of the trusted worktree.teardown.
+	Teardown string `json:"teardown,omitempty"`
 	// Roles is the RolesDigest of the trusted roles.
 	Roles string `json:"roles,omitempty"`
 }
@@ -57,6 +59,12 @@ func (t *Trust) Allowed(repo, cmd string) bool {
 	return t.has(repo, func(e trustEntry) bool { return e.Setup == digest(cmd) })
 }
 
+// AllowedTeardown reports whether cmd is the teardown command trusted
+// for repo.
+func (t *Trust) AllowedTeardown(repo, cmd string) bool {
+	return cmd != "" && t.has(repo, func(e trustEntry) bool { return e.Teardown == digest(cmd) })
+}
+
 // AllowedRoles reports whether the roles with RolesDigest d are trusted
 // for repo.
 func (t *Trust) AllowedRoles(repo, d string) bool {
@@ -82,6 +90,12 @@ func (t *Trust) has(repo string, ok func(trustEntry) bool) bool {
 // for it before).
 func (t *Trust) Allow(repo, cmd string) error {
 	return t.set(repo, func(e *trustEntry) { e.Setup = digest(cmd) })
+}
+
+// AllowTeardown trusts cmd as repo's teardown command (its setup and
+// roles stay as they were).
+func (t *Trust) AllowTeardown(repo, cmd string) error {
+	return t.set(repo, func(e *trustEntry) { e.Teardown = digest(cmd) })
 }
 
 // AllowRoles trusts the roles with RolesDigest d for repo (replacing

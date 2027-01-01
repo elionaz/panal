@@ -5,9 +5,10 @@
 //	worktree:
 //	  copy: [.env, .env.local, config/local.json]
 //	  setup: npm install
+//	  teardown: sh scripts/drop-worktree-db.sh
 //	ports:
-//	  base: 3000
-//	  env: [PORT]
+//	  web: 3000
+//	  api: {base: 4000, env: [API_PORT, VITE_API_PORT]}
 //
 // worktree.copy lists files or folders (relative to the repository root;
 // simple globs allowed) copied from the main checkout into every new
@@ -15,6 +16,14 @@
 // worktree.setup is a shell command run in a new worktree before the
 // agent starts; since a cloned repository could carry any command, the
 // daemon runs it only once the user trusted it (see Trust).
+// worktree.teardown is its counterpart, run in a worktree right before
+// panal removes it (dropping the database setup created…), trusted the
+// same way.
+//
+// ports gives each session ports of its own: one per name, each the
+// lowest free one from its base, set in NAME_PORT (or the variables in
+// env). The short form `ports: {base: 3000, env: [PORT]}` is one unnamed
+// port (PORT by default).
 //
 // roles (docs/roles.md) are agents panal sets to work by itself at a
 // moment of a pull request's life; trusted like setup (Trust.AllowRoles).
@@ -45,7 +54,9 @@ type Config struct {
 	// Path is the file it was read from ("" when there is none).
 	Path     string
 	Worktree Worktree
-	Ports    Ports
+	// Ports are the ports each session gets, in the file's order (none:
+	// the project did not ask for ports).
+	Ports []Port
 	// Roles are the valid roles; RoleErrors says why the others were
 	// left out (one line each).
 	Roles      []Role
@@ -95,28 +106,38 @@ func RolesDigest(roles []Role) string {
 
 // Worktree configures new worktrees.
 type Worktree struct {
-	Copy  []string
-	Setup string
+	Copy     []string
+	Setup    string
+	Teardown string
 }
 
-// Ports configures the port each session is given.
-type Ports struct {
-	// Base is the first port; 0 means the project did not ask for ports.
-	Base int
-	// Env are the variables set to the port (default PORT).
-	Env []string
+// Port is one port every session is given.
+type Port struct {
+	// Name is the port's name ("" for the short form's single port).
+	Name string `json:"name,omitempty"`
+	// Base is the first port tried.
+	Base int `json:"base"`
+	// Env are the variables set to the port (default NAME_PORT, or PORT
+	// for the short form).
+	Env []string `json:"env"`
 }
+
+// Port limits.
+const (
+	portsMax    = 10
+	portNameMax = 20
+	portBaseMin = 1024
+	portBaseMax = 65000
+)
 
 type file struct {
 	Version  int `yaml:"version"`
 	Worktree struct {
-		Copy  []string `yaml:"copy"`
-		Setup *string  `yaml:"setup"`
+		Copy     []string `yaml:"copy"`
+		Setup    *string  `yaml:"setup"`
+		Teardown *string  `yaml:"teardown"`
 	} `yaml:"worktree"`
-	Ports struct {
-		Base *int     `yaml:"base"`
-		Env  []string `yaml:"env"`
-	} `yaml:"ports"`
+	Ports yaml.Node `yaml:"ports"`
 	Roles []struct {
 		Name     string `yaml:"name"`
 		On       string `yaml:"on"`
@@ -172,23 +193,14 @@ func Parse(path string, data []byte) (Config, error) {
 	if f.Worktree.Setup != nil {
 		c.Worktree.Setup = strings.TrimSpace(*f.Worktree.Setup)
 	}
-	if f.Ports.Base != nil {
-		b := *f.Ports.Base
-		if b < 1024 || b > 65000 {
-			return Config{}, fmt.Errorf("%s: ports.base: %d is not between 1024 and 65000", path, b)
-		}
-		c.Ports.Base = b
-		for _, e := range f.Ports.Env {
-			e = strings.TrimSpace(e)
-			if !validEnvName(e) {
-				return Config{}, fmt.Errorf("%s: ports.env: %q is not a variable name", path, e)
-			}
-			c.Ports.Env = append(c.Ports.Env, e)
-		}
-		if len(c.Ports.Env) == 0 {
-			c.Ports.Env = []string{"PORT"}
-		}
+	if f.Worktree.Teardown != nil {
+		c.Worktree.Teardown = strings.TrimSpace(*f.Worktree.Teardown)
 	}
+	ports, err := parsePorts(&f.Ports)
+	if err != nil {
+		return Config{}, fmt.Errorf("%s: ports%w", path, err)
+	}
+	c.Ports = ports
 	// A bad role is left out (said in RoleErrors); the others work.
 	seen := map[string]bool{}
 	for i, fr := range f.Roles {
@@ -213,6 +225,138 @@ func Parse(path string, data []byte) (Config, error) {
 		c.Roles = append(c.Roles, r)
 	}
 	return c, nil
+}
+
+// portSpec is a port's long form.
+type portSpec struct {
+	Base *int     `yaml:"base"`
+	Env  []string `yaml:"env"`
+}
+
+// parsePorts reads the ports key: the short form (base/env: one unnamed
+// port) or a mapping of names to a base or to {base, env}. Errors start
+// with what follows "ports" in the message (": …" or ".name: …").
+func parsePorts(n *yaml.Node) ([]Port, error) {
+	if n.Kind == 0 || n.Tag == "!!null" {
+		return nil, nil
+	}
+	if n.Kind != yaml.MappingNode {
+		return nil, errors.New(": a mapping of names to ports is expected")
+	}
+	short, named := false, false
+	for i := 0; i < len(n.Content); i += 2 {
+		if k := n.Content[i].Value; k == "base" || k == "env" {
+			short = true
+		} else {
+			named = true
+		}
+	}
+	if short {
+		var sp portSpec
+		if err := n.Decode(&sp); err != nil {
+			return nil, fmt.Errorf(": %w", err)
+		}
+		if named {
+			return nil, errors.New(": base and env can't be mixed with named ports (ports: {web: 3000, api: 4000})")
+		}
+		if sp.Base == nil {
+			return nil, errors.New(".base: a base port is needed")
+		}
+		p, err := checkPort("", sp, []string{"PORT"})
+		if err != nil {
+			return nil, fmt.Errorf(": %w", err)
+		}
+		return []Port{p}, nil
+	}
+	if len(n.Content)/2 > portsMax {
+		return nil, fmt.Errorf(": at most %d ports", portsMax)
+	}
+	var out []Port
+	names, vars := map[string]bool{}, map[string]string{}
+	for i := 0; i < len(n.Content); i += 2 {
+		name, v := strings.TrimSpace(n.Content[i].Value), n.Content[i+1]
+		if err := checkPortName(name); err != nil {
+			return nil, fmt.Errorf(" %q: %w", name, err)
+		}
+		if names[name] {
+			return nil, fmt.Errorf(".%s: the name is used twice", name)
+		}
+		names[name] = true
+		var sp portSpec
+		if v.Kind == yaml.ScalarNode {
+			var b int
+			if err := v.Decode(&b); err != nil {
+				return nil, fmt.Errorf(".%s: %q is not a port", name, v.Value)
+			}
+			sp.Base = &b
+		} else {
+			for j := 0; v.Kind == yaml.MappingNode && j < len(v.Content); j += 2 {
+				if k := v.Content[j].Value; k != "base" && k != "env" {
+					return nil, fmt.Errorf(".%s: %q is not base or env", name, k)
+				}
+			}
+			if err := v.Decode(&sp); err != nil {
+				return nil, fmt.Errorf(".%s: %w", name, err)
+			}
+		}
+		if sp.Base == nil {
+			return nil, fmt.Errorf(".%s: a base port is needed", name)
+		}
+		p, err := checkPort(name, sp, []string{PortVar(name)})
+		if err != nil {
+			return nil, fmt.Errorf(".%s: %w", name, err)
+		}
+		for _, e := range p.Env {
+			if other, ok := vars[e]; ok {
+				return nil, fmt.Errorf(".%s: %s is already set to port %s", name, e, other)
+			}
+			vars[e] = name
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// PortVar is the variable a named port is set to by default: web →
+// WEB_PORT, dev-db → DEV_DB_PORT.
+func PortVar(name string) string {
+	return strings.ToUpper(strings.ReplaceAll(name, "-", "_")) + "_PORT"
+}
+
+func checkPortName(name string) error {
+	if name == "" || len(name) > portNameMax {
+		return fmt.Errorf("a name (up to %d characters) is needed", portNameMax)
+	}
+	for i, c := range name {
+		letter := c >= 'a' && c <= 'z'
+		if !letter && (i == 0 || !(c >= '0' && c <= '9' || c == '-' || c == '_')) {
+			return fmt.Errorf("the name may have lowercase letters, digits, - and _, starting with a letter")
+		}
+	}
+	return nil
+}
+
+func checkPort(name string, sp portSpec, defEnv []string) (Port, error) {
+	p := Port{Name: name, Base: *sp.Base}
+	if p.Base < portBaseMin || p.Base > portBaseMax {
+		return Port{}, fmt.Errorf("base: %d is not between %d and %d", p.Base, portBaseMin, portBaseMax)
+	}
+	for _, e := range sp.Env {
+		e = strings.TrimSpace(e)
+		if !validEnvName(e) {
+			return Port{}, fmt.Errorf("env: %q is not a variable name", e)
+		}
+		if e == "PANAL_PORT" {
+			return Port{}, errors.New("env: PANAL_PORT is panal's own")
+		}
+		if !slices.Contains(p.Env, e) {
+			p.Env = append(p.Env, e)
+		}
+	}
+	if len(p.Env) == 0 {
+		p.Env = defEnv
+	}
+	return p, nil
 }
 
 func checkRole(r Role) error {
@@ -300,9 +444,12 @@ func Create(root string, copy []string) (string, error) {
 	}
 	b.WriteString("  # Run in a new worktree before the agent starts (panal asks you to trust it first).\n")
 	b.WriteString("  # setup: npm install\n")
-	b.WriteString("# Give each session its own port (PORT=3000, 3001, …):\n")
+	b.WriteString("  # Run in a worktree right before panal removes it (trusted like setup).\n")
+	b.WriteString("  # teardown: sh scripts/drop-worktree-db.sh\n")
+	b.WriteString("# Give each session ports of its own (WEB_PORT=3000, 3001, …; API_PORT=4000, …):\n")
 	b.WriteString("# ports:\n")
-	b.WriteString("#   base: 3000\n")
+	b.WriteString("#   web: 3000\n")
+	b.WriteString("#   api: 4000\n")
 	p := filepath.Join(root, Names[0])
 	if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
 		return "", err

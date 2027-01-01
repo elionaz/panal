@@ -770,14 +770,19 @@ func (s *Server) worktreeRemove(p protocol.WorktreeRemoveParams) (protocol.Workt
 	if err != nil {
 		return protocol.WorktreeRemoveResult{}, err
 	}
+	pl, err := s.planTeardown(rec, p.TrustTeardown, p.SkipTeardown, p.DryRun)
+	if err != nil {
+		return protocol.WorktreeRemoveResult{}, err
+	}
 	ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
 	defer cancel()
 	opts := removeOptions(ctx, rec, p.Force, p.DeleteBranch)
 	if p.DryRun {
 		loss, err := gitx.Losses(ctx, rec.Repo, rec.Path, rec.Branch, opts)
-		return protocol.WorktreeRemoveResult{Loss: loss}, err
+		return protocol.WorktreeRemoveResult{Loss: loss, Teardown: pl.info()}, err
 	}
-	if err := s.removeOne(ctx, rec, opts); err != nil {
+	tdErr, err := s.removeOne(rec, opts, pl.cmd)
+	if err != nil {
 		var le *gitx.LossError
 		if errors.As(err, &le) {
 			return protocol.WorktreeRemoveResult{Loss: le}, err
@@ -785,7 +790,7 @@ func (s *Server) worktreeRemove(p protocol.WorktreeRemoveParams) (protocol.Workt
 		return protocol.WorktreeRemoveResult{}, err
 	}
 	s.publishWorktrees(rec.ProjectID)
-	return protocol.WorktreeRemoveResult{Removed: true}, nil
+	return protocol.WorktreeRemoveResult{Removed: true, TeardownError: tdErr}, nil
 }
 
 // removeOptions are the options to remove rec's worktree: its branch's
@@ -801,24 +806,47 @@ func removeOptions(ctx context.Context, rec worktree.Record, force, deleteBranch
 }
 
 // removeOne removes a worktree no running session uses (with its branch
-// when opts say so) and forgets it. The caller publishes the new list.
-func (s *Server) removeOne(ctx context.Context, rec worktree.Record, opts gitx.RemoveOptions) error {
+// when opts say so) and forgets it, running teardown in it first (once
+// nothing keeps it from being removed); how that failed is returned
+// apart, since the worktree goes anyway. The caller publishes the new
+// list.
+func (s *Server) removeOne(rec worktree.Record, opts gitx.RemoveOptions, teardown string) (string, error) {
+	ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
+	defer cancel()
 	if sid := s.liveSessionIn(rec.ID); sid != "" {
-		return apierr.New(apierr.WorktreeLive, map[string]any{"sessionId": sid},
+		return "", apierr.New(apierr.WorktreeLive, map[string]any{"sessionId": sid},
 			"session %s is still running in this worktree: stop it before removing the worktree", sid)
 	}
+	tdErr := ""
+	if teardown != "" {
+		if !opts.Force {
+			loss, err := gitx.Losses(ctx, rec.Repo, rec.Path, rec.Branch, opts)
+			if err != nil {
+				return "", err
+			}
+			if loss != nil {
+				return "", loss
+			}
+		}
+		if err := s.runTeardown(rec, teardown); err != nil {
+			tdErr = err.Error()
+		}
+		var cancel2 context.CancelFunc
+		ctx, cancel2 = context.WithTimeout(s.bg, gitActionTO) // the teardown took its own time
+		defer cancel2()
+	}
 	if err := gitx.RemoveWorktree(ctx, rec.Repo, rec.Path, rec.Branch, opts); err != nil {
-		return err
+		return tdErr, err
 	}
 	_ = os.Remove(filepath.Dir(rec.Path)) // the project's folder, if now empty
 	if err := s.wts.Delete(rec.ID); err != nil {
-		return err
+		return tdErr, err
 	}
 	s.log.Info("worktree removed", "id", rec.ID, "path", rec.Path, "force", opts.Force, "deleteBranch", opts.DeleteBranch)
 	for _, id := range s.sessionsIn(recGit(rec)) {
 		s.storeGit(id, nil)
 	}
-	return nil
+	return tdErr, nil
 }
 
 // worktreeRemoveMerged removes a project's orphaned worktrees whose branch
@@ -831,9 +859,11 @@ func (s *Server) worktreeRemoveMerged(p protocol.WorktreeRemoveMergedParams) (pr
 	if err != nil {
 		return out, err
 	}
-	ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
-	defer cancel()
-	removed := false
+	type cand struct {
+		wi  protocol.WorktreeInfo
+		rec worktree.Record
+	}
+	var cands []cand
 	for _, wi := range list.Worktrees {
 		if !wi.Orphan || wi.Git == nil || !wi.Git.Merged {
 			continue
@@ -842,22 +872,51 @@ func (s *Server) worktreeRemoveMerged(p protocol.WorktreeRemoveMergedParams) (pr
 			out.Skipped = append(out.Skipped, protocol.WorktreeSkipped{Worktree: wi, Reason: fmt.Sprintf("%d uncommitted %s", wi.Git.Uncommitted, plural(wi.Git.Uncommitted, "change", "changes"))})
 			continue
 		}
-		rec, err := s.wts.Get(wi.ID)
-		if err != nil {
+		if rec, err := s.wts.Get(wi.ID); err == nil {
+			cands = append(cands, cand{wi, rec})
+		}
+	}
+	// Every repository's teardown is decided before anything is removed:
+	// an untrusted one refuses the whole call.
+	plans := map[string]teardownPlan{}
+	for _, c := range cands {
+		if _, ok := plans[c.rec.Repo]; ok {
 			continue
 		}
+		pl, err := s.planTeardown(c.rec, p.TrustTeardown, p.SkipTeardown, p.DryRun)
+		if err != nil {
+			return out, err
+		}
+		plans[c.rec.Repo] = pl
+		if out.Teardown == nil {
+			out.Teardown = pl.info()
+		}
+	}
+	removed := false
+	for _, c := range cands {
+		wi, rec := c.wi, c.rec
+		ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
 		opts := removeOptions(ctx, rec, false, true)
 		if p.DryRun {
-			if loss, err := gitx.Losses(ctx, rec.Repo, rec.Path, rec.Branch, opts); err != nil || loss != nil {
+			loss, err := gitx.Losses(ctx, rec.Repo, rec.Path, rec.Branch, opts)
+			cancel()
+			if err != nil || loss != nil {
 				out.Skipped = append(out.Skipped, protocol.WorktreeSkipped{Worktree: wi, Reason: skipReason(err, loss)})
 				continue
 			}
 			out.Removed = append(out.Removed, wi)
 			continue
 		}
-		if err := s.removeOne(ctx, rec, opts); err != nil {
-			out.Skipped = append(out.Skipped, protocol.WorktreeSkipped{Worktree: wi, Reason: skipReason(err, nil)})
+		cancel()
+		tdErr, err := s.removeOne(rec, opts, plans[rec.Repo].cmd)
+		if err != nil {
+			var le *gitx.LossError
+			errors.As(err, &le)
+			out.Skipped = append(out.Skipped, protocol.WorktreeSkipped{Worktree: wi, Reason: skipReason(err, le)})
 			continue
+		}
+		if tdErr != "" {
+			out.TeardownFailed = append(out.TeardownFailed, protocol.WorktreeSkipped{Worktree: wi, Reason: tdErr})
 		}
 		out.Removed = append(out.Removed, wi)
 		removed = true

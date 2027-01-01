@@ -93,3 +93,71 @@ func TestSessionPorts(t *testing.T) {
 		t.Fatalf("resumed env = %q", got)
 	}
 }
+
+func TestSessionNamedPorts(t *testing.T) {
+	c, p, stop := startDaemon(t)
+	ctx := ctxT(t)
+	repo := tempRepo(t)
+	web, api := 47410, 47450
+	l, err := net.Listen("tcp", fmt.Sprintf(":%d", api))
+	if err != nil {
+		t.Skipf("port %d busy: %v", api, err)
+	}
+	defer l.Close()
+	os.WriteFile(filepath.Join(repo, ".panal.yaml"), []byte(fmt.Sprintf("ports:\n  web: %d\n  api: {base: %d, env: [API_PORT, VITE_API_PORT]}\n", web, api)), 0o644)
+	proj, err := c.ProjectAdd(ctx, repo, "named")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spawn := func() protocol.SessionInfo {
+		t.Helper()
+		info, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	out := t.TempDir()
+	vars := func(id, name string) string {
+		t.Helper()
+		f := filepath.Join(out, name)
+		runIn(t, c, id, `printf '%s %s %s %s %s' "${PANAL_PORT:--}" "${WEB_PORT:--}" "${API_PORT:--}" "${VITE_API_PORT:--}" "${PORT:--}" > `+f)
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	ports := func(s protocol.SessionInfo) string {
+		var parts []string
+		for _, p := range s.Ports {
+			parts = append(parts, fmt.Sprintf("%s=%d%v", p.Name, p.Port, p.Env))
+		}
+		return fmt.Sprintf("%d %s", s.Port, strings.Join(parts, " "))
+	}
+
+	a, b := spawn(), spawn()
+	if got, want := ports(a), fmt.Sprintf("%d web=%d[WEB_PORT] api=%d[API_PORT VITE_API_PORT]", web, web, api+1); got != want {
+		t.Fatalf("a ports = %q, want %q", got, want)
+	}
+	if got, want := ports(b), fmt.Sprintf("%d web=%d[WEB_PORT] api=%d[API_PORT VITE_API_PORT]", web+1, web+1, api+2); got != want {
+		t.Fatalf("b ports = %q, want %q", got, want)
+	}
+	if got, want := vars(b.ID, "b"), fmt.Sprintf("%d %d %d %d -", web+1, web+1, api+2, api+2); got != want {
+		t.Fatalf("b env = %q, want %q", got, want)
+	}
+
+	// Resumed after a daemon restart: the same ports.
+	stop()
+	c, stop = restartDaemon(t, p)
+	defer stop()
+	if _, err := c.Resume(ctx, b.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ports(findSession(t, c, b.ID)), ports(b); got != want {
+		t.Fatalf("resumed ports = %q, want %q", got, want)
+	}
+	if got, want := vars(b.ID, "b2"), fmt.Sprintf("%d %d %d %d -", web+1, web+1, api+2, api+2); got != want {
+		t.Fatalf("resumed env = %q, want %q", got, want)
+	}
+}

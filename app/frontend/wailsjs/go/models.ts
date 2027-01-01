@@ -2016,6 +2016,22 @@ export namespace protocol {
 		    return a;
 		}
 	}
+	export class PortInfo {
+	    name?: string;
+	    port: number;
+	    env: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new PortInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.port = source["port"];
+	        this.env = source["env"];
+	    }
+	}
 	export class ProfileModels {
 	    profileId: string;
 	    takesModel: boolean;
@@ -2404,6 +2420,7 @@ export namespace protocol {
 	export class SessionInfo {
 	    suggestCopy?: string[];
 	    port?: number;
+	    ports?: PortInfo[];
 	    permission?: string;
 	    id: string;
 	    projectId: string;
@@ -2473,6 +2490,7 @@ export namespace protocol {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.suggestCopy = source["suggestCopy"];
 	        this.port = source["port"];
+	        this.ports = this.convertValues(source["ports"], PortInfo);
 	        this.permission = source["permission"];
 	        this.id = source["id"];
 	        this.projectId = source["projectId"];
@@ -2576,6 +2594,22 @@ export namespace protocol {
 		}
 	}
 	
+	export class TeardownInfo {
+	    command: string;
+	    trusted: boolean;
+	    file: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TeardownInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.command = source["command"];
+	        this.trusted = source["trusted"];
+	        this.file = source["file"];
+	    }
+	}
 	
 	
 	export class WorktreeCopyResult {
@@ -2682,6 +2716,8 @@ export namespace protocol {
 	export class WorktreeRemoveMergedResult {
 	    removed: WorktreeInfo[];
 	    skipped: WorktreeSkipped[];
+	    teardown?: TeardownInfo;
+	    teardownFailed?: WorktreeSkipped[];
 	
 	    static createFrom(source: any = {}) {
 	        return new WorktreeRemoveMergedResult(source);
@@ -2691,6 +2727,8 @@ export namespace protocol {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.removed = this.convertValues(source["removed"], WorktreeInfo);
 	        this.skipped = this.convertValues(source["skipped"], WorktreeSkipped);
+	        this.teardown = this.convertValues(source["teardown"], TeardownInfo);
+	        this.teardownFailed = this.convertValues(source["teardownFailed"], WorktreeSkipped);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2714,6 +2752,8 @@ export namespace protocol {
 	export class WorktreeRemoveResult {
 	    removed: boolean;
 	    loss?: gitx.LossError;
+	    teardown?: TeardownInfo;
+	    teardownError?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new WorktreeRemoveResult(source);
@@ -2723,6 +2763,8 @@ export namespace protocol {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.removed = source["removed"];
 	        this.loss = this.convertValues(source["loss"], gitx.LossError);
+	        this.teardown = this.convertValues(source["teardown"], TeardownInfo);
+	        this.teardownError = source["teardownError"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

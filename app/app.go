@@ -35,9 +35,13 @@ const (
 	flushDelay = 8 * time.Millisecond
 	flushBytes = 32 * 1024
 	callTO     = 10 * time.Second
-	gitTO      = 70 * time.Second  // diffs, worktree creation, merges
-	pushTO     = 130 * time.Second // worktree.pr (the daemon allows 120s)
-	cloneTO    = 11 * time.Minute  // project.clone (the daemon allows 10 min)
+	gitTO      = 70 * time.Second // diffs, worktree creation, merges
+	// a removal runs the repository's teardown first (up to a minute
+	// each) and then git.
+	removeTO       = 3 * time.Minute
+	removeMergedTO = 15 * time.Minute
+	pushTO         = 130 * time.Second // worktree.pr (the daemon allows 120s)
+	cloneTO        = 11 * time.Minute  // project.clone (the daemon allows 10 min)
 )
 
 // Event names emitted to the frontend. Per-session events are suffixed
@@ -1011,11 +1015,14 @@ func (a *App) ListWorktrees(projectID string) ([]protocol.WorktreeInfo, error) {
 	return nonNil(out), err
 }
 
-// RemoveWorktree removes a worktree; dryRun only reports what would be lost.
-func (a *App) RemoveWorktree(id string, force, deleteBranch, dryRun bool) (protocol.WorktreeRemoveResult, error) {
+// RemoveWorktree removes a worktree; dryRun only reports what would be lost
+// (and the repository's teardown). trustTeardown / skipTeardown answer an
+// untrusted worktree.teardown.
+func (a *App) RemoveWorktree(id string, force, deleteBranch, dryRun, trustTeardown, skipTeardown bool) (protocol.WorktreeRemoveResult, error) {
 	var out protocol.WorktreeRemoveResult
-	err := a.callTimeout(gitTO, func(ctx context.Context) (err error) {
-		out, err = a.client.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: id, Force: force, DeleteBranch: deleteBranch, DryRun: dryRun})
+	err := a.callTimeout(removeTO, func(ctx context.Context) (err error) {
+		out, err = a.client.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: id, Force: force, DeleteBranch: deleteBranch, DryRun: dryRun,
+			TrustTeardown: trustTeardown, SkipTeardown: skipTeardown})
 		return err
 	})
 	return out, err
@@ -1058,11 +1065,13 @@ func (a *App) ResumeHistory(id string, cols, rows int) (protocol.SessionInfo, er
 }
 
 // RemoveMergedWorktrees removes a project's orphaned worktrees whose branch
-// is already merged; dryRun only lists them.
-func (a *App) RemoveMergedWorktrees(projectID string, dryRun bool) (protocol.WorktreeRemoveMergedResult, error) {
+// is already merged; dryRun only lists them (and the repository's
+// teardown).
+func (a *App) RemoveMergedWorktrees(projectID string, dryRun, trustTeardown, skipTeardown bool) (protocol.WorktreeRemoveMergedResult, error) {
 	var out protocol.WorktreeRemoveMergedResult
-	err := a.callTimeout(gitTO, func(ctx context.Context) (err error) {
-		out, err = a.client.WorktreeRemoveMerged(ctx, protocol.WorktreeRemoveMergedParams{ProjectID: projectID, DryRun: dryRun})
+	err := a.callTimeout(removeMergedTO, func(ctx context.Context) (err error) {
+		out, err = a.client.WorktreeRemoveMerged(ctx, protocol.WorktreeRemoveMergedParams{ProjectID: projectID, DryRun: dryRun,
+			TrustTeardown: trustTeardown, SkipTeardown: skipTeardown})
 		return err
 	})
 	return out, err

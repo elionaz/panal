@@ -8,7 +8,8 @@
   import type { ColorSchemeType } from 'diff2html/lib/types'
   import 'diff2html/bundles/css/diff2html.min.css'
   import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
-  import { api, errorMessage, type DiffFile, type DiffResult, type ForgeListItem, type LossInfo, type PRResult } from './api'
+  import { api, errorMessage, type DiffFile, type DiffResult, type ForgeListItem, type LossInfo, type PRResult, type TeardownInfo } from './api'
+  import { teardownChoice } from './teardown'
   import { hasKey, locale, t, th } from './i18n.svelte'
   import PullRequest from './PullRequest.svelte'
   import { groupPRs, selectedBranch, showPRList } from './sessionprs'
@@ -107,6 +108,9 @@
   let force = $state(false)
   let loss = $state<LossInfo | null>(null)
   let lossLoading = $state(false)
+  /** The repository's worktree.teardown, run before the removal when runTeardown. */
+  let teardown = $state<TeardownInfo | null>(null)
+  let runTeardown = $state(true)
   let busy = $state(false)
   // Merge confirmation, and the offer to remove the worktree after a merge.
   let merging = $state(false)
@@ -367,6 +371,8 @@
     try {
       const r = await api.removeWorktree(wtId, { deleteBranch, dryRun: true })
       loss = r.loss ?? null
+      if (r.teardown?.command !== teardown?.command) runTeardown = !!r.teardown?.trusted
+      teardown = r.teardown ?? null
     } catch (e) {
       onError(errorMessage(e))
     } finally {
@@ -386,8 +392,10 @@
     if (!wtId) return
     busy = true
     try {
-      await api.removeWorktree(wtId, { deleteBranch, force: force || !!loss })
+      const td = teardownChoice(teardown, runTeardown)
+      const r = await api.removeWorktree(wtId, { deleteBranch, force: force || !!loss, ...td })
       removing = false
+      if (r.teardownError) onError(t('changes.teardownFailed', { err: r.teardownError }))
       onRemoved?.()
     } catch (e) {
       onError(errorMessage(e))
@@ -743,6 +751,12 @@
       {:else}
         <p class="muted">{deleteBranch ? t('changes.nothingLost') : t('changes.nothingLostKeep')}</p>
       {/if}
+      {#if teardown}
+        <label class="check teardown" title={t('changes.teardownWhy', { file: teardown.file })}
+          ><input type="checkbox" bind:checked={runTeardown} />
+          {teardown.trusted ? t('changes.teardownRun') : t('changes.teardownTrust')} <code>{teardown.command}</code></label
+        >
+      {/if}
       <div class="row">
         <button class="btn danger" disabled={busy || lossLoading || (!!loss && !force)} onclick={doRemove}>{t('changes.remove')}</button>
         <button class="btn" onclick={() => (removing = false)}>{t('changes.cancel')}</button>
@@ -1085,6 +1099,13 @@
   }
   .check input {
     accent-color: var(--red);
+  }
+  .check.teardown {
+    flex-wrap: wrap;
+  }
+  .check.teardown code {
+    font-size: 11px;
+    word-break: break-all;
   }
   .loss {
     margin-top: 6px;

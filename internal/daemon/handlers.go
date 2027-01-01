@@ -783,7 +783,7 @@ func (s *Server) spawnWith(p protocol.SpawnParams, extra spawnExtra) (_ protocol
 	if extra.setup != "" {
 		setup = extra.setup
 	}
-	s.setPort(id, s.assignPort(proj.ID, id, cfg.Ports))
+	s.setPorts(id, s.assignPorts(proj.ID, id, cfg.Ports))
 	// A first task: the agent's first prompt when it takes one, else a
 	// file it is told to read once it waits for input (as a handoff note).
 	prompt := strings.TrimSpace(p.Prompt)
@@ -858,7 +858,7 @@ func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 		s.log.Warn("settings", "err", err)
 	}
 	env := append(append(prof.Environ(), sp.lp.inj.Env...), s.agentEnv(sp.lp, proj)...)
-	env = append(env, portEnv(s.sessionPort(id))...)
+	env = append(env, portEnv(s.sessionPorts(id))...)
 	env = append(env, s.browserEnv(id)...)
 	if kv, err := opencodeModelEnv(prof, env, sp.model); err != nil {
 		return protocol.SessionInfo{}, err

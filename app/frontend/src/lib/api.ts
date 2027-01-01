@@ -47,6 +47,7 @@ export type HistorySnippet = history.Snippet
 export type HistoryHit = Omit<history.Hit, 'convertValues'>
 export type HistoryDetail = Omit<protocol.HistoryDetail, 'convertValues'>
 export type RemoveMergedResult = Omit<protocol.WorktreeRemoveMergedResult, 'convertValues'>
+export type TeardownInfo = protocol.TeardownInfo
 export type MergeResult = gitx.MergeResult
 /** url '' = a host we cannot build a pull request page for (pushed only). */
 export type PRResult = gitx.PRResult
@@ -289,9 +290,12 @@ export const api = {
   sessionDiff: (id: string): Promise<DiffResult> => App.SessionDiff(id),
   worktreeDiff: (id: string): Promise<DiffResult> => App.WorktreeDiff(id),
   listWorktrees: (projectId: string): Promise<WorktreeInfo[]> => App.ListWorktrees(projectId),
-  /** dryRun: only report what would be lost (result.loss). */
-  removeWorktree: (id: string, o: { force?: boolean; deleteBranch?: boolean; dryRun?: boolean }) =>
-    App.RemoveWorktree(id, !!o.force, !!o.deleteBranch, !!o.dryRun),
+  /** dryRun: only report what would be lost (result.loss) and the repository's
+   * teardown (result.teardown); trustTeardown / skipTeardown answer an untrusted one. */
+  removeWorktree: (
+    id: string,
+    o: { force?: boolean; deleteBranch?: boolean; dryRun?: boolean; trustTeardown?: boolean; skipTeardown?: boolean },
+  ) => App.RemoveWorktree(id, !!o.force, !!o.deleteBranch, !!o.dryRun, !!o.trustTeardown, !!o.skipTeardown),
   /** Ended agent sessions matching every word of query ('' = the latest); projectId '' = all. */
   searchHistory: (query: string, projectId = '', limit = 50): Promise<HistoryHit[]> => App.SearchHistory(query, projectId, limit),
   historyDetail: (id: string): Promise<HistoryDetail> => App.HistoryDetail(id),
@@ -299,8 +303,10 @@ export const api = {
   /** A new session reopening an archived session's agent conversation. */
   resumeHistory: (id: string, cols: number, rows: number): Promise<Session> => App.ResumeHistory(id, cols, rows) as Promise<Session>,
   /** Removes the project's orphaned worktrees already merged and clean, with their branches. */
-  removeMergedWorktrees: (projectId: string, dryRun = false): Promise<RemoveMergedResult> =>
-    App.RemoveMergedWorktrees(projectId, dryRun),
+  removeMergedWorktrees: (
+    projectId: string,
+    o: { dryRun?: boolean; trustTeardown?: boolean; skipTeardown?: boolean } = {},
+  ): Promise<RemoveMergedResult> => App.RemoveMergedWorktrees(projectId, !!o.dryRun, !!o.trustTeardown, !!o.skipTeardown),
   mergeWorktree: (id: string): Promise<MergeResult> => App.MergeWorktree(id),
   /** Pushes the branch and returns the pull request page; dryRun: only remote and URL. */
   pullRequest: (id: string, dryRun = false): Promise<PRResult> => App.PullRequestWorktree(id, dryRun),

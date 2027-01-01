@@ -89,6 +89,7 @@
   import { SHELL_PROFILE, folderSharers, inProjectFolder } from './lib/shared'
   import { proposedMode } from './lib/spawnmode'
   import { prettyModel } from './lib/models'
+  import { portLines, portsLabel, portsOf } from './lib/ports'
 
   let projects = $state<Project[]>([])
   let sessions = $state<Session[]>([])
@@ -1357,7 +1358,8 @@
           <span class="branch same" title={t('sidebar.folderBranch', { branch: selected.git.head })}>⎇ {shortBranch(selected.git.head)}</span>
         {/if}
         {#if selected.port}
-          <span class="port" title={t('sidebar.port', { port: selected.port })}>:{selected.port}</span>
+          {@const ps = portsOf(selected)}
+          <span class="port" title={t('sidebar.portsInfo', { list: portLines(ps) })}>{portsLabel(ps)}</span>
         {/if}
         {#if permLabel(selected.permission)}
           <span class="perm {selected.permission}" title={permHelp(selected.permission)}>{permLabel(selected.permission)}</span>

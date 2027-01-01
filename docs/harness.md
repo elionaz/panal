@@ -48,8 +48,7 @@ worktree:
   copy: [.env, .env.local]   # from the main folder
   setup: npm install         # runs in the new worktree before the agent starts
 ports:
-  base: 3000                 # each session gets its own port from here
-  env: [PORT]                # set to that port, besides PANAL_PORT
+  web: 3000                  # each session gets its own WEB_PORT from here
 ```
 
 `setup` runs only once you trusted it, in the session's terminal, inside the new worktree, so it

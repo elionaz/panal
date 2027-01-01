@@ -39,6 +39,13 @@ type Resume struct {
 // Format is the sessions.json format version (see internal/fileformat).
 const Format = 1
 
+// Port is one of a session's ports.
+type Port struct {
+	Name string   `json:"name,omitempty"`
+	Port int      `json:"port"`
+	Env  []string `json:"env,omitempty"`
+}
+
 // Record is one persisted session.
 type Record struct {
 	ID        string `json:"id"`
@@ -59,6 +66,9 @@ type Record struct {
 	// besides PANAL_PORT (kept when it is resumed).
 	Port    int      `json:"port,omitempty"`
 	PortEnv []string `json:"portEnv,omitempty"`
+	// Ports are all of its ports when it has more than one (the first is
+	// Port); named ones come from .panal.yaml's ports.
+	Ports []Port `json:"ports,omitempty"`
 	// Mode is same | worktree; WorktreeID names the worktree record.
 	Mode       string `json:"mode,omitempty"`
 	WorktreeID string `json:"worktreeId,omitempty"`

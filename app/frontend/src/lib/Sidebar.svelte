@@ -21,8 +21,10 @@
     type Session,
     type SpawnMode,
     type SpawnOptions,
+    type TeardownInfo,
     type WorktreeInfo,
   } from './api'
+  import { teardownChoice } from './teardown'
   import { activityText, progressOf, shortTimer, stateLabel } from './activity'
   import { hasKey, t } from './i18n.svelte'
   import GridIcon from './GridIcon.svelte'
@@ -61,6 +63,7 @@
   import { currentActivity, messagesAuto, sessionColor, USER, type MsgActivity } from './msgactivity'
   import { collapseAllNext, loadCollapsed, saveCollapsed } from './sidebarcollapse'
   import { clampSidebar, loadSidebarWidth, saveSidebarWidth, SIDEBAR_DEFAULT } from './sidebarwidth'
+  import { portLines, portsOf } from './ports'
 
   /** Who started a session that the user did not: a bot, or panal's reviewer. */
   function originLabel(origin: string): string {
@@ -566,6 +569,9 @@
 
   // "Remove merged (N)": the project being confirmed, then the outcome.
   let mergedAsk = $state<string | null>(null)
+  let mergedTeardown = $state<TeardownInfo | null>(null)
+  let mergedRunTeardown = $state(false)
+  let mergedChecking = $state(false)
   let mergedBusy = $state(false)
   let mergedNote = $state<{ projectId: string; text: string; error?: boolean } | null>(null)
   let mergedNoteTimer = 0
@@ -591,18 +597,38 @@
     node.focus()
   }
 
+  /** Asks before removing a project's merged worktrees, with the teardown
+   * they would run (from a dry run). */
+  async function askMerged(projectId: string) {
+    mergedAsk = projectId
+    mergedTeardown = null
+    mergedChecking = true
+    try {
+      const r = await api.removeMergedWorktrees(projectId, { dryRun: true })
+      if (mergedAsk !== projectId) return
+      mergedTeardown = r.teardown ?? null
+      mergedRunTeardown = !!r.teardown?.trusted
+    } catch {
+      // the removal itself reports what is wrong
+    } finally {
+      if (mergedAsk === projectId) mergedChecking = false
+    }
+  }
+
   async function removeMerged(projectId: string) {
     mergedBusy = true
     try {
-      const r = await api.removeMergedWorktrees(projectId)
-      const text = r.skipped.length
+      const r = await api.removeMergedWorktrees(projectId, teardownChoice(mergedTeardown, mergedRunTeardown))
+      let text = r.skipped.length
         ? t('sidebar.removedMergedSkipped', {
             n: r.removed.length,
             m: r.skipped.length,
             why: r.skipped.map((s) => `${s.worktree.branch}: ${s.reason}`).join('; '),
           })
         : t('sidebar.removedMerged', { n: r.removed.length })
-      mergedNote = { projectId, text }
+      if (r.teardownFailed?.length)
+        text += ' ' + t('sidebar.teardownFailed', { why: r.teardownFailed.map((f) => `${f.worktree.branch}: ${f.reason}`).join('; ') })
+      mergedNote = { projectId, text, error: !!r.teardownFailed?.length }
     } catch (e) {
       mergedNote = { projectId, text: errorMessage(e), error: true }
     } finally {
@@ -1144,13 +1170,14 @@
                         >
                       {/if}
                       {#if s.port}
+                        {@const ps = portsOf(s)}
                         <button
                           class="port"
-                          title={t('sidebar.port', { port: s.port })}
+                          title={t('sidebar.ports', { list: portLines(ps), port: s.port })}
                           onclick={(e) => {
                             e.stopPropagation()
                             void ClipboardSetText(`localhost:${s.port}`)
-                          }}>:{s.port}</button
+                          }}>:{s.port}{ps.length > 1 ? ` +${ps.length - 1}` : ''}</button
                         >
                       {/if}
                       {#if s.browserUrl}
@@ -1191,7 +1218,7 @@
               <div class="orphans-head">
                 <span class="orphans-title" title={t('sidebar.orphansTitle')}>{t('sidebar.orphans')}</span>
                 {#if done.length && mergedAsk !== p.id}
-                  <button class="remove-merged" title={t('sidebar.removeMergedTitle')} onclick={() => (mergedAsk = p.id)}
+                  <button class="remove-merged" title={t('sidebar.removeMergedTitle')} onclick={() => askMerged(p.id)}
                     >{t('sidebar.removeMerged', { n: done.length })}</button
                   >
                 {/if}
@@ -1202,8 +1229,14 @@
                   <ul>
                     {#each done as w (w.id)}<li>{@render branchText(w.branch)}</li>{/each}
                   </ul>
+                  {#if mergedTeardown}
+                    <label class="teardown" title={t('changes.teardownWhy', { file: mergedTeardown.file })}
+                      ><input type="checkbox" bind:checked={mergedRunTeardown} />
+                      {mergedTeardown.trusted ? t('sidebar.teardownRun') : t('sidebar.teardownTrust')} <code>{mergedTeardown.command}</code></label
+                    >
+                  {/if}
                   <div class="merged-ask-actions">
-                    <button class="danger" disabled={mergedBusy} onclick={() => removeMerged(p.id)}>{t('sidebar.remove')}</button>
+                    <button class="danger" disabled={mergedBusy || mergedChecking} onclick={() => removeMerged(p.id)}>{t('sidebar.remove')}</button>
                     <button disabled={mergedBusy} onclick={() => (mergedAsk = null)}>{t('sidebar.cancel')}</button>
                   </div>
                 </div>
@@ -1917,6 +1950,18 @@
   }
   .close-note {
     color: var(--muted);
+  }
+  .merged-ask .teardown {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 0;
+    font-size: 11px;
+    color: var(--fg-dim);
+  }
+  .merged-ask .teardown code {
+    word-break: break-all;
   }
   .merged-ask-actions .danger.strong {
     font-weight: 600;

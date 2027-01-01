@@ -215,7 +215,7 @@ func (s *Server) historyResume(p protocol.HistoryResumeParams) (protocol.Session
 	}
 	s.git[id] = g
 	s.mu.Unlock()
-	s.setPort(id, s.assignPort(proj.ID, id, s.repoConfig(proj).Ports))
+	s.setPorts(id, s.assignPorts(proj.ID, id, s.repoConfig(proj).Ports))
 	if e.Name != "" {
 		s.setName(id, e.Name)
 	}
