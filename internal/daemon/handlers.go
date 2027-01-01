@@ -233,6 +233,24 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			return nil, err
 		}
 		return s.configImport(p)
+	case protocol.MethodRoleList:
+		p, err := decode[protocol.RoleListParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.roleList(p)
+	case protocol.MethodRoleTrust:
+		p, err := decode[protocol.RoleTrustParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.roleTrust(p)
+	case protocol.MethodRoleRetry:
+		p, err := decode[protocol.RoleRetryParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return struct{}{}, s.roleRetry(p)
 	case protocol.MethodLearningDecide:
 		p, err := decode[protocol.LearningDecideParams](req.Params)
 		if err != nil {

@@ -146,6 +146,12 @@ const (
 	LearningTopicTitle       = "learning.topicTitle"    // %s: project
 	LearningTopicDescription = "learning.topicDescription"
 	LearningTopicIntro       = "learning.topicIntro"
+	// Roles (internal/daemon/roles.go).
+	RoleLearningNotifyPending = "role.learningNotifyPending" // %s: role, %d: how many
+	RoleLearningNotifyAuto    = "role.learningNotifyAuto"    // %d: how many, %s: role
+	RoleNotifyGaveUp          = "role.notifyGaveUp"          // %s: role, %d: number, %d: attempts
+	RoleNotifyStartFailed     = "role.notifyStartFailed"     // %s: role, %d: number, %s: why
+	RoleNotifyStarted         = "role.notifyStarted"         // %s: role, %d: number
 
 	MenuPreferences  = "menu.preferences"
 	MenuCheckUpdates = "menu.checkUpdates"
@@ -211,6 +217,15 @@ var messages = map[string]map[Lang]string{
 	ReviewNotifyMergeFailed: {EN: "Could not merge pull request #%d: %s", ES: "No se pudo mergear el pull request #%d: %s"},
 	LearningNotifyPending: {EN: "The reviewer proposed %d learning(s) for the project's agents: accept or reject them in Settings › Agents",
 		ES: "El revisor propuso %d aprendizaje(s) para los agentes del proyecto: acéptalos o recházalos en Ajustes › Agentes"},
+	RoleLearningNotifyPending: {EN: "The %s role proposed %d learning(s) for the project's agents: accept or reject them in Settings › Agents",
+		ES: "El rol %s propuso %d aprendizaje(s) para los agentes del proyecto: acéptalos o recházalos en Ajustes › Agentes"},
+	RoleLearningNotifyAuto: {EN: "%d new learning(s) from the %s role: new sessions of the project receive them",
+		ES: "%d aprendizaje(s) nuevo(s) del rol %s: las sesiones nuevas del proyecto los reciben"},
+	RoleNotifyGaveUp: {EN: "The %s role gave up on pull request #%d after %d attempt(s): look at it yourself",
+		ES: "El rol %s se rindió en el pull request #%d después de %d intento(s): míralo tú"},
+	RoleNotifyStartFailed: {EN: "Could not start the %s role on pull request #%d: %s",
+		ES: "No se pudo lanzar el rol %s en el pull request #%d: %s"},
+	RoleNotifyStarted: {EN: "The %s role is working on pull request #%d", ES: "El rol %s está trabajando en el pull request #%d"},
 	LearningNotifyAuto: {EN: "%d new learning(s) from the reviewer: new sessions of the project receive them",
 		ES: "%d aprendizaje(s) nuevo(s) del revisor: las sesiones nuevas del proyecto los reciben"},
 	LearningTopicTitle: {EN: "Learnings from reviews (%s)", ES: "Aprendizajes de las revisiones (%s)"},

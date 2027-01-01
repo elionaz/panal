@@ -28,6 +28,8 @@ type trustEntry struct {
 	// Setup is the sha256 of the trusted command (the file keeps no
 	// commands, only what they were).
 	Setup string `json:"setup"`
+	// Roles is the RolesDigest of the trusted roles.
+	Roles string `json:"roles,omitempty"`
 }
 
 // OpenTrust uses the file at path (created on the first Allow).
@@ -52,15 +54,24 @@ func (t *Trust) load() ([]trustEntry, error) {
 
 // Allowed reports whether cmd is the setup command trusted for repo.
 func (t *Trust) Allowed(repo, cmd string) bool {
+	return t.has(repo, func(e trustEntry) bool { return e.Setup == digest(cmd) })
+}
+
+// AllowedRoles reports whether the roles with RolesDigest d are trusted
+// for repo.
+func (t *Trust) AllowedRoles(repo, d string) bool {
+	return d != "" && t.has(repo, func(e trustEntry) bool { return e.Roles == d })
+}
+
+func (t *Trust) has(repo string, ok func(trustEntry) bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	list, err := t.load()
 	if err != nil {
 		return false
 	}
-	d := digest(cmd)
 	for _, e := range list {
-		if e.Repo == repo && e.Setup == d {
+		if e.Repo == repo && ok(e) {
 			return true
 		}
 	}
@@ -70,6 +81,16 @@ func (t *Trust) Allowed(repo, cmd string) bool {
 // Allow trusts cmd as repo's setup command (replacing what was trusted
 // for it before).
 func (t *Trust) Allow(repo, cmd string) error {
+	return t.set(repo, func(e *trustEntry) { e.Setup = digest(cmd) })
+}
+
+// AllowRoles trusts the roles with RolesDigest d for repo (replacing
+// the roles trusted for it before; its setup command stays trusted).
+func (t *Trust) AllowRoles(repo, d string) error {
+	return t.set(repo, func(e *trustEntry) { e.Roles = d })
+}
+
+func (t *Trust) set(repo string, change func(*trustEntry)) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	list, err := t.load()
@@ -77,12 +98,16 @@ func (t *Trust) Allow(repo, cmd string) error {
 		return err
 	}
 	out := list[:0]
-	for _, e := range list {
-		if e.Repo != repo {
-			out = append(out, e)
+	e := trustEntry{Repo: repo}
+	for _, x := range list {
+		if x.Repo == repo {
+			e = x
+		} else {
+			out = append(out, x)
 		}
 	}
-	out = append(out, trustEntry{Repo: repo, Setup: digest(cmd)})
+	change(&e)
+	out = append(out, e)
 	data, err := fileformat.EncodeList("trusted", TrustFormat, out)
 	if err != nil {
 		return err

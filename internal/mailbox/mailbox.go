@@ -33,6 +33,10 @@ const (
 // app, a terminal outside panal).
 const User = "user"
 
+// Panal: a message panal itself sent (a role's task, docs/roles.md);
+// FromName says for what.
+const Panal = "panal"
+
 // Message is one message from a session (or the user) to another session.
 type Message struct {
 	ID        int    `json:"id"`
@@ -332,6 +336,9 @@ func (s *Store) saveLocked() error {
 func (m Message) Sender() string {
 	if m.From == User {
 		return "the user (panal app)"
+	}
+	if m.From == Panal {
+		return "panal (" + m.FromName + ")"
 	}
 	if m.FromName != "" {
 		return m.FromName + " (" + m.From + ")"

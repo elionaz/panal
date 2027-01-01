@@ -118,6 +118,11 @@ Usage:
                 [--merge on|off] [--learnings approve|auto|off] [--fix off|ask|auto]
                 [--fix-agent P|author] [--block on|off]   the reviewer's general settings (projects follow them
                                       unless they set their own)
+  panal role list [--json] <project>   the project's roles (.panal.yaml), whether trusted, their runs
+  panal role trust <project>       trust the roles now in the project's .panal.yaml (they run)
+  panal role retry <project> <number> <role>   run a role again on a pull request where it gave up
+  panal role done --summary TEXT [--learning T]... [--topic git|code]
+                                      a role's last step (inside the session doing it)
   panal learnings [list] [--all] [--json] [project]   lessons reviewers proposed (pending ones;
                                       --all: every state)
   panal learnings accept [--text T] <id> | reject <id> | rm <id>
@@ -269,6 +274,8 @@ func run(args []string) error {
 		return cmdReview(ctx, c, rest)
 	case "learnings", "learning":
 		return cmdLearnings(ctx, c, rest)
+	case "role", "roles":
+		return cmdRole(ctx, c, rest)
 	case "kill":
 		if len(rest) != 1 {
 			return errors.New("usage: panal kill <sessionId>")

@@ -435,6 +435,13 @@ func (s *Server) watchReviewer(id string, sess *session.Session) {
 
 // handleReview serves review.submit (it needs the caller).
 func (s *Server) handleReview(conn net.Conn, req protocol.Request) (any, error) {
+	if req.Method == protocol.MethodRoleDone {
+		p, err := decode[protocol.RoleDoneParams](req.Params)
+		if err != nil {
+			return nil, err
+		}
+		return s.roleDone(s.callerSession(conn, req), p)
+	}
 	p, err := decode[protocol.ReviewSubmitParams](req.Params)
 	if err != nil {
 		return nil, err
