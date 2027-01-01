@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-31
+
 ### Added
 
 - **Flow gates**, so nothing is merged or released ahead of panal's reviewer:
@@ -1009,7 +1011,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/elionaz/panal/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/elionaz/panal/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/elionaz/panal/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/elionaz/panal/compare/v1.11.0...v1.12.0
