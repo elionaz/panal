@@ -8,6 +8,8 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+## [1.16.0] - 2027-01-01
+
 ### Added
 
 - **Roles** ([docs/roles.md](docs/roles.md)): agents with a fixed task that panal sets to work by
@@ -1025,7 +1027,8 @@ First public release: a macOS desktop app (universal: Apple Silicon and Intel, m
   `.zip` downloads, CLI archives for macOS and Linux, and a Homebrew cask
   (`brew install --cask elionaz/tap/agenterm`).
 
-[Unreleased]: https://github.com/elionaz/panal/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/elionaz/panal/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/elionaz/panal/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/elionaz/panal/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/elionaz/panal/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/elionaz/panal/compare/v1.12.0...v1.13.0
