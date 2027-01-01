@@ -45,31 +45,35 @@ func TestRoleRunStale(t *testing.T) {
 	own := protocol.RoleRun{State: protocol.RoleRunRunning, Own: true, SessionID: "s", Key: "a", At: now}
 	sent := own
 	sent.Own = false
+	merged := sent
+	merged.On = repoconfig.OnPRMerged
 	spawning := own
 	spawning.SessionID = ""
 	cases := []struct {
 		name string
 		run  protocol.RoleRun
 		sess sessState
-		key  string
+		open bool
 		now  time.Time
 		want bool
 	}{
-		{"own, working", own, sessLive, "a", now, false},
-		{"own, session gone", own, sessEnded, "a", now, true},
-		{"own, new head: its own pushes", own, sessLive, "b", now, false},
-		{"message, working", sent, sessLive, "a", now, false},
-		{"message, session gone", sent, sessEnded, "a", now, true},
-		{"message, pull request moved on", sent, sessLive, "b", now, true},
-		{"spawning", spawning, sessUnknown, "a", now.Add(time.Minute), false},
-		{"never started", spawning, sessUnknown, "a", now.Add(roleSpawnGrace + time.Second), true},
+		{"own, working", own, sessLive, true, now, false},
+		{"own, session gone", own, sessEnded, true, now, true},
+		{"own, pull request closed: it ends with its session", own, sessLive, false, now, false},
+		{"message, working", sent, sessLive, true, now, false},
+		{"message, session gone", sent, sessEnded, true, now, true},
+		{"message, pull request closed", sent, sessLive, false, now, true},
+		{"message, too long", sent, sessLive, true, now.Add(roleMessageMax + time.Second), true},
+		{"message after merge (pr-merged)", merged, sessLive, false, now, false},
+		{"spawning", spawning, sessUnknown, true, now.Add(time.Minute), false},
+		{"never started", spawning, sessUnknown, true, now.Add(roleSpawnGrace + time.Second), true},
 		// Its id is given before the session starts: not found yet.
-		{"starting", own, sessUnknown, "a", now.Add(time.Second), false},
-		{"removed long ago", own, sessUnknown, "a", now.Add(roleSpawnGrace + time.Second), true},
-		{"done", protocol.RoleRun{State: protocol.RoleRunDone, SessionID: "s"}, sessEnded, "a", now, false},
+		{"starting", own, sessUnknown, true, now.Add(time.Second), false},
+		{"removed long ago", own, sessUnknown, true, now.Add(roleSpawnGrace + time.Second), true},
+		{"done", protocol.RoleRun{State: protocol.RoleRunDone, SessionID: "s"}, sessEnded, true, now, false},
 	}
 	for _, c := range cases {
-		if got := roleRunStale(c.run, c.sess, c.key, c.now) != ""; got != c.want {
+		if got := roleRunStale(c.run, c.sess, c.open, c.now) != ""; got != c.want {
 			t.Errorf("%s: stale = %v, want %v", c.name, got, c.want)
 		}
 	}

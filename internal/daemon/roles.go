@@ -43,6 +43,9 @@ const roleTO = 2 * time.Minute
 // roleSpawnGrace: how long a run may wait for its session to be known.
 const roleSpawnGrace = 2 * time.Minute
 
+// roleMessageMax: how long a task sent as a message may go unreported.
+const roleMessageMax = 6 * time.Hour
+
 // sessState is what roleRunStale knows of a run's session.
 type sessState int
 
@@ -168,14 +171,17 @@ func gaveUpOn(r repoconfig.Role, runs []protocol.RoleRun, key string) bool {
 // roleRunStale: why a running run is over though it never reported ("":
 // it is not). sess: its session's state (sessLive, sessEnded, or
 // sessUnknown: not found, as in the moment between its id being given and
-// the session starting, or once it was removed); key: its role's moment on
-// the pull request now. A run whose session is gone ended without reporting
+// the session starting, or once it was removed); open: its pull request
+// is still listed open. A run whose session is gone ended without reporting
 // (a role's own session exited, was closed, or died with the daemon; the
-// session a message went to is gone); one sent as a message also ends
-// when the pull request moved on (its moment's key changed or went).
+// session a message went to is gone). One sent as a message also ends when
+// its pull request is no longer open, or after roleMessageMax: that
+// session is the user's and may never get to it. A new head does not end
+// it: the task says to push before reporting, so the session's own push
+// moves the head (and the checks) first.
 // Before its session is known (spawning), a run is left alone for
 // roleSpawnGrace.
-func roleRunStale(run protocol.RoleRun, sess sessState, key string, now time.Time) string {
+func roleRunStale(run protocol.RoleRun, sess sessState, open bool, now time.Time) string {
 	if run.State != protocol.RoleRunRunning {
 		return ""
 	}
@@ -191,8 +197,11 @@ func roleRunStale(run protocol.RoleRun, sess sessState, key string, now time.Tim
 	if sess == sessEnded {
 		return "it ended without reporting (panal role done)"
 	}
-	if !run.Own && key != run.Key {
-		return "no report before the pull request moved on"
+	if !run.Own && !open && run.On != repoconfig.OnPRMerged {
+		return "the pull request closed before a report"
+	}
+	if !run.Own && now.Sub(run.At) > roleMessageMax {
+		return "no report in time"
 	}
 	return ""
 }
@@ -305,13 +314,14 @@ func (s *Server) roleProject(ctx context.Context, proj project.Project, roles []
 	for _, it := range res.Recent {
 		items = append(items, cand{it, true})
 	}
-	s.roleReap(proj, roles, func(number int) (protocol.ForgeProjectItem, bool, bool) {
+	s.roleReap(proj, func(number int) bool {
 		for _, c := range items {
-			if c.it.PR.Number == number && c.it.Repo == "" {
-				return c.it, c.merged, true
+			st := c.it.PR.State
+			if c.it.PR.Number == number && c.it.Repo == "" && !c.merged && (st == forge.StateOpen || st == forge.StateDraft) {
+				return true
 			}
 		}
-		return protocol.ForgeProjectItem{}, false, false
+		return false
 	})
 	for _, r := range roles {
 		for _, c := range items {
@@ -380,12 +390,8 @@ func (s *Server) roleBusy(projectID string, number int) bool {
 
 // roleReap ends proj's running runs that are over without a report
 // (roleRunStale), so they count as a failed attempt and do not block the
-// role. itemOf finds a pull request among the project's lists.
-func (s *Server) roleReap(proj project.Project, roles []repoconfig.Role, itemOf func(int) (protocol.ForgeProjectItem, bool, bool)) {
-	byName := map[string]repoconfig.Role{}
-	for _, r := range roles {
-		byName[r.Name] = r
-	}
+// role. open: a pull request is listed open.
+func (s *Server) roleReap(proj project.Project, open func(int) bool) {
 	s.roles.mu.Lock()
 	var check []protocol.RoleRun
 	for _, r := range s.roles.Runs {
@@ -396,17 +402,11 @@ func (s *Server) roleReap(proj project.Project, roles []repoconfig.Role, itemOf 
 	s.roles.mu.Unlock()
 	now := time.Now().UTC()
 	for _, run := range check {
-		key := run.Key // not listed any more: only a gone session ends it
-		if it, merged, ok := itemOf(run.Number); ok {
-			if r, ok := byName[run.Role]; ok {
-				key = roleMoment(r, it, merged)
-			}
-		}
 		st := sessUnknown
 		if run.SessionID != "" {
 			st = s.sessStateOf(run.SessionID)
 		}
-		why := roleRunStale(run, st, key, now)
+		why := roleRunStale(run, st, open(run.Number), now)
 		if why == "" {
 			continue
 		}

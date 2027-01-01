@@ -102,7 +102,8 @@ panal role done --summary "<qué hizo>" [--learning "<una regla para que no vuel
 Después de sus `attempts` en un pull request, el rol se detiene ahí si su momento sigue y no está
 resuelto (el CI falla en un commit que no arregló, o su último intento falló). Un intento falla
 cuando su agente no pudo arrancar, o terminó sin `panal role done` (su sesión salió o se cerró, o la
-sesión a la que fue el mensaje ya no está o el pull request avanzó antes). Un rol que hizo su tarea
+sesión a la que fue el mensaje ya no está, el pull request se cerró antes, o pasaron 6 horas sin
+reporte; que su propio push mueva el head no lo termina). Un rol que hizo su tarea
 no se rinde porque su momento siga (un pull request de `pr-opened` sigue abierto). Entonces panal te
 avisa, el pull request aparece en **Needs me** como uno por arreglar
 (*ci-fixer se rindió*; su marca en el sidebar también lo dice) y Ajustes muestra las corridas con

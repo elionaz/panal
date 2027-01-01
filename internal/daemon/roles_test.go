@@ -38,12 +38,14 @@ esac
 	t.Cleanup(func() { testExtraPath.Store("") })
 }
 
+const rolePollTest = 30 * time.Millisecond
+
 func TestRoles(t *testing.T) {
 	cli := panalCLI(t)
 	defer daemon.SetReviewCloseDelay(50 * time.Millisecond)()
 	defer daemon.SetProjectPRPoll(50 * time.Millisecond)()
 	defer daemon.SetReviewPoll(time.Hour)()
-	defer daemon.SetRolePoll(30 * time.Millisecond)()
+	defer daemon.SetRolePoll(rolePollTest)()
 	c, p, stop := startDaemon(t)
 	defer stop()
 	ctx := ctxLong(t) // a review, then several role sessions: over 10s under load
@@ -52,12 +54,17 @@ func TestRoles(t *testing.T) {
 	}
 	approve := cli + " review submit --verdict approve --summary ok; sleep 30"
 	done := cli + " role done --summary 'fixed the build' --learning 'Run gofmt -l . before every push' --topic code; sleep 30"
+	goFile := filepath.Join(t.TempDir(), "go")
+	wait := "while [ ! -f " + goFile + " ]; do sleep 0.05; done; " + cli + " role done --summary 'pushed the fix'; sleep 30"
 	if err := os.WriteFile(p.Profiles(), []byte(testProfiles+`- id: approver
   cmd: /usr/bin/env
   args: ["sh", "-c", "`+approve+`"]
 - id: roler
   cmd: /usr/bin/env
   args: ["sh", "-c", "`+done+`"]
+- id: waiter
+  cmd: /usr/bin/env
+  args: ["sh", "-c", "`+wait+`"]
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -213,6 +220,37 @@ func TestRoles(t *testing.T) {
 	if r := mustRoles(t, c); len(r) != 2 || r[0].State != protocol.RoleRunFailed || !strings.Contains(r[0].Error, "without reporting") {
 		t.Fatalf("runs after the session went: %+v", r)
 	}
+
+	// Again, to a session that pushes before it reports: the head moves
+	// (its push) and panal sees it before the report, which still lands.
+	waiter, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "waiter", WorktreeID: sess.WorktreeID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RoleRetry(ctx, protocol.RoleRetryParams{ProjectID: "app", Number: 20, Role: "ci-fixer"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the task to the waiter", func() bool {
+		r := mustRoles(t, c)
+		return len(r) > 0 && r[0].State == protocol.RoleRunRunning && r[0].SessionID == waiter.ID
+	})
+	pushed := strings.Repeat("b", 40)
+	rolesGH(t, pushed)
+	waitFor(t, "the new head", func() bool { return item().PR.HeadSHA == pushed })
+	time.Sleep(20 * rolePollTest) // ticks that see the new head
+	if r := mustRoles(t, c); r[0].State != protocol.RoleRunRunning {
+		t.Fatalf("the head moved, the run ended: %+v", r[0])
+	}
+	if err := os.WriteFile(goFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the waiter's report", func() bool {
+		r := mustRoles(t, c)
+		return r[0].State == protocol.RoleRunDone && r[0].Summary == "pushed the fix" && r[0].SessionID == waiter.ID
+	})
+	// The check fails at the new head too: that moment is not handled and
+	// its one attempt is used, so now it gave up.
+	waitFor(t, "gave up at the new head", func() bool { ir := ciFixer(); return ir.GaveUp && ir.Used == 1 })
 	for _, r := range mustRoles(t, c) {
 		if r.Role == "greeter" {
 			t.Fatalf("the greeter ran: %+v", r)
