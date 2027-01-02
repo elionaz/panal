@@ -658,9 +658,11 @@ func (s *Server) publishState(id, projectName, profileID string, c status.Change
 	}
 	ev.AttentionKind, ev.AttentionMessage, ev.AttentionAt, ev.Unread = attentionFields(c.Attention)
 	ev.Live = timersInfo(c.Timers)
-	// Working again (codex has no turn-start event) or gone: the last
-	// reply's commands are stale.
-	if (c.To == status.Running && c.From != status.Running) || c.To == status.Exited {
+	// Reported working again (a hook's running event) or gone: the last
+	// reply's commands are stale. Not on heuristic output: a redraw or a
+	// keystroke in a TUI (codex) flips it to running without a new turn;
+	// there a submitted prompt clears them (see the attach input loop).
+	if (c.To == status.Running && c.From != status.Running && c.Source == status.SourceEvent) || c.To == status.Exited {
 		s.setCommands(id, nil)
 	}
 	if c.To == status.Exited {

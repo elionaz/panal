@@ -1122,6 +1122,7 @@ func (s *Server) handleAttach(conn net.Conn, br *bufio.Reader, req protocol.Requ
 					// The user submitted a prompt (not a newline in a draft).
 					if draft, _ := sess.Draft(); !draft {
 						s.userActed(sess.ID)
+						s.setCommands(sess.ID, nil) // a new turn: the last reply's are stale
 					}
 				}
 			case protocol.FrameResize:

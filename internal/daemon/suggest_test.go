@@ -149,3 +149,63 @@ func TestShellBusy(t *testing.T) {
 		t.Fatal("agent busy")
 	}
 }
+
+// In a heuristic session (codex's status), terminal output flips it to
+// running without a new turn: a keystroke echoed or a redraw keeps the
+// commands; a prompt the user submits (Enter) drops them.
+func TestSuggestedCommandsHeuristic(t *testing.T) {
+	c, _, _ := startDaemon(t)
+	ctx := ctxT(t)
+	proj, err := c.ProjectAdd(ctx, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	evc := eventStream(t, c, protocol.ClientUI)
+	sess, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := c.Attach(ctx, sess.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	go func() {
+		for {
+			if _, err := st.Recv(); err != nil {
+				return
+			}
+		}
+	}()
+	if err := st.Input([]byte("echo ready-$((40+2))\r")); err != nil {
+		t.Fatal(err)
+	}
+	waitTail(t, c, sess.ID, "ready-42")
+	waitFor(t, "idle", func() bool { return findSession(t, c, sess.ID).State == "idle" })
+
+	want := []string{"npm test"}
+	if _, err := c.NotifyEvent(ctx, protocol.NotifyParams{SessionID: sess.ID, State: "idle", Kind: "done", Commands: want}); err != nil {
+		t.Fatal(err)
+	}
+	waitEvent(t, evc, "commands", func(e protocol.Event) bool {
+		return e.SessionID == sess.ID && e.Type == protocol.EventSessionCommands && slices.Equal(e.Commands, want)
+	})
+	// A keystroke echoed: running by output, then idle again.
+	if err := st.Input([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	waitEvent(t, evc, "running by output", func(e protocol.Event) bool {
+		return e.SessionID == sess.ID && e.Type == protocol.EventSessionState && e.State == "running" && e.Source == "heuristic"
+	})
+	waitFor(t, "idle again", func() bool { return findSession(t, c, sess.ID).State == "idle" })
+	if got := findSession(t, c, sess.ID).Commands; !slices.Equal(got, want) {
+		t.Fatalf("after output: %q", got)
+	}
+	// Enter submits the line: a new turn.
+	if err := st.Input([]byte("\r")); err != nil {
+		t.Fatal(err)
+	}
+	waitEvent(t, evc, "cleared by a submit", func(e protocol.Event) bool {
+		return e.SessionID == sess.ID && e.Type == protocol.EventSessionCommands && e.Commands == nil
+	})
+}

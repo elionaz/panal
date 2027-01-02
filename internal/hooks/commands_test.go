@@ -36,6 +36,8 @@ func TestShellBlocks(t *testing.T) {
 		"```\ninternal/daemon/suggest.go\ninternal/hooks/commands.go\n```",
 		"```\nerror: something failed\n```",
 		"```\nDone.\n```",
+		"```\n12 passed, 3 failed\n```",
+		"```\n3 files changed, 10 insertions(+), 2 deletions(-)\n```",
 	} {
 		if got := ShellBlocks(md); got != nil {
 			t.Errorf("%q = %q, want none", md, got)
@@ -44,6 +46,13 @@ func TestShellBlocks(t *testing.T) {
 	// Bare words, ./scripts and .sh files still are.
 	if got := ShellBlocks("```\nmake\n./run\nscripts/build.sh\n```"); !reflect.DeepEqual(got, []string{"make\n./run\nscripts/build.sh"}) {
 		t.Errorf("bare commands = %q", got)
+	}
+	// pass and info are commands; a "$ " line inside a script isn't a prompt.
+	if got := ShellBlocks("```\npass show github\ninfo ls\n```"); !reflect.DeepEqual(got, []string{"pass show github\ninfo ls"}) {
+		t.Errorf("pass/info = %q", got)
+	}
+	if got := ShellBlocks("```bash\ncat <<EOF\n$ not a prompt\nEOF\n```"); !reflect.DeepEqual(got, []string{"cat <<EOF\n$ not a prompt\nEOF"}) {
+		t.Errorf("heredoc = %q", got)
 	}
 	// A prompt in a shell-tagged (or untagged) block is a transcript: the
 	// prompt goes, the output lines too.

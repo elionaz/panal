@@ -217,7 +217,8 @@ cinco aparecen en una franja sobre la terminal del agente, **Para correr**:
   `git reset --hard`, un `DROP TABLE`, `curl … | sh`) se ven en ámbar. Es solo un aviso: panal no
   ejecuta nada.
 
-La franja se va cuando el agente vuelve a trabajar o termina la sesión, y no se guarda si el daemon
+La franja se va cuando empieza un turno nuevo (los hooks del agente avisan que trabaja, o tú o un
+mensaje le mandan un prompt) o termina la sesión, y no se guarda si el daemon
 se reinicia; una respuesta nueva la vuelve a mostrar aunque la hayas ocultado con **×**. Con cualquier agente, selecciona texto en su terminal: **Pegar en shell** aparece en la
 esquina de la terminal, o usa ⌘⇧Enter (Ctrl+Shift+Enter en Linux); se quitan los prompts (`$ `,
 `❯ `) y la sangría de la pantalla del agente. Se apaga con `ui.suggest_commands: false` (Ajustes →

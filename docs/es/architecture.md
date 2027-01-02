@@ -106,7 +106,8 @@ Algunos parámetros:
   `notify --from-hook`): el id de sesión propio del agente, que se guarda para reanudar. Sin
   `state` ni `activity` solo se guarda eso. Con `kind: done` acepta también `commands`: los
   bloques de shell de la última respuesta del agente (la franja *Para correr* de la app), que se
-  guardan en memoria hasta que la sesión vuelve a `running` (un turno nuevo) o termina; como mucho
+  guardan en memoria hasta un turno nuevo (un evento
+  `running`, no salida heurística; o un prompt enviado) o el fin de la sesión; como mucho
   5, ninguno de más de 4 KiB. La info de la
   sesión los trae en `commands`; las shells añaden `busy` (un comando tiene el primer plano de la
   terminal) y `draft` (texto escrito en el prompt sin Enter).

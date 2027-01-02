@@ -213,7 +213,8 @@ five show in a strip above the agent's terminal, **To run**:
 - Commands worth a second look (`rm -rf`, `sudo`, `git push --force`, `git reset --hard`, a
   `DROP TABLE`, `curl … | sh`) are shown in amber. Only a warning: panal runs nothing.
 
-The strip goes away when the agent starts working again or the session ends, and isn't kept across
+The strip goes away when a new turn starts (the agent's hooks report it working, or you or a
+message send it a prompt) or the session ends, and isn't kept across
 a daemon restart; a new reply shows it again even after **×**. For any agent, select text in its terminal: **Paste in shell** shows in the terminal's
 corner, or press ⌘⇧Enter (Ctrl+Shift+Enter on Linux); prompts (`$ `, `❯ `) and the indent of the
 agent's screen are dropped. Turn the strip off with `ui.suggest_commands: false` (Settings →

@@ -144,21 +144,24 @@ func cutPrompt(l string) (string, bool) {
 	return "", false
 }
 
-// hasPrompt: some line of the block starts with a prompt (a transcript,
-// whatever its tag).
+// hasPrompt: the block's first line starts with a prompt (a transcript,
+// whatever its tag). A prompt-like line further down (inside a
+// multi-line string, say) doesn't make one.
 func hasPrompt(body []string) bool {
 	for _, l := range body {
-		if _, ok := cutPrompt(l); ok {
-			return true
+		if strings.TrimSpace(l) == "" {
+			continue
 		}
+		_, ok := cutPrompt(l)
+		return ok
 	}
 	return false
 }
 
 // outputWords start lines of command output, not commands (go test's
 // "ok"/"PASS", log levels…).
-var outputWords = map[string]bool{"ok": true, "pass": true, "fail": true, "error": true, "warning": true, "warn": true,
-	"info": true, "debug": true, "done": true, "note": true, "total": true}
+var outputWords = map[string]bool{"ok": true, "fail": true, "error": true, "warning": true, "warn": true,
+	"debug": true, "done": true, "note": true, "total": true}
 
 var (
 	// yamlKey: "key: value" or "key:" (and "- item" lists).
@@ -166,9 +169,10 @@ var (
 	// codeStart: lines that open source code rather than a command.
 	codeStart = regexp.MustCompile(`^\s*(func|package|import|from|const|let|var|def|class|return|if|for|while|type|interface|export|#include|public|private|fn|use)\b`)
 	// cmdStart: a command word: a lowercase name, a path (./x, ~/x, /x)
-	// or an assignment (FOO=1 cmd); or a comment. Capitalized first words
-	// are prose or output ("All 12 tests passed", "PASS").
-	cmdStart = regexp.MustCompile(`^\s*(#|[A-Za-z_][\w-]*=\S*\s|(\.{1,2}/|~/|/)?[a-z0-9_][\w.+/-]*(\s|$))`)
+	// or an assignment (FOO=1 cmd); or a comment. Capitalized or numeric
+	// first words are prose or output ("All 12 tests passed", "PASS",
+	// "3 files changed").
+	cmdStart = regexp.MustCompile(`^\s*(#|[A-Za-z_][\w-]*=\S*\s|(\.{1,2}/|~/|/)?[a-z_][\w.+/-]*(\s|$))`)
 )
 
 // looksLikeCommand reports whether an untagged block's line reads as a
