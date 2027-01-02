@@ -181,6 +181,21 @@ export const en = {
   // Terminal (terminals.ts).
   'term.exited': '[process exited · code {code}]',
   'term.disconnected': '[disconnected: {msg}]',
+  'suggest.title': 'To run',
+  'suggest.hint': 'Shell commands from the agent\'s last reply. "Paste in shell" types one at the prompt of a shell in the same folder (opening one if needed); you press Enter.',
+  'suggest.paste': 'Paste in shell',
+  'suggest.pasteHint': 'Type it at the prompt of a shell in this folder, without running it: you review it and press Enter',
+  'suggest.copy': 'Copy',
+  'suggest.copied': 'Copied',
+  'suggest.dismiss': 'Hide until the next reply',
+  'suggest.risk': 'Look twice: {what}',
+  'suggest.moreLines': { one: '+{n} line', other: '+{n} lines' },
+  'suggest.pasteSelection': 'Paste in shell',
+  'suggest.pasteSelectionHint': 'Type the selection at the prompt of a shell in this folder, without running it ({keys})',
+  'suggest.noMultiline': "That shell can't take several lines without running them: copied to the clipboard instead.",
+  'suggest.noShell': "Couldn't reach a shell in this folder: copied to the clipboard instead.",
+  'settings.suggest': 'Commands to run',
+  'settings.suggestHelp': 'Show the shell commands of an agent\'s last reply above its terminal, to paste into a shell session (ui.suggest_commands). Selecting text in an agent\'s terminal offers it too.',
 
   // Split panes and terminal search.
   'panes.max': 'At most {n} panes: close one first (⌘W).',

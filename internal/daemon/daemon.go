@@ -115,7 +115,10 @@ type Server struct {
 	names   map[string]string
 	models  map[string]string         // the agents' models (model.go), same lock
 	usage   map[string]protocol.Usage // what the agents reported of their usage (usage.go), same lock
-	usageAt map[string]time.Time      // when s.usage[id] was last written to sessions.json, same lock
+	// suggest: the shell commands each agent's last turn handed the user
+	// (suggest.go), same lock.
+	suggest map[string][]string
+	usageAt map[string]time.Time // when s.usage[id] was last written to sessions.json, same lock
 	// modelLists caches what each agent said of its models (models.go).
 	modelLists modelCache
 	// sessionKey signs each session's PANAL_SESSION_PROOF (proof.go).
@@ -227,6 +230,7 @@ func New(cfg Config) (*Server, error) {
 		names:    make(map[string]string),
 		models:   make(map[string]string),
 		usage:    make(map[string]protocol.Usage),
+		suggest:  make(map[string][]string),
 		usageAt:  make(map[string]time.Time),
 		ports:    make(map[string]sessPorts),
 		stopped:  make(map[string]bool),
@@ -517,6 +521,11 @@ func (s *Server) sessionInfo(sess *session.Session) protocol.SessionInfo {
 	info.MsgHold = s.msgHold(sess.ID)
 	info.BrowserURL = s.browserURL(sess.ID)
 	info.Model = s.sessionModel(sess.ID)
+	info.Commands = s.sessionCommands(sess.ID)
+	if sess.ProfileID == "shell" {
+		info.Busy = sess.Busy()
+		info.Draft, _ = sess.Draft()
+	}
 	info.Usage = s.sessionUsage(sess.ID)
 	info.Stopped, info.ContinuedFrom = s.lineage(sess.ID)
 	info.Origin = s.sessionOrigin(sess.ID)
@@ -649,6 +658,13 @@ func (s *Server) publishState(id, projectName, profileID string, c status.Change
 	}
 	ev.AttentionKind, ev.AttentionMessage, ev.AttentionAt, ev.Unread = attentionFields(c.Attention)
 	ev.Live = timersInfo(c.Timers)
+	// Reported working again (a hook's running event) or gone: the last
+	// reply's commands are stale. Not on heuristic output: a redraw or a
+	// keystroke in a TUI (codex) flips it to running without a new turn;
+	// there a submitted prompt clears them (see the attach input loop).
+	if (c.To == status.Running && c.From != status.Running && c.Source == status.SourceEvent) || c.To == status.Exited {
+		s.setCommands(id, nil)
+	}
 	if c.To == status.Exited {
 		code := c.ExitCode
 		ev.ExitCode = &code

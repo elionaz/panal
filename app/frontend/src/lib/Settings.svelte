@@ -334,6 +334,21 @@
   let messagesOn = $state(true)
   let autoDeliver = $state(false)
   let messagesError = $state<string | null>(null)
+  /** ui.suggestCommands (saved right away). */
+  let suggestOn = $state(true)
+  let suggestError = $state<string | null>(null)
+  async function saveSuggest(on: boolean) {
+    const prev = suggestOn
+    suggestOn = on
+    suggestError = null
+    try {
+      onSettings?.(await api.saveSettings({ ui: { suggestCommands: on } }))
+    } catch (e) {
+      suggestOn = prev
+      suggestError = errorMessage(e)
+    }
+  }
+
   async function saveMessages(on: boolean, auto: boolean) {
     const prev = { on: messagesOn, auto: autoDeliver }
     messagesOn = on
@@ -935,6 +950,7 @@
     restore = r === 'always' || r === 'never' ? r : 'ask'
     messagesOn = s.messages?.enabled ?? true
     autoDeliver = s.messages?.autoDeliver ?? true
+    suggestOn = s.ui?.suggestCommands ?? true
     browserCfg = s.browser ?? { enabled: true, headless: true, path: '' }
     mcpOn = s.mcp?.enabled ?? true
     usageOn = s.usage?.enabled ?? true
@@ -1187,6 +1203,14 @@
           </span>
         </label>
         {#if messagesError}<div class="error">{messagesError}</div>{/if}
+        <label class="check">
+          <input type="checkbox" checked={suggestOn} onchange={(e) => void saveSuggest(e.currentTarget.checked)} />
+          <span>
+            <b>{t('settings.suggest')}</b>
+            <em>{t('settings.suggestHelp')}</em>
+          </span>
+        </label>
+        {#if suggestError}<div class="error">{suggestError}</div>{/if}
         <label class="check">
           <input type="checkbox" checked={mcpOn} onchange={(e) => void saveMCP(e.currentTarget.checked)} />
           <span>

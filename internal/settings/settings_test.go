@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -373,5 +374,34 @@ func TestContextGuard(t *testing.T) {
 	}
 	if got, _ := Load(p); got.Usage.ContextGuard != ContextGuardOff || got.Usage.ContextThreshold != MaxContextThreshold {
 		t.Fatalf("saved %+v", got.Usage)
+	}
+}
+
+func TestSuggestCommandsSetting(t *testing.T) {
+	if !Defaults().UI.Suggest() {
+		t.Fatal("suggested commands off by default")
+	}
+	s, err := Parse([]byte("ui:\n  suggest_commands: false\n"))
+	if err != nil || s.UI.Suggest() || s.UI.Appearance != AppearanceSystem {
+		t.Fatalf("parse = %+v, %v", s.UI, err)
+	}
+	// A save that only sends the language (what the app does) keeps it.
+	if err := json.Unmarshal([]byte(`{"ui":{"language":"es"}}`), &s); err != nil || s.UI.Suggest() || s.UI.Language != "es" {
+		t.Fatalf("partial ui = %+v, %v", s.UI, err)
+	}
+	path := filepath.Join(t.TempDir(), "settings.yaml")
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := Load(path); err != nil || out.UI.Suggest() {
+		t.Fatalf("round trip = %+v, %v", out.UI, err)
+	}
+	on := true
+	s.UI.SuggestCommands = &on
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := Load(path); err != nil || !out.UI.Suggest() {
+		t.Fatalf("back on = %+v, %v", out.UI, err)
 	}
 }

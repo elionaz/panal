@@ -104,7 +104,13 @@ Algunos parámetros:
   con el error en sí). Solo para sesiones `suspended`.
 - `session.notify` acepta además `agent`, `agentSessionId` y `transcriptPath` (los envía
   `notify --from-hook`): el id de sesión propio del agente, que se guarda para reanudar. Sin
-  `state` ni `activity` solo se guarda eso.
+  `state` ni `activity` solo se guarda eso. Con `kind: done` acepta también `commands`: los
+  bloques de shell de la última respuesta del agente (la franja *Para correr* de la app), que se
+  guardan en memoria hasta un turno nuevo (un evento
+  `running`, no salida heurística; o un prompt enviado) o el fin de la sesión; como mucho
+  5, ninguno de más de 4 KiB. La info de la
+  sesión los trae en `commands`; las shells añaden `busy` (un comando tiene el primer plano de la
+  terminal) y `draft` (texto escrito en el prompt sin Enter).
 - Las sesiones suspendidas añaden `suspendedAt`, `resumeMode` (`agent` | `args` | `fresh`) y, tras
   un intento fallido, `resumeError` / `resumeErrorCode`.
 - `daemon.shutdown`: `{"force": false}` (sin parámetros = sin force); falla con un error que
@@ -153,6 +159,7 @@ JSON por línea.
 | `session.git` | nuevo resumen de git (`git`) |
 | `session.renamed` | cambió el nombre de la sesión (`sessionName`; ausente: vuelve al del perfil) |
 | `session.removed` | la sesión se quitó de la lista |
+| `session.commands` | cambiaron los comandos de shell de la última respuesta del agente (`commands`; ausente: se borraron) |
 | `message.changed` | se enviaron o entregaron mensajes de o para `sessionId` (en `projectId`); `msgPending` es cuántos esperan a esa sesión |
 | `worktree.changed` | cambió la lista de worktrees de un proyecto (`projectId`) |
 | `session.reordered` | se reordenaron las sesiones de `projectId` (`session.list` trae el orden nuevo) |

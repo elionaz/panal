@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"golang.org/x/sys/unix"
 
 	"github.com/elionaz/panal/internal/paths"
 	"github.com/elionaz/panal/internal/protocol"
@@ -537,6 +538,24 @@ func (s *Session) Alive() bool {
 	}
 	_, exited := s.ExitCode()
 	return !exited
+}
+
+// Busy reports whether another process group holds the terminal's
+// foreground: in a shell, a command is running (and input would go to it,
+// not to the prompt).
+func (s *Session) Busy() bool {
+	if !s.Alive() || s.ptmx == nil {
+		return false
+	}
+	raw, err := s.ptmx.SyscallConn() // not Fd(): that makes the PTY blocking
+	if err != nil {
+		return false
+	}
+	pg := 0
+	if cerr := raw.Control(func(fd uintptr) { pg, err = unix.IoctlGetInt(int(fd), unix.TIOCGPGRP) }); cerr != nil || err != nil {
+		return false
+	}
+	return pg > 0 && pg != s.Pid
 }
 
 // Suspended reports whether this is a restored session without a process

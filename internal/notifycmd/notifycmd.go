@@ -179,6 +179,10 @@ func runHook(agent, id, sock string, rest []string, stdin io.Reader, stdout io.W
 		p = protocol.NotifyParams{SessionID: id, State: string(ev.State), Kind: string(ev.Kind), Message: ev.Message,
 			Activity: ev.Activity, ActivityKind: ev.ActivityKind, ActivityTarget: ev.ActivityTarget, Turn: ev.Turn}
 	}
+	if ok && ev.Kind == status.KindDone {
+		// The commands of its last message, for the app to offer.
+		p.Commands = hooks.Commands(agent, payload)
+	}
 	if ref != "" {
 		p.Agent, p.AgentSessionID, p.TranscriptPath = agent, ref, transcript
 	}

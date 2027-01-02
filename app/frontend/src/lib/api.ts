@@ -122,6 +122,7 @@ export interface DaemonEvent extends Live {
     | 'message.changed'
     | 'profile.changed'
     | 'session.model'
+    | 'session.commands'
     | 'session.usage'
     | 'session.browser'
     | 'history.changed'
@@ -168,6 +169,8 @@ export interface DaemonEvent extends Live {
   msgHeld?: boolean
   /** session.model: the agent's model id. */
   model?: string
+  /** session.commands: the shell commands of the agent's last turn. */
+  commands?: string[]
   /** session.usage: what the agent reported of its usage. */
   usage?: Session['usage']
   /** session.state to exited: panal ended it (no failure). */

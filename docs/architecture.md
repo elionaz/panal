@@ -105,7 +105,10 @@ Some parameters:
   with the error itself). Only for `suspended` sessions.
 - `session.notify` also takes `agent`, `agentSessionId` and `transcriptPath` (sent by
   `notify --from-hook`): the agent's own session id, recorded for resuming. Without `state` and
-  `activity` only that is recorded.
+  `activity` only that is recorded. With `kind: done` it takes `commands` too: the shell blocks
+  of the agent's last reply (the app's *To run* strip), kept in memory until a new turn (a
+  `running` event, not heuristic output; or a prompt submitted to it) or the session's end; at most 5, none over 4 KiB. Session info has them as `commands`; shells add `busy` (a
+  command holds the terminal's foreground) and `draft` (text typed at the prompt without Enter).
 - Suspended sessions add `suspendedAt`, `resumeMode` (`agent` | `args` | `fresh`) and, after a
   failed attempt, `resumeError` / `resumeErrorCode`.
 - `daemon.shutdown`: `{"force": false}` (no params = no force); fails with an error listing the
@@ -155,6 +158,7 @@ JSON event per line.
 | `session.reordered` | the sessions of `projectId` were reordered (`session.list` has the new order) |
 | `project.changed` | the project list changed: added, removed, reordered, renamed or its badge changed |
 | `session.removed` | the session was removed from the list |
+| `session.commands` | the shell commands of the agent's last reply changed (`commands`; absent: cleared) |
 | `message.changed` | messages to or from `sessionId` (in `projectId`) were sent or delivered; `msgPending` is how many wait for it |
 | `worktree.changed` | a project's worktree list changed (`projectId`) |
 

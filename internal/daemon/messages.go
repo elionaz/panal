@@ -618,6 +618,9 @@ func (s *Server) typeLine(sess *session.Session, line string) error {
 		return errNudgeInterrupted
 	}
 	_, err := sess.Write([]byte("\r"))
+	if err == nil {
+		s.setCommands(sess.ID, nil) // the line starts a turn
+	}
 	return err
 }
 
