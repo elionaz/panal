@@ -337,7 +337,8 @@
 
   /** ui.suggestCommands: the strip of commands above an agent's terminal. */
   let suggestOn = $state(true)
-  /** Per session, the commands the user hid (until the next turn's). */
+  /** Per session, the commands the user hid (until its next
+   * session.commands event: a new reply shows again, even if the same). */
   let hiddenCommands = $state<Record<string, string>>({})
   const shownCommands = $derived(
     suggestOn && selected && view === 'terminal' && selected.state !== 'exited' && selected.commands?.length &&
@@ -1123,6 +1124,11 @@
         break
       case 'session.commands':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, commands: ev.commands } : s))
+        // A new reply (or a cleared strip): what was hidden was the last one.
+        if (ev.sessionId && ev.sessionId in hiddenCommands) {
+          const { [ev.sessionId]: _, ...rest } = hiddenCommands
+          hiddenCommands = rest
+        }
         break
       case 'session.model':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, model: ev.model } : s))

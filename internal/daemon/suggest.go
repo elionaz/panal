@@ -18,9 +18,22 @@ func (s *Server) sessionCommands(id string) []string {
 	return slices.Clone(s.suggest[id])
 }
 
+// Suggestion limits (what hooks.ShellBlocks applies, for any client).
+const (
+	maxCommands     = 5
+	maxCommandBytes = 4 << 10
+)
+
 // setCommands records session id's suggestions (nil clears them) and
 // tells the clients when they changed.
 func (s *Server) setCommands(id string, cmds []string) {
+	var keep []string
+	for _, c := range cmds {
+		if c != "" && len(c) <= maxCommandBytes && len(keep) < maxCommands {
+			keep = append(keep, c)
+		}
+	}
+	cmds = keep
 	s.namesMu.Lock()
 	if slices.Equal(s.suggest[id], cmds) {
 		s.namesMu.Unlock()

@@ -101,23 +101,24 @@ func closesFence(line, fence string) bool {
 func blockCommand(lang string, body []string) string {
 	var keep []string
 	switch {
-	case lang == "console" || lang == "shell-session" || lang == "terminal":
+	case !shellLangs[lang] && lang != "":
+		return ""
+	case lang == "console" || lang == "shell-session" || lang == "terminal" || hasPrompt(body):
+		// A transcript: the prompt lines are the commands, the rest output.
 		for _, l := range body {
-			if c, ok := strings.CutPrefix(strings.TrimLeft(l, " "), "$ "); ok {
+			if c, ok := cutPrompt(l); ok {
 				keep = append(keep, c)
 			}
 		}
 	case shellLangs[lang]:
 		keep = body
-	case lang == "":
+	default: // untagged: only if every line reads as a command
 		for _, l := range body {
 			if strings.TrimSpace(l) != "" && !looksLikeCommand(l) {
 				return ""
 			}
 		}
 		keep = body
-	default:
-		return ""
 	}
 	// No blank lines at either end; the inner ones stay.
 	for len(keep) > 0 && strings.TrimSpace(keep[0]) == "" {
@@ -132,14 +133,42 @@ func blockCommand(lang string, body []string) string {
 	return strings.Join(keep, "\n")
 }
 
+// cutPrompt strips a shell prompt ("$ ", "% ") from a transcript line.
+func cutPrompt(l string) (string, bool) {
+	t := strings.TrimLeft(l, " ")
+	for _, p := range []string{"$ ", "% "} {
+		if c, ok := strings.CutPrefix(t, p); ok {
+			return c, true
+		}
+	}
+	return "", false
+}
+
+// hasPrompt: some line of the block starts with a prompt (a transcript,
+// whatever its tag).
+func hasPrompt(body []string) bool {
+	for _, l := range body {
+		if _, ok := cutPrompt(l); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// outputWords start lines of command output, not commands (go test's
+// "ok"/"PASS", log levels…).
+var outputWords = map[string]bool{"ok": true, "pass": true, "fail": true, "error": true, "warning": true, "warn": true,
+	"info": true, "debug": true, "done": true, "note": true, "total": true}
+
 var (
 	// yamlKey: "key: value" or "key:" (and "- item" lists).
 	yamlKey = regexp.MustCompile(`^\s*(- |[A-Za-z_][\w.-]*:(\s|$))`)
 	// codeStart: lines that open source code rather than a command.
 	codeStart = regexp.MustCompile(`^\s*(func|package|import|from|const|let|var|def|class|return|if|for|while|type|interface|export|#include|public|private|fn|use)\b`)
-	// cmdStart: a command word: a name, a path (./x, ~/x, /x) or an
-	// assignment (FOO=1 cmd); or a comment.
-	cmdStart = regexp.MustCompile(`^\s*(#|[A-Za-z_][\w-]*=\S*\s|(\.{1,2}/|~/|/)?[A-Za-z0-9_][\w.+/-]*(\s|$))`)
+	// cmdStart: a command word: a lowercase name, a path (./x, ~/x, /x)
+	// or an assignment (FOO=1 cmd); or a comment. Capitalized first words
+	// are prose or output ("All 12 tests passed", "PASS").
+	cmdStart = regexp.MustCompile(`^\s*(#|[A-Za-z_][\w-]*=\S*\s|(\.{1,2}/|~/|/)?[a-z0-9_][\w.+/-]*(\s|$))`)
 )
 
 // looksLikeCommand reports whether an untagged block's line reads as a
@@ -150,6 +179,21 @@ func looksLikeCommand(l string) bool {
 	case strings.HasPrefix(t, "{"), strings.HasPrefix(t, "}"), strings.HasPrefix(t, "["), strings.HasPrefix(t, "<"),
 		strings.HasPrefix(t, "//"), strings.HasSuffix(t, "{"), strings.HasSuffix(t, ";") && !strings.Contains(t, " "),
 		yamlKey.MatchString(l), codeStart.MatchString(l):
+		return false
+	}
+	if strings.HasPrefix(t, "#") {
+		return true
+	}
+	first, rest, _ := strings.Cut(t, " ")
+	if outputWords[strings.ToLower(strings.TrimRight(first, ":"))] {
+		return false
+	}
+	// A bare file name or relative path with no arguments is a file list
+	// ("internal/hooks/commands.go"), not a command; ./x and scripts
+	// (.sh) still are.
+	if strings.TrimSpace(rest) == "" && strings.ContainsAny(first, "./") &&
+		!strings.HasPrefix(first, "./") && !strings.HasPrefix(first, "../") && !strings.HasPrefix(first, "~/") &&
+		!strings.HasSuffix(first, ".sh") {
 		return false
 	}
 	return cmdStart.MatchString(l)

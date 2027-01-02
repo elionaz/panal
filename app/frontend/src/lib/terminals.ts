@@ -90,8 +90,10 @@ export class TerminalManager {
   typeText(id: string, text: string): boolean {
     const e = this.entries.get(id)
     if (!e || e.replaying || e.exited || e.disposed) return false
-    if (text.includes('\n') && !e.term.modes.bracketedPasteMode) return false
-    e.term.paste(text)
+    const bracketed = e.term.modes.bracketedPasteMode
+    if (text.includes('\n') && !bracketed) return false
+    // Outside a bracketed paste a tab would trigger completion.
+    e.term.paste(bracketed ? text : text.replace(/\t/g, '  '))
     return true
   }
 
@@ -304,7 +306,7 @@ export class TerminalManager {
     e.offs.push(() => selOff.dispose())
     term.attachCustomKeyEventHandler((ev) => {
       // ⌘⇧Enter (Ctrl+Shift+Enter): the selection to a shell.
-      if (ev.key === 'Enter' && ev.shiftKey && primary(ev) && term.hasSelection()) {
+      if (ev.key === 'Enter' && ev.shiftKey && primary(ev) && term.hasSelection() && this.runSelection?.offered(id)) {
         if (ev.type === 'keydown' && runSel()) ev.preventDefault()
         return false
       }

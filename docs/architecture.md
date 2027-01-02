@@ -106,8 +106,8 @@ Some parameters:
 - `session.notify` also takes `agent`, `agentSessionId` and `transcriptPath` (sent by
   `notify --from-hook`): the agent's own session id, recorded for resuming. Without `state` and
   `activity` only that is recorded. With `kind: done` it takes `commands` too: the shell blocks
-  of the agent's last reply (the app's *To run* strip), kept in memory until the next turn
-  (`turn: true`) or the session's end. Session info has them as `commands`; shells add `busy` (a
+  of the agent's last reply (the app's *To run* strip), kept in memory until the session is
+  `running` again (a new turn) or ends; at most 5, none over 4 KiB. Session info has them as `commands`; shells add `busy` (a
   command holds the terminal's foreground) and `draft` (text typed at the prompt without Enter).
 - Suspended sessions add `suspendedAt`, `resumeMode` (`agent` | `args` | `fresh`) and, after a
   failed attempt, `resumeError` / `resumeErrorCode`.

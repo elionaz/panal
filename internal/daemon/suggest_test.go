@@ -50,6 +50,29 @@ func TestSuggestedCommands(t *testing.T) {
 		t.Fatalf("session.list commands = %q", info.Commands)
 	}
 
+	// Working again without a turn start (codex reports only turn ends)
+	// drops them too.
+	if _, err := c.Notify(ctx, sess.ID, "running"); err != nil {
+		t.Fatal(err)
+	}
+	commandsEv("cleared when running", nil)
+	if info := findSession(t, c, sess.ID); info.Commands != nil {
+		t.Fatalf("while running: %q", info.Commands)
+	}
+	if _, err := c.Notify(ctx, sess.ID, "idle"); err != nil {
+		t.Fatal(err)
+	}
+	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"` +
+		"```\\ngit pull --ff-only\\nscripts/tag-release.sh 1.17.0\\n```" + `"}`)
+	commandsEv("commands after idle", want)
+
+	// Any client's commands get the hook's limits: five, none over 4 KiB.
+	many := []string{"a", strings.Repeat("x", 5000), "b", "c", "d", "e", "f"}
+	if _, err := c.NotifyEvent(ctx, protocol.NotifyParams{SessionID: sess.ID, State: "idle", Kind: "done", Commands: many}); err != nil {
+		t.Fatal(err)
+	}
+	commandsEv("capped", []string{"a", "b", "c", "d", "e"})
+
 	// A new turn drops them.
 	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"UserPromptSubmit","prompt":"next"}`)
 	commandsEv("cleared", nil)

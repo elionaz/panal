@@ -201,7 +201,8 @@ waits and turn ends); if there's already an unread attention, a signal only fill
 
 When a Claude Code or codex turn ends, panal reads the agent's last reply for the shell commands it
 hands you (its fenced blocks tagged `bash`, `sh`, `zsh`, `shell` or `console`, and untagged
-blocks whose every line reads as a command; YAML, JSON and source code are left out). At most
+blocks whose every line reads as a command; YAML, JSON, source code, output and file lists are left
+out; in a transcript, `$ ` / `% ` prompts are dropped and the output lines skipped). At most
 five show in a strip above the agent's terminal, **To run**:
 
 - **Paste in shell** types the command at the prompt of a shell session in the same folder (the
@@ -212,8 +213,8 @@ five show in a strip above the agent's terminal, **To run**:
 - Commands worth a second look (`rm -rf`, `sudo`, `git push --force`, `git reset --hard`, a
   `DROP TABLE`, `curl … | sh`) are shown in amber. Only a warning: panal runs nothing.
 
-The strip goes away when the next turn starts or the session ends, and isn't kept across a daemon
-restart. For any agent, select text in its terminal: **Paste in shell** shows in the terminal's
+The strip goes away when the agent starts working again or the session ends, and isn't kept across
+a daemon restart; a new reply shows it again even after **×**. For any agent, select text in its terminal: **Paste in shell** shows in the terminal's
 corner, or press ⌘⇧Enter (Ctrl+Shift+Enter on Linux); prompts (`$ `, `❯ `) and the indent of the
 agent's screen are dropped. Turn the strip off with `ui.suggest_commands: false` (Settings →
 General → *Commands to run*).

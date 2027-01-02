@@ -658,8 +658,12 @@ func (s *Server) publishState(id, projectName, profileID string, c status.Change
 	}
 	ev.AttentionKind, ev.AttentionMessage, ev.AttentionAt, ev.Unread = attentionFields(c.Attention)
 	ev.Live = timersInfo(c.Timers)
+	// Working again (codex has no turn-start event) or gone: the last
+	// reply's commands are stale.
+	if (c.To == status.Running && c.From != status.Running) || c.To == status.Exited {
+		s.setCommands(id, nil)
+	}
 	if c.To == status.Exited {
-		s.setCommands(id, nil) // nothing left to hand over
 		code := c.ExitCode
 		ev.ExitCode = &code
 		go s.browserClose(id) // its agent is gone; the profile stays until it is removed

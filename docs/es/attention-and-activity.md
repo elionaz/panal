@@ -203,7 +203,9 @@ completa su mensaje.
 
 Cuando termina un turno de Claude Code o codex, panal lee en la última respuesta del agente los
 comandos de shell que te deja (sus bloques marcados `bash`, `sh`, `zsh`, `shell` o `console`, y los
-bloques sin marca en los que cada línea parece un comando; YAML, JSON y código quedan fuera). Hasta
+bloques sin marca en los que cada línea parece un comando; YAML, JSON, código, salida y listas de
+archivos quedan fuera; en una transcripción se quitan los prompts `$ ` / `% ` y se saltan las
+líneas de salida). Hasta
 cinco aparecen en una franja sobre la terminal del agente, **Para correr**:
 
 - **Pegar en shell** escribe el comando en el prompt de una sesión shell de la misma carpeta (el
@@ -215,8 +217,8 @@ cinco aparecen en una franja sobre la terminal del agente, **Para correr**:
   `git reset --hard`, un `DROP TABLE`, `curl … | sh`) se ven en ámbar. Es solo un aviso: panal no
   ejecuta nada.
 
-La franja se va cuando empieza el siguiente turno o termina la sesión, y no se guarda si el daemon
-se reinicia. Con cualquier agente, selecciona texto en su terminal: **Pegar en shell** aparece en la
+La franja se va cuando el agente vuelve a trabajar o termina la sesión, y no se guarda si el daemon
+se reinicia; una respuesta nueva la vuelve a mostrar aunque la hayas ocultado con **×**. Con cualquier agente, selecciona texto en su terminal: **Pegar en shell** aparece en la
 esquina de la terminal, o usa ⌘⇧Enter (Ctrl+Shift+Enter en Linux); se quitan los prompts (`$ `,
 `❯ `) y la sangría de la pantalla del agente. Se apaga con `ui.suggest_commands: false` (Ajustes →
 General → *Comandos para correr*).

@@ -29,6 +29,27 @@ func TestShellBlocks(t *testing.T) {
 	if got := ShellBlocks("~~~\n{\"a\": 1}\n~~~\n~~~zsh\nls -la\n~~~\n"); !reflect.DeepEqual(got, []string{"ls -la"}) {
 		t.Errorf("tilde/json = %q", got)
 	}
+	// Untagged output, prose and file lists are not commands.
+	for _, md := range []string{
+		"```\nAll 12 tests passed\n```",
+		"```\nok  \tgithub.com/x/y\t3.1s\nPASS\n```",
+		"```\ninternal/daemon/suggest.go\ninternal/hooks/commands.go\n```",
+		"```\nerror: something failed\n```",
+		"```\nDone.\n```",
+	} {
+		if got := ShellBlocks(md); got != nil {
+			t.Errorf("%q = %q, want none", md, got)
+		}
+	}
+	// Bare words, ./scripts and .sh files still are.
+	if got := ShellBlocks("```\nmake\n./run\nscripts/build.sh\n```"); !reflect.DeepEqual(got, []string{"make\n./run\nscripts/build.sh"}) {
+		t.Errorf("bare commands = %q", got)
+	}
+	// A prompt in a shell-tagged (or untagged) block is a transcript: the
+	// prompt goes, the output lines too.
+	if got := ShellBlocks("```bash\n$ npm test\n> 12 passed\n% make\n```\n```\n$ ls -la\n```"); !reflect.DeepEqual(got, []string{"npm test\nmake", "ls -la"}) {
+		t.Errorf("prompts = %q", got)
+	}
 	// Limits: five blocks at most, none over 4 KiB.
 	var b strings.Builder
 	for i := 0; i < 8; i++ {
