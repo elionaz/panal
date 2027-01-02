@@ -18,13 +18,13 @@ func TestParse(t *testing.T) {
 	if !slices.Equal(c.Worktree.Copy, []string{".env", "config/local.json"}) || c.Worktree.Setup != "npm install" {
 		t.Fatalf("worktree = %+v", c.Worktree)
 	}
-	if c.Ports.Base != 4000 || !slices.Equal(c.Ports.Env, []string{"PORT"}) {
+	if len(c.Ports) != 1 || c.Ports[0].Base != 4000 || c.Ports[0].Name != "" || !slices.Equal(c.Ports[0].Env, []string{"PORT"}) {
 		t.Fatalf("ports = %+v", c.Ports)
 	}
-	if c, err := Parse("x", []byte("ports:\n  base: 5173\n  env: [VITE_PORT, PORT]\n")); err != nil || !slices.Equal(c.Ports.Env, []string{"VITE_PORT", "PORT"}) {
+	if c, err := Parse("x", []byte("ports:\n  base: 5173\n  env: [VITE_PORT, PORT]\n")); err != nil || len(c.Ports) != 1 || !slices.Equal(c.Ports[0].Env, []string{"VITE_PORT", "PORT"}) {
 		t.Fatalf("ports.env = %+v, %v", c.Ports, err)
 	}
-	if c, err := Parse("x", nil); err != nil || c.Ports.Base != 0 || len(c.Worktree.Copy) != 0 {
+	if c, err := Parse("x", nil); err != nil || c.Ports != nil || len(c.Worktree.Copy) != 0 {
 		t.Fatalf("empty = %+v, %v", c, err)
 	}
 	for _, bad := range []string{
@@ -36,12 +36,70 @@ func TestParse(t *testing.T) {
 		"worktree:\n  copy: ['[']\n",
 		"ports:\n  base: 80\n",
 		"ports:\n  base: 3000\n  env: ['1X']\n",
+		"ports:\n  base: 3000\n  web: 4000\n",
+		"ports: 3000\n",
+		"ports:\n  web: 80\n",
+		"ports:\n  web: abc\n",
+		"ports:\n  Web: 3000\n",
+		"ports:\n  1web: 3000\n",
+		"ports:\n  web: {env: [X]}\n",
+		"ports:\n  web: 3000\n  api: {base: 4000, env: [WEB_PORT]}\n",
+		"ports:\n  web: {base: 3000, env: [PANAL_PORT]}\n",
+		"ports:\n  web: {base: 3000, color: red}\n",
 		"version: 99\n",
 		"worktree: [\n",
 	} {
 		if _, err := Parse("x.yaml", []byte(bad)); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
+	}
+}
+
+func TestParseNamedPorts(t *testing.T) {
+	c, err := Parse("x", []byte("worktree:\n  teardown: ' dropdb x '\nports:\n  web: 3000\n  dev-db: {base: 5432}\n  api: {base: 4000, env: [API_PORT, VITE_API_PORT, API_PORT]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Port{
+		{Name: "web", Base: 3000, Env: []string{"WEB_PORT"}},
+		{Name: "dev-db", Base: 5432, Env: []string{"DEV_DB_PORT"}},
+		{Name: "api", Base: 4000, Env: []string{"API_PORT", "VITE_API_PORT"}},
+	}
+	if len(c.Ports) != len(want) {
+		t.Fatalf("ports = %+v", c.Ports)
+	}
+	for i, p := range want {
+		if g := c.Ports[i]; g.Name != p.Name || g.Base != p.Base || !slices.Equal(g.Env, p.Env) {
+			t.Errorf("port %d = %+v, want %+v", i, g, p)
+		}
+	}
+	if c.Worktree.Teardown != "dropdb x" {
+		t.Errorf("teardown = %q", c.Worktree.Teardown)
+	}
+	if c, err := Parse("x", []byte("worktree:\n  setup: npm i\nports:\n  env: [PORT]\n")); err != nil || c.Ports != nil || c.Worktree.Setup != "npm i" {
+		t.Errorf("env without base = %+v, %v (want no ports, the rest kept)", c, err)
+	}
+	if c, err := Parse("x", []byte("ports:\n")); err != nil || c.Ports != nil {
+		t.Errorf("empty ports = %+v, %v", c.Ports, err)
+	}
+}
+
+func TestTrustTeardown(t *testing.T) {
+	tr := OpenTrust(filepath.Join(t.TempDir(), "trust.json"))
+	if tr.AllowedTeardown("/r", "dropdb x") {
+		t.Fatal("trusted before Allow")
+	}
+	if err := tr.Allow("/r", "npm i"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.AllowTeardown("/r", "dropdb x"); err != nil {
+		t.Fatal(err)
+	}
+	if !tr.AllowedTeardown("/r", "dropdb x") || tr.AllowedTeardown("/r", "dropdb y") || tr.AllowedTeardown("/other", "dropdb x") || tr.AllowedTeardown("/r", "") {
+		t.Error("teardown trust wrong")
+	}
+	if !tr.Allowed("/r", "npm i") {
+		t.Error("setup trust lost")
 	}
 }
 
@@ -171,7 +229,7 @@ func TestSuggestAndCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err := Load(root)
-	if err != nil || c.Path != p || !slices.Equal(c.Worktree.Copy, []string{".env", ".env.local"}) || c.Worktree.Setup != "" || c.Ports.Base != 0 {
+	if err != nil || c.Path != p || !slices.Equal(c.Worktree.Copy, []string{".env", ".env.local"}) || c.Worktree.Setup != "" || c.Ports != nil {
 		t.Fatalf("created file reads as %+v, %v", c, err)
 	}
 	if _, err := Create(root, nil); err != ErrExists {

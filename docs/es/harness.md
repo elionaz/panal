@@ -49,8 +49,7 @@ worktree:
   copy: [.env, .env.local]   # desde la carpeta principal
   setup: npm install         # corre en el worktree nuevo antes de que arranque el agente
 ports:
-  base: 3000                 # cada sesión recibe su propio puerto desde aquí
-  env: [PORT]                # se fija a ese puerto, además de PANAL_PORT
+  web: 3000                  # cada sesión recibe su propio WEB_PORT desde aquí
 ```
 
 `setup` corre solo cuando confiaste en él, en la terminal de la sesión y dentro del worktree nuevo,

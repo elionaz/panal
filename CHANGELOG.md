@@ -8,6 +8,20 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Named ports** in `.panal.yaml` ([docs/worktrees.md](docs/worktrees.md#ports-per-session)):
+  `ports: {web: 3000, api: {base: 4000, env: [API_PORT, VITE_API_PORT]}}` gives every session a
+  port of its own for each name (`WEB_PORT`, `API_PORT`…), so two agents no longer fight over the
+  API or Storybook port either, only the web one. The sidebar shows the first (`:3001 +1`, hover
+  for all of them) and the title bar all of them; a resumed session keeps them. The short form
+  (`ports: {base, env}`) works as before.
+- **`worktree.teardown`** in `.panal.yaml`: a command run in a worktree right before panal removes
+  it (**Remove worktree**, **Remove merged**, `panal worktree rm`), to drop the database or the
+  containers its `setup` made. Trusted like `setup`: the remove confirmation shows it with a
+  checkbox, the CLI takes `--trust-teardown` / `--no-teardown`. If it fails the worktree is removed
+  anyway and you're told how it failed.
+
 ## [1.16.1] - 2027-01-01
 
 ### Fixed

@@ -136,11 +136,11 @@ export function PullRequestWorktree(arg1:string,arg2:boolean):Promise<gitx.PRRes
 
 export function ReleaseMessages(arg1:string):Promise<number>;
 
-export function RemoveMergedWorktrees(arg1:string,arg2:boolean):Promise<protocol.WorktreeRemoveMergedResult>;
+export function RemoveMergedWorktrees(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<protocol.WorktreeRemoveMergedResult>;
 
 export function RemoveProject(arg1:string):Promise<void>;
 
-export function RemoveWorktree(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<protocol.WorktreeRemoveResult>;
+export function RemoveWorktree(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean,arg5:boolean,arg6:boolean):Promise<protocol.WorktreeRemoveResult>;
 
 export function Rename(arg1:string,arg2:string):Promise<protocol.SessionInfo>;
 

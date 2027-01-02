@@ -115,9 +115,7 @@ func (s *Server) restoreSessions() {
 		if rec.Origin != "" {
 			s.setOrigin(rec.ID, rec.Origin)
 		}
-		if rec.Port > 0 && rec.Port <= 65535 {
-			s.setPort(rec.ID, sessPort{Port: rec.Port, Env: rec.PortEnv})
-		}
+		s.setPorts(rec.ID, recordPorts(rec))
 		keep[rec.ID] = true
 		restored = append(restored, rec.ID)
 		if !restart[rec.ID] {
@@ -229,7 +227,7 @@ func (s *Server) recordSession(sess *session.Session, g sessGit, resume *session
 	rec := sessionstore.Record{
 		ID: sess.ID, ProjectID: sess.ProjectID, ProfileID: sess.ProfileID, Name: s.sessionName(sess.ID), Model: s.sessionModel(sess.ID),
 		Usage: s.sessionUsage(sess.ID), Origin: s.sessionOrigin(sess.ID),
-		Port: s.sessionPort(sess.ID).Port, PortEnv: s.sessionPort(sess.ID).Env,
+		Port: s.sessionPorts(sess.ID).primary().Port, PortEnv: s.sessionPorts(sess.ID).primary().Env, Ports: storePorts(s.sessionPorts(sess.ID)),
 		Mode: g.Mode, WorktreeID: g.WorktreeID,
 		Cwd: sess.Cwd, Cmd: sess.Cmd, Args: sess.Args, Pid: sess.Pid, Cols: cols, Rows: rows,
 		CreatedAt: sess.CreatedAt, State: string(sess.State()), Resume: resume, LaunchModel: model,
@@ -660,4 +658,39 @@ func (s *Server) suspendedFields(info *protocol.SessionInfo) {
 	info.SuspendedAt = timePtr(at)
 	info.ResumeMode, info.ResumeError, info.ResumeErrorCode = mode, msg, code
 	info.Pid = 0
+}
+
+// storePorts are a session's ports for its record (nil for a single
+// unnamed one: Port and PortEnv say it; they stay the first port, readable
+// by older daemons too).
+func storePorts(ps sessPorts) []sessionstore.Port {
+	if len(ps) == 0 || len(ps) == 1 && ps[0].Name == "" {
+		return nil
+	}
+	out := make([]sessionstore.Port, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, sessionstore.Port{Name: p.Name, Port: p.Port, Env: p.Env})
+	}
+	return out
+}
+
+// recordPorts are the ports a record kept (Ports, else Port and PortEnv);
+// an invalid port drops them all (the session is given new ones on its
+// next start).
+func recordPorts(rec sessionstore.Record) sessPorts {
+	valid := func(p int) bool { return p > 0 && p <= 65535 }
+	if len(rec.Ports) == 0 {
+		if !valid(rec.Port) {
+			return nil
+		}
+		return sessPorts{{Port: rec.Port, Env: rec.PortEnv}}
+	}
+	out := make(sessPorts, 0, len(rec.Ports))
+	for _, p := range rec.Ports {
+		if !valid(p.Port) {
+			return nil
+		}
+		out = append(out, sessPort{Name: p.Name, Port: p.Port, Env: p.Env})
+	}
+	return out
 }

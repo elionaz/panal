@@ -91,7 +91,14 @@ Some parameters:
   scrollback (last 64 KiB) with ANSI stripped, CR overwriting from column 0 and no runs of blank
   lines.
 - `session.diff` / `worktree.diff`: `{sessionId | worktreeId, stat}`.
-- `worktree.remove`: `{id, force, deleteBranch, dryRun}` → `{removed, loss}`.
+- `worktree.remove`: `{id, force, deleteBranch, dryRun, trustTeardown, skipTeardown}` →
+  `{removed, loss, teardown, teardownError}`. `teardown` (dry run) is the repository's
+  `worktree.teardown`: `{command, trusted, file, error}` (`error`: its `.panal.yaml` can't be
+  read, so the removal must skip it); `teardownError` says how it failed (the worktree was
+  removed anyway). `worktree.removeMerged`: `{projectId, dryRun, trustTeardown, skipTeardown}` →
+  `{removed, skipped, teardown, teardownFailed}`.
+- Session info's `port` is its first port when the repository's `.panal.yaml` asks for ports;
+  `ports` lists them all: `[{name, port, env}]`.
 - `worktree.open`: `{id | sessionId, target: "editor" | "finder"}`.
 - `session.resume` / `session.discard`: `{sessionId}` or `{all: true}` → `{sessions, failed}`
   (`failed`: `[{sessionId, error, errorCode, errorData}]`, only with `all`; a single session fails
@@ -118,6 +125,8 @@ show them in its language (see [configuration.md](configuration.md#language)):
 | `merge_wrong_branch` | `{dir, current, base}` (empty `current` = detached HEAD) |
 | `merge_base_behind` | `{dir, base, upstream, count}` |
 | `setup_untrusted` | `{repo, file, command}` |
+| `teardown_untrusted` | `{repo, file, command}` |
+| `teardown_unreadable` | `{repo, err}` |
 | `merge_nothing` | `{branch, base}` |
 | `merge_conflict` | `{branch, base, files}` |
 | `branch_missing`, `branch_exists`, `branch_invalid` | `{branch}` |

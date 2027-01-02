@@ -98,6 +98,7 @@ compartirlo) dice qué recibe cada worktree nuevo:
 worktree:
   copy: [.env, .env.local, config/local.json]   # desde la carpeta principal; se aceptan globs simples
   setup: npm install                             # corre en el worktree nuevo antes del agente
+  teardown: sh scripts/drop-worktree-db.sh       # corre en un worktree justo antes de que panal lo elimine
 ```
 
 - **`copy`**: archivos o carpetas, relativos a la raíz del repositorio, que se copian desde la
@@ -115,29 +116,58 @@ worktree:
   `setup_untrusted` y el comando). Lo que confiaste se guarda por repositorio en
   `~/.panal/trust.json` (solo un hash del comando).
 - **Solo worktrees nuevos**: retomar una sesión o reabrir un worktree no vuelve a correr nada.
+- **`teardown`**: la contraparte de setup, un comando de shell que corre en el worktree (la misma
+  carpeta donde corrió setup) justo antes de que panal lo elimine: **Eliminar worktree**,
+  **Eliminar mergeados** y `panal worktree rm`. Borra lo que setup creó fuera de la carpeta (una
+  base de datos, contenedores). Corre sin terminal, en tu shell de login, como mucho un minuto, y
+  solo cuando nada impide eliminar el worktree (una eliminación rechazada porque se perdería
+  trabajo no corre nada). Si falla, el worktree se elimina igual y se te dice cómo falló (código de
+  salida y el final de su salida). Recibe `PANAL_WORKTREE_ID`, `PANAL_WORKTREE` (la carpeta) y
+  `PANAL_BRANCH`. Hazlo seguro de correr dos veces (`dropdb --if-exists`): también corre en
+  worktrees cuyo setup nunca corrió. Se confía igual que `setup`, por comando exacto: la
+  confirmación de eliminar lo muestra con una casilla (**Confiar y correr antes**, sin marcar
+  hasta que confíes); desde la CLI, `--trust-teardown` o `--no-teardown` (sin ninguno, uno no
+  confiado falla con `teardown_untrusted`; `--dry-run` lo muestra). Si el `.panal.yaml` no se
+  puede leer, eliminar pide `--no-teardown` (la app lo elige sola y lo dice). Los worktrees que panal
+  elimina por su cuenta (una sesión que no pudo arrancar, revisores, roles) no lo corren, igual
+  que no corren `setup`.
 - **`node_modules`**: deja que `setup` lo instale (`npm install`, `pnpm i`…) en vez de copiarlo:
   las ramas pueden tener dependencias distintas, y una carpeta compartida las mezclaría.
 - **Sin el archivo**: si un repositorio no tiene `.panal.yaml` y git ignora archivos `.env*` en
   su raíz, la app ofrece copiarlos al worktree nuevo, una vez o escribiendo un primer
   `.panal.yaml` con ellos (`panal spawn` imprime una nota en su lugar).
 
-## Un puerto por sesión
+## Puertos por sesión
 
 Dos agentes que arrancan un dev server quieren el puerto 3000. Cada sesión recibe
 **`PANAL_PORT`**, un puerto propio: el más bajo desde 3000 que no tenga otra sesión del proyecto
-y en el que nada escuche. La sesión lo conserva al retomarla. Cuando el `.panal.yaml` del
-repositorio pide puertos, también se pone **`PORT`**, y la barra lateral y la barra de título lo
-muestran (`:3001`; clic para copiar `localhost:3001`):
+y en el que nada escuche. La sesión conserva sus puertos al retomarla.
+
+Cuando el `.panal.yaml` del repositorio pide puertos, cada uno que nombra es un puerto propio, en
+`NOMBRE_PORT` (o las variables que pongas), y la barra lateral y la barra de título los muestran
+(`:3001 +1`; clic para copiar `localhost:3001`, pasa el mouse para verlos todos):
 
 ```yaml
 ports:
-  base: 3000            # primer puerto que se prueba
-  env: [PORT]           # variables con el puerto (por defecto PORT)
+  web: 3000                                   # WEB_PORT=3000, 3001, … uno por sesión
+  api: {base: 4000, env: [API_PORT, VITE_API_PORT]}
 ```
 
+- Cada nombre toma el puerto más bajo desde su base que no tenga otra sesión del proyecto (con
+  cualquier nombre) y en el que nada escuche. `PANAL_PORT` es el primero.
+- Nombres: minúsculas, dígitos, `-` y `_`, empezando con una letra (`dev-db` → `DEV_DB_PORT`);
+  hasta 10 puertos.
+- La forma corta es un puerto sin nombre, en `PORT` por defecto:
+
+  ```yaml
+  ports:
+    base: 3000            # primer puerto que se prueba
+    env: [PORT]           # variables con el puerto (por defecto PORT)
+  ```
+
 Next.js, Express, Rails, Flask y la mayoría de los servidores leen `PORT`. **Vite no**: arráncalo
-con `vite --port $PANAL_PORT` (en tu script `dev`), o lee `process.env.VITE_PORT` en
-`vite.config` y agrégalo: `env: [PORT, VITE_PORT]`. Sin `ports.base` solo se pone
+con `vite --port $WEB_PORT` (en tu script `dev`), o lee `process.env.VITE_PORT` en `vite.config`
+y agrégalo (`web: {base: 5173, env: [PORT, VITE_PORT]}`). Sin `ports` solo se pone
 `PANAL_PORT`, así que nada cambia para los servidores que esperan su puerto de siempre.
 
 ## Una base de datos por worktree
@@ -171,8 +201,18 @@ worktree:
 - **SQLite** no necesita nada de esto si su ruta es relativa al repositorio: cada worktree tiene
   su propio archivo. Con **Docker Compose**, `COMPOSE_PROJECT_NAME=myapp_$(basename "$PWD")` le da
   a cada worktree sus propios contenedores y volúmenes.
-- **Borrar el worktree no borra la base de datos.** Bórrala tú (`dropdb myapp_<id>`; `psql -l`
-  las lista).
+- **Bórrala cuando el worktree se va**, con `teardown` (corre en la misma carpeta, así que el
+  nombre coincide):
+
+  ```yaml
+  worktree:
+    copy: [.env.local]
+    setup: npm install && sh scripts/worktree-db.sh
+    teardown: dropdb --if-exists "myapp_$(basename "$PWD")"
+  ```
+
+  Con Docker Compose: `teardown: COMPOSE_PROJECT_NAME=myapp_$(basename "$PWD") docker compose down -v`.
+  Las bases de worktrees eliminados antes de agregarlo se quedan: `psql -l` las lista.
 
 ## Ciclo de vida
 

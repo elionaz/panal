@@ -254,16 +254,16 @@ export function ReleaseMessages(arg1) {
   return window['go']['main']['App']['ReleaseMessages'](arg1);
 }
 
-export function RemoveMergedWorktrees(arg1, arg2) {
-  return window['go']['main']['App']['RemoveMergedWorktrees'](arg1, arg2);
+export function RemoveMergedWorktrees(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RemoveMergedWorktrees'](arg1, arg2, arg3, arg4);
 }
 
 export function RemoveProject(arg1) {
   return window['go']['main']['App']['RemoveProject'](arg1);
 }
 
-export function RemoveWorktree(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['RemoveWorktree'](arg1, arg2, arg3, arg4);
+export function RemoveWorktree(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['RemoveWorktree'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function Rename(arg1, arg2) {
