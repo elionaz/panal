@@ -41,6 +41,10 @@ const (
 	// teardown command the user has not trusted yet (remove again with
 	// trustTeardown or skipTeardown). Data: {repo, file, command}.
 	TeardownUntrusted = "teardown_untrusted"
+	// TeardownUnreadable: the repository's .panal.yaml can't be read, so
+	// whether it asks for a teardown is unknown (remove again with
+	// skipTeardown). Data: {repo, err}.
+	TeardownUnreadable = "teardown_unreadable"
 	// InstructionsNotFound: no instructions topic with that slug.
 	// Data: {slug}.
 	InstructionsNotFound = "instructions_not_found"

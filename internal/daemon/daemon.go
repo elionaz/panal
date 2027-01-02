@@ -212,7 +212,7 @@ func New(cfg Config) (*Server, error) {
 	return &Server{
 		sessionKey: key,
 		trust:      repoconfig.OpenTrust(cfg.Paths.Trust()),
-		gitState: gitState{wts: wts, git: make(map[string]sessGit), gitCache: make(map[string]*gitEntry), fetched: make(map[string]time.Time),
+		gitState: gitState{wts: wts, git: make(map[string]sessGit), wtRemoving: make(map[string]bool), gitCache: make(map[string]*gitEntry), fetched: make(map[string]time.Time),
 			bg: bg, bgCancel: bgCancel},
 		cfg:      cfg,
 		sock:     cfg.Paths.Socket(),

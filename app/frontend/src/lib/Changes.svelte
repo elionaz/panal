@@ -751,7 +751,9 @@
       {:else}
         <p class="muted">{deleteBranch ? t('changes.nothingLost') : t('changes.nothingLostKeep')}</p>
       {/if}
-      {#if teardown}
+      {#if teardown?.error}
+        <p class="muted teardown-bad">{t('changes.teardownUnreadable', { err: teardown.error })}</p>
+      {:else if teardown}
         <label class="check teardown" title={t('changes.teardownWhy', { file: teardown.file })}
           ><input type="checkbox" bind:checked={runTeardown} />
           {teardown.trusted ? t('changes.teardownRun') : t('changes.teardownTrust')} <code>{teardown.command}</code></label

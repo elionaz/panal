@@ -590,11 +590,13 @@ type WorktreeRemoveResult struct {
 }
 
 // TeardownInfo is a repository's worktree.teardown and whether the user
-// trusted it.
+// trusted it; Error (Command empty) says its .panal.yaml can't be read, so
+// a removal must skip the teardown.
 type TeardownInfo struct {
 	Command string `json:"command"`
 	Trusted bool   `json:"trusted"`
 	File    string `json:"file"`
+	Error   string `json:"error,omitempty"`
 }
 
 // HistorySearchParams: every word of Query must appear in the session

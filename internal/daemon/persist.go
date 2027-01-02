@@ -660,10 +660,11 @@ func (s *Server) suspendedFields(info *protocol.SessionInfo) {
 	info.Pid = 0
 }
 
-// storePorts are a session's ports for its record (nil with one: Port and
-// PortEnv say it, readable by older daemons too).
+// storePorts are a session's ports for its record (nil for a single
+// unnamed one: Port and PortEnv say it; they stay the first port, readable
+// by older daemons too).
 func storePorts(ps sessPorts) []sessionstore.Port {
-	if len(ps) < 2 {
+	if len(ps) == 0 || len(ps) == 1 && ps[0].Name == "" {
 		return nil
 	}
 	out := make([]sessionstore.Port, 0, len(ps))

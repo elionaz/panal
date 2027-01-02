@@ -40,6 +40,7 @@ type teardownPlan struct {
 	asked   string
 	trusted bool
 	file    string
+	bad     string // the configuration could not be read (dry run)
 }
 
 // planTeardown reads rec's repository configuration and decides its
@@ -47,15 +48,19 @@ type teardownPlan struct {
 // either, an untrusted command refuses (teardown_untrusted) unless dry.
 func (s *Server) planTeardown(rec worktree.Record, trust, skip, dry bool) (teardownPlan, error) {
 	var pl teardownPlan
-	if rec.Repo == "" {
-		return pl, nil
+	if rec.Repo == "" || skip && !dry {
+		return pl, nil // skipped: the file isn't even read
 	}
 	cfg, err := repoconfig.Load(rec.Repo)
 	if err != nil {
+		// Can't tell whether it asks for a teardown: the user decides to
+		// remove without one.
 		if dry {
+			pl.bad, pl.file = err.Error(), cfg.Path
 			return pl, nil
 		}
-		return pl, err
+		return pl, apierr.New(apierr.TeardownUnreadable, map[string]any{"repo": rec.Repo, "err": err.Error()},
+			"the repository's configuration can't be read, so its worktree teardown can't run: %v; remove the worktree without it (--no-teardown)", err)
 	}
 	pl.asked, pl.file = cfg.Worktree.Teardown, cfg.Path
 	if pl.asked == "" {
@@ -63,7 +68,7 @@ func (s *Server) planTeardown(rec worktree.Record, trust, skip, dry bool) (teard
 	}
 	pl.trusted = s.trust.AllowedTeardown(rec.Repo, pl.asked)
 	switch {
-	case dry || skip:
+	case dry:
 	case trust:
 		if !pl.trusted {
 			if err := s.trust.AllowTeardown(rec.Repo, pl.asked); err != nil {
@@ -85,6 +90,9 @@ func (s *Server) planTeardown(rec worktree.Record, trust, skip, dry bool) (teard
 
 // info is the plan for a dry run's answer (nil when nothing is asked).
 func (pl teardownPlan) info() *protocol.TeardownInfo {
+	if pl.bad != "" {
+		return &protocol.TeardownInfo{File: pl.file, Error: pl.bad}
+	}
 	if pl.asked == "" {
 		return nil
 	}
@@ -117,6 +125,9 @@ func (s *Server) runTeardown(rec worktree.Record, cmd string) error {
 	c.Stdout, c.Stderr = &out, &out
 	start := time.Now()
 	err := c.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // it exited 0, something it started still holds its output
+	}
 	if err == nil {
 		s.log.Info("worktree teardown", "id", rec.ID, "command", cmd, "took", time.Since(start).Round(time.Millisecond))
 		return nil

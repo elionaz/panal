@@ -853,6 +853,14 @@ type startSpec struct {
 // it. s.git[id] must already be set.
 func (s *Server) startSession(sp startSpec) (protocol.SessionInfo, error) {
 	id, proj, prof := sp.id, sp.proj, sp.lp.prof
+	if wt := sp.g.WorktreeID; wt != "" {
+		s.mu.Lock()
+		removing := s.wtRemoving[wt]
+		s.mu.Unlock()
+		if removing {
+			return protocol.SessionInfo{}, fmt.Errorf("worktree %s is being removed", wt)
+		}
+	}
 	st, err := settings.Load(s.cfg.Paths.Settings())
 	if err != nil {
 		s.log.Warn("settings", "err", err)

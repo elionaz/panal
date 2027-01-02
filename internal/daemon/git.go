@@ -811,12 +811,32 @@ func removeOptions(ctx context.Context, rec worktree.Record, force, deleteBranch
 // apart, since the worktree goes anyway. The caller publishes the new
 // list.
 func (s *Server) removeOne(rec worktree.Record, opts gitx.RemoveOptions, teardown string) (string, error) {
+	// Marked while it is removed: no session starts in it meanwhile (see
+	// startSession), and a second removal doesn't run the teardown again.
+	s.mu.Lock()
+	if s.wtRemoving[rec.ID] {
+		s.mu.Unlock()
+		return "", fmt.Errorf("worktree %s is already being removed", rec.ID)
+	}
+	s.wtRemoving[rec.ID] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.wtRemoving, rec.ID)
+		s.mu.Unlock()
+	}()
+	live := func() error {
+		if sid := s.liveSessionIn(rec.ID); sid != "" {
+			return apierr.New(apierr.WorktreeLive, map[string]any{"sessionId": sid},
+				"session %s is still running in this worktree: stop it before removing the worktree", sid)
+		}
+		return nil
+	}
+	if err := live(); err != nil {
+		return "", err
+	}
 	ctx, cancel := context.WithTimeout(s.bg, gitActionTO)
 	defer cancel()
-	if sid := s.liveSessionIn(rec.ID); sid != "" {
-		return "", apierr.New(apierr.WorktreeLive, map[string]any{"sessionId": sid},
-			"session %s is still running in this worktree: stop it before removing the worktree", sid)
-	}
 	tdErr := ""
 	if teardown != "" {
 		if !opts.Force {
@@ -831,9 +851,26 @@ func (s *Server) removeOne(rec worktree.Record, opts gitx.RemoveOptions, teardow
 		if err := s.runTeardown(rec, teardown); err != nil {
 			tdErr = err.Error()
 		}
+		// A session that was starting as the removal began may have come
+		// up during the teardown.
+		if err := live(); err != nil {
+			return tdErr, err
+		}
 		var cancel2 context.CancelFunc
 		ctx, cancel2 = context.WithTimeout(s.bg, gitActionTO) // the teardown took its own time
 		defer cancel2()
+		if !opts.Force {
+			// Nothing would have been lost before the teardown: files it
+			// left behind are its own, but commits are still checked.
+			loss, err := gitx.Losses(ctx, rec.Repo, rec.Path, rec.Branch, opts)
+			if err != nil {
+				return tdErr, err
+			}
+			if loss != nil && len(loss.Unmerged) == 0 {
+				s.log.Info("worktree teardown left files; removed anyway", "id", rec.ID, "files", loss.Uncommitted)
+				opts.Force = true
+			}
+		}
 	}
 	if err := gitx.RemoveWorktree(ctx, rec.Repo, rec.Path, rec.Branch, opts); err != nil {
 		return tdErr, err
@@ -1034,14 +1071,16 @@ func (s *Server) worktreeOpen(p protocol.WorktreeOpenParams) (map[string]any, er
 
 // gitState groups the daemon's git bookkeeping (embedded in Server).
 type gitState struct {
-	wts      *worktree.Store
-	git      map[string]sessGit // by session id; guarded by Server.mu
-	gitMu    sync.Mutex
-	gitCache map[string]*gitEntry
-	fetched  map[string]time.Time // last fetch per repo + base; guarded by gitMu
-	bg       context.Context
-	bgCancel context.CancelFunc
-	bgWG     sync.WaitGroup
+	wts *worktree.Store
+	git map[string]sessGit // by session id; guarded by Server.mu
+	// wtRemoving: worktrees being removed (removeOne); guarded by Server.mu.
+	wtRemoving map[string]bool
+	gitMu      sync.Mutex
+	gitCache   map[string]*gitEntry
+	fetched    map[string]time.Time // last fetch per repo + base; guarded by gitMu
+	bg         context.Context
+	bgCancel   context.CancelFunc
+	bgWG       sync.WaitGroup
 }
 
 // worktreeBranch is the branch worktree rec is on now (its sessions may

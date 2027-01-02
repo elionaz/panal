@@ -125,7 +125,8 @@ worktree:
   ran. It's trusted like `setup`, per exact command: the remove confirmation shows it with a
   checkbox (**Trust and run first**, unticked until you trusted it); from the CLI,
   `--trust-teardown` or `--no-teardown` (without either, an untrusted one fails with
-  `teardown_untrusted`; `--dry-run` shows it). Worktrees panal removes on its own (a session
+  `teardown_untrusted`; `--dry-run` shows it). When `.panal.yaml` can't be read, removing needs
+  `--no-teardown` (the app picks it and says so). Worktrees panal removes on its own (a session
   that failed to start, reviewers, roles) skip it, as they skip `setup`.
 - **`node_modules`**: let `setup` install it (`npm install`, `pnpm i`…) rather than copying it:
   branches can have different dependencies, and a shared folder would mix them.

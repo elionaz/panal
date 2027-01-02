@@ -90,7 +90,14 @@ Algunos parámetros:
   scrollback (últimos 64 KiB) sin ANSI, con CR sobrescribiendo desde la columna 0 y sin tandas de
   líneas en blanco.
 - `session.diff` / `worktree.diff`: `{sessionId | worktreeId, stat}`.
-- `worktree.remove`: `{id, force, deleteBranch, dryRun}` → `{removed, loss}`.
+- `worktree.remove`: `{id, force, deleteBranch, dryRun, trustTeardown, skipTeardown}` →
+  `{removed, loss, teardown, teardownError}`. `teardown` (dry run) es el `worktree.teardown`
+  del repositorio: `{command, trusted, file, error}` (`error`: su `.panal.yaml` no se puede
+  leer, así que la eliminación debe saltárselo); `teardownError` dice cómo falló (el worktree se
+  eliminó igual). `worktree.removeMerged`: `{projectId, dryRun, trustTeardown, skipTeardown}` →
+  `{removed, skipped, teardown, teardownFailed}`.
+- El `port` de la info de una sesión es su primer puerto cuando el `.panal.yaml` del repositorio
+  pide puertos; `ports` los lista todos: `[{name, port, env}]`.
 - `worktree.open`: `{id | sessionId, target: "editor" | "finder"}`.
 - `session.resume` / `session.discard`: `{sessionId}` o `{all: true}` → `{sessions, failed}`
   (`failed`: `[{sessionId, error, errorCode, errorData}]`, solo con `all`; una sola sesión falla
@@ -118,6 +125,8 @@ siguen funcionando), para que la app pueda mostrarlos en su idioma (ver
 | `merge_wrong_branch` | `{dir, current, base}` (`current` vacío = HEAD separado) |
 | `merge_base_behind` | `{dir, base, upstream, count}` |
 | `setup_untrusted` | `{repo, file, command}` |
+| `teardown_untrusted` | `{repo, file, command}` |
+| `teardown_unreadable` | `{repo, err}` |
 | `merge_nothing` | `{branch, base}` |
 | `merge_conflict` | `{branch, base, files}` |
 | `branch_missing`, `branch_exists`, `branch_invalid` | `{branch}` |

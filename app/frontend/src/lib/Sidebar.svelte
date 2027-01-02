@@ -1229,7 +1229,9 @@
                   <ul>
                     {#each done as w (w.id)}<li>{@render branchText(w.branch)}</li>{/each}
                   </ul>
-                  {#if mergedTeardown}
+                  {#if mergedTeardown?.error}
+                    <p class="teardown">{t('changes.teardownUnreadable', { err: mergedTeardown.error })}</p>
+                  {:else if mergedTeardown}
                     <label class="teardown" title={t('changes.teardownWhy', { file: mergedTeardown.file })}
                       ><input type="checkbox" bind:checked={mergedRunTeardown} />
                       {mergedTeardown.trusted ? t('sidebar.teardownRun') : t('sidebar.teardownTrust')} <code>{mergedTeardown.command}</code></label

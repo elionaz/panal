@@ -260,7 +260,7 @@ func parsePorts(n *yaml.Node) ([]Port, error) {
 			return nil, errors.New(": base and env can't be mixed with named ports (ports: {web: 3000, api: 4000})")
 		}
 		if sp.Base == nil {
-			return nil, errors.New(".base: a base port is needed")
+			return nil, nil // env alone never asked for ports (as before named ports)
 		}
 		p, err := checkPort("", sp, []string{"PORT"})
 		if err != nil {

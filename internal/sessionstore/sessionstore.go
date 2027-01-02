@@ -66,8 +66,8 @@ type Record struct {
 	// besides PANAL_PORT (kept when it is resumed).
 	Port    int      `json:"port,omitempty"`
 	PortEnv []string `json:"portEnv,omitempty"`
-	// Ports are all of its ports when it has more than one (the first is
-	// Port); named ones come from .panal.yaml's ports.
+	// Ports are all of its ports when it has several or a named one (the
+	// first is Port); named ones come from .panal.yaml's ports.
 	Ports []Port `json:"ports,omitempty"`
 	// Mode is same | worktree; WorktreeID names the worktree record.
 	Mode       string `json:"mode,omitempty"`

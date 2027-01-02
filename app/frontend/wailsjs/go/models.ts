@@ -2598,6 +2598,7 @@ export namespace protocol {
 	    command: string;
 	    trusted: boolean;
 	    file: string;
+	    error?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TeardownInfo(source);
@@ -2608,6 +2609,7 @@ export namespace protocol {
 	        this.command = source["command"];
 	        this.trusted = source["trusted"];
 	        this.file = source["file"];
+	        this.error = source["error"];
 	    }
 	}
 	

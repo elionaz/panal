@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elionaz/panal/internal/apierr"
 	"github.com/elionaz/panal/internal/protocol"
@@ -139,5 +140,77 @@ func TestWorktreeRemoveMergedTeardown(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(logf); string(b) != m+"\n" {
 		t.Fatalf("log = %q", b)
+	}
+}
+
+func TestWorktreeTeardownUnreadableConfig(t *testing.T) {
+	c, _, stop := startDaemon(t)
+	defer stop()
+	ctx := ctxLong(t)
+	repo := tempRepo(t)
+	proj, err := c.ProjectAdd(ctx, repo, "bad-config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, aDir := orphanWorktree(t, c, proj.ID)
+	os.WriteFile(filepath.Join(repo, ".panal.yaml"), []byte("worktree: [\n"), 0o644)
+
+	// The dry run says it can't be read; removing needs skipTeardown.
+	dry, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: a, DryRun: true})
+	if err != nil || dry.Teardown == nil || dry.Teardown.Error == "" || dry.Teardown.Command != "" {
+		t.Fatalf("dry run = %+v, %v", dry.Teardown, err)
+	}
+	if _, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: a}); !hasCode(err, apierr.TeardownUnreadable) || !strings.Contains(err.Error(), "--no-teardown") {
+		t.Fatalf("remove with an unreadable config: %v", err)
+	}
+	if _, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: a, SkipTeardown: true}); err != nil {
+		t.Fatalf("remove skipping the teardown: %v", err)
+	}
+	if _, err := os.Stat(aDir); !os.IsNotExist(err) {
+		t.Fatal("worktree still there")
+	}
+	if _, err := c.WorktreeRemoveMerged(ctx, protocol.WorktreeRemoveMergedParams{ProjectID: proj.ID, SkipTeardown: true}); err != nil {
+		t.Fatalf("remove merged skipping the teardown: %v", err)
+	}
+}
+
+func TestWorktreeTeardownWindow(t *testing.T) {
+	c, _, stop := startDaemon(t)
+	defer stop()
+	ctx := ctxLong(t)
+	repo := tempRepo(t)
+	dir := t.TempDir()
+	started, release := filepath.Join(dir, "started"), filepath.Join(dir, "release")
+	// It leaves a file of its own in the worktree and waits to be released.
+	td := `touch left-behind; touch ` + started + `; while [ ! -e ` + release + ` ]; do sleep 0.05; done`
+	os.WriteFile(filepath.Join(repo, ".panal.yaml"), []byte("worktree:\n  teardown: '"+td+"'\n"), 0o644)
+	proj, err := c.ProjectAdd(ctx, repo, "window")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, aDir := orphanWorktree(t, c, proj.ID)
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: a, TrustTeardown: true})
+		done <- err
+	}()
+	if !waitFile(t, started, 10*time.Second) {
+		t.Fatal("the teardown did not start")
+	}
+	// While it runs: no session starts in the worktree, and a second
+	// removal doesn't run it again.
+	if _, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell", WorktreeID: a}); err == nil || !strings.Contains(err.Error(), "being removed") {
+		t.Fatalf("spawn during the teardown: %v", err)
+	}
+	if _, err := c.WorktreeRemove(ctx, protocol.WorktreeRemoveParams{ID: a}); err == nil || !strings.Contains(err.Error(), "already being removed") {
+		t.Fatalf("second removal: %v", err)
+	}
+	os.WriteFile(release, nil, 0o644)
+	// The file it left doesn't make the (unforced) removal refuse.
+	if err := <-done; err != nil {
+		t.Fatalf("removal: %v", err)
+	}
+	if _, err := os.Stat(aDir); !os.IsNotExist(err) {
+		t.Fatal("worktree still there")
 	}
 }

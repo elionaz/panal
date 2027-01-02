@@ -36,7 +36,6 @@ func TestParse(t *testing.T) {
 		"worktree:\n  copy: ['[']\n",
 		"ports:\n  base: 80\n",
 		"ports:\n  base: 3000\n  env: ['1X']\n",
-		"ports:\n  env: [PORT]\n",
 		"ports:\n  base: 3000\n  web: 4000\n",
 		"ports: 3000\n",
 		"ports:\n  web: 80\n",
@@ -76,6 +75,9 @@ func TestParseNamedPorts(t *testing.T) {
 	}
 	if c.Worktree.Teardown != "dropdb x" {
 		t.Errorf("teardown = %q", c.Worktree.Teardown)
+	}
+	if c, err := Parse("x", []byte("worktree:\n  setup: npm i\nports:\n  env: [PORT]\n")); err != nil || c.Ports != nil || c.Worktree.Setup != "npm i" {
+		t.Errorf("env without base = %+v, %v (want no ports, the rest kept)", c, err)
 	}
 	if c, err := Parse("x", []byte("ports:\n")); err != nil || c.Ports != nil {
 		t.Errorf("empty ports = %+v, %v", c.Ports, err)

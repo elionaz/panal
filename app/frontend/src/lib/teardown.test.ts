@@ -8,5 +8,6 @@ describe('teardown', () => {
     expect(teardownChoice({ trusted: false }, true)).toEqual({ trustTeardown: true })
     expect(teardownChoice({ trusted: true }, false)).toEqual({ skipTeardown: true })
     expect(teardownChoice({ trusted: false }, false)).toEqual({ skipTeardown: true })
+    expect(teardownChoice({ trusted: false, error: 'bad yaml' }, true)).toEqual({ skipTeardown: true })
   })
 })

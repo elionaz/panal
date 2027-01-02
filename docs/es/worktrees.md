@@ -127,7 +127,8 @@ worktree:
   worktrees cuyo setup nunca corrió. Se confía igual que `setup`, por comando exacto: la
   confirmación de eliminar lo muestra con una casilla (**Confiar y correr antes**, sin marcar
   hasta que confíes); desde la CLI, `--trust-teardown` o `--no-teardown` (sin ninguno, uno no
-  confiado falla con `teardown_untrusted`; `--dry-run` lo muestra). Los worktrees que panal
+  confiado falla con `teardown_untrusted`; `--dry-run` lo muestra). Si el `.panal.yaml` no se
+  puede leer, eliminar pide `--no-teardown` (la app lo elige sola y lo dice). Los worktrees que panal
   elimina por su cuenta (una sesión que no pudo arrancar, revisores, roles) no lo corren, igual
   que no corren `setup`.
 - **`node_modules`**: deja que `setup` lo instale (`npm install`, `pnpm i`…) en vez de copiarlo:
