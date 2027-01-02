@@ -286,12 +286,25 @@ func removeMerged(ctx context.Context, c *client.Client, p protocol.WorktreeRemo
 
 // printTeardown says what a removal would run first (dry runs).
 func printTeardown(td *protocol.TeardownInfo) {
-	if td == nil {
-		return
+	if line := teardownLine(td); line != "" {
+		fmt.Println(line)
 	}
-	if td.Trusted {
-		fmt.Printf("would run first: %s\n", td.Command)
-	} else {
-		fmt.Printf("%s asks to run first: %s (not trusted yet: --trust-teardown or --no-teardown)\n", td.File, td.Command)
+}
+
+// teardownLine is printTeardown's line ("" when there is no teardown).
+func teardownLine(td *protocol.TeardownInfo) string {
+	switch {
+	case td == nil:
+		return ""
+	case td.Error != "":
+		file := td.File
+		if file == "" {
+			file = "the repository's .panal.yaml"
+		}
+		return fmt.Sprintf("%s can't be read (%s): remove without its teardown (--no-teardown)", file, td.Error)
+	case td.Trusted:
+		return "would run first: " + td.Command
+	default:
+		return fmt.Sprintf("%s asks to run first: %s (not trusted yet: --trust-teardown or --no-teardown)", td.File, td.Command)
 	}
 }
