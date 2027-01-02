@@ -161,6 +161,7 @@ Todas las claves son opcionales; las que faltan toman el valor por defecto.
 |---|---|---|
 | `ui.language` | `auto` | idioma de la app: `auto`, `en` o `es` (ver [Idioma](#idioma)) |
 | `ui.appearance` | `system` | colores de la app (barra lateral, barras de título, Ajustes): `system` sigue el modo claro/oscuro de macOS, o `dark` / `light`. Las terminales usan su propio `terminal.theme` |
+| `ui.suggest_commands` | `true` | los comandos de shell de la última respuesta de un agente, sobre su terminal, para pegarlos en una sesión shell (ver [attention-and-activity.md](attention-and-activity.md#comandos-para-correr)) |
 | `terminal.font_family` | `"SF Mono", Menlo, Monaco, monospace` | una lista CSS de fuentes; se usa la primera instalada. Vacío: el valor por defecto |
 | `terminal.font_size` | `13` | puntos, entre 8 y 32. ⌘= / ⌘- / ⌘⌥0 lo cambian (y lo guardan) desde cualquier parte de la app |
 | `terminal.line_height` | `1.15` | múltiplo del tamaño de fuente, entre 1.0 y 2.0 |
@@ -205,6 +206,7 @@ version: 1
 ui:
   language: auto
   appearance: system
+  suggest_commands: true
 notify:
   enabled: true
   sound: true

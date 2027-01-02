@@ -2446,6 +2446,9 @@ export namespace protocol {
 	    msgPending?: number;
 	    msgHold?: string;
 	    model?: string;
+	    busy?: boolean;
+	    draft?: boolean;
+	    commands?: string[];
 	    usage?: Usage;
 	    browserUrl?: string;
 	    stopped?: boolean;
@@ -2514,6 +2517,9 @@ export namespace protocol {
 	        this.msgPending = source["msgPending"];
 	        this.msgHold = source["msgHold"];
 	        this.model = source["model"];
+	        this.busy = source["busy"];
+	        this.draft = source["draft"];
+	        this.commands = source["commands"];
 	        this.usage = this.convertValues(source["usage"], Usage);
 	        this.browserUrl = source["browserUrl"];
 	        this.stopped = source["stopped"];
@@ -2981,6 +2987,7 @@ export namespace settings {
 	export class UI {
 	    language?: string;
 	    appearance?: string;
+	    suggestCommands?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new UI(source);
@@ -2990,6 +2997,7 @@ export namespace settings {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.language = source["language"];
 	        this.appearance = source["appearance"];
+	        this.suggestCommands = source["suggestCommands"];
 	    }
 	}
 	export class Settings {

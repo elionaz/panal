@@ -882,6 +882,9 @@ type NotifyParams struct {
 	// Usage is what the agent reported of its usage (Claude Code's status
 	// line). Alone only that is recorded.
 	Usage *Usage `json:"usage,omitempty"`
+	// Commands (with Kind done): the shell commands in the agent's last
+	// message, offered to paste into a shell session (never run by panal).
+	Commands []string `json:"commands,omitempty"`
 	// AgentCwd is the folder the agent's own session (AgentSessionID) works
 	// in. A notify without SessionID (Hermes: its hooks run in a gateway
 	// shared by every Hermes session) goes to the session the daemon finds
@@ -1033,6 +1036,15 @@ type SessionInfo struct {
 	MsgHold string `json:"msgHold,omitempty"`
 	// Model: the agent's model id, when known (hooks or command line).
 	Model string `json:"model,omitempty"`
+	// Busy (shells): a command holds the terminal's foreground, so typed
+	// text would go to it rather than to the prompt.
+	Busy bool `json:"busy,omitempty"`
+	// Draft (shells): text was typed at it without Enter, so what is typed
+	// next would join it.
+	Draft bool `json:"draft,omitempty"`
+	// Commands are the shell commands its agent's last turn handed the
+	// user (from its final message), offered to paste into a shell.
+	Commands []string `json:"commands,omitempty"`
 	// Usage: the last usage the agent reported (see Usage); nil when none.
 	Usage *Usage `json:"usage,omitempty"`
 	// BrowserURL: the DevTools URL of the session's own Chrome while it
@@ -1115,6 +1127,9 @@ const (
 	EventProfiles = "profile.changed"
 	// EventSessionModel: the session's agent reported another model (Model).
 	EventSessionModel = "session.model"
+	// EventSessionCommands: the shell commands the session's agent handed
+	// the user changed (Commands; none: cleared at a new turn or exit).
+	EventSessionCommands = "session.commands"
 	// EventSessionUsage: the session's agent reported its usage (Usage).
 	EventSessionUsage = "session.usage"
 	// EventSessionBrowser: the session's own Chrome opened or closed
@@ -1189,6 +1204,9 @@ type Event struct {
 	MsgHeld     bool   `json:"msgHeld,omitempty"`
 	// Model (session.model): the agent's model id.
 	Model string `json:"model,omitempty"`
+	// Commands (session.commands): the shell commands the agent's last
+	// turn handed the user (none: cleared).
+	Commands []string `json:"commands,omitempty"`
 	// Usage (session.usage): what the agent reported of its usage.
 	Usage *Usage `json:"usage,omitempty"`
 	// BrowserURL (session.browser): the session's Chrome opened ("" closed).

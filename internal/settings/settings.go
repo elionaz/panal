@@ -103,7 +103,15 @@ type UI struct {
 	// Appearance is the app chrome's color scheme: system (follow macOS)
 	// | dark | light.
 	Appearance string `json:"appearance,omitempty"`
+	// SuggestCommands shows the shell commands an agent's last turn handed
+	// the user above its terminal, to paste into a shell session (nil: on).
+	// A pointer so that a client saving only the language or the
+	// appearance leaves it alone.
+	SuggestCommands *bool `json:"suggestCommands,omitempty"`
 }
+
+// Suggest reports whether suggested commands are shown (ui.suggest_commands).
+func (u UI) Suggest() bool { return u.SuggestCommands == nil || *u.SuggestCommands }
 
 // UI.Appearance values.
 const (
@@ -463,8 +471,9 @@ type fileGit struct {
 }
 
 type fileUI struct {
-	Language   *string `yaml:"language"`
-	Appearance *string `yaml:"appearance"`
+	Language        *string `yaml:"language"`
+	Appearance      *string `yaml:"appearance"`
+	SuggestCommands *bool   `yaml:"suggest_commands"`
 }
 
 type fileSessions struct {
@@ -538,6 +547,7 @@ func Save(path string, s Settings) error {
 	setKey(root, []string{"git", "default_mode"}, normMode(s.Git.DefaultMode), "!!str")
 	setKey(root, []string{"ui", "language"}, i18n.NormalizeSetting(s.UI.Language), "!!str")
 	setKey(root, []string{"ui", "appearance"}, normAppearance(s.UI.Appearance), "!!str")
+	setKey(root, []string{"ui", "suggest_commands"}, b(s.UI.Suggest()), "!!bool")
 	setKey(root, []string{"sessions", "restore"}, normRestore(s.Sessions.Restore), "!!str")
 	setKey(root, []string{"messages", "enabled"}, b(s.Messages.Enabled), "!!bool")
 	setKey(root, []string{"messages", "auto_deliver"}, b(s.Messages.AutoDeliver), "!!bool")
@@ -741,6 +751,10 @@ func Parse(data []byte) (Settings, error) {
 	}
 	if f.UI.Appearance != nil {
 		s.UI.Appearance = normAppearance(*f.UI.Appearance)
+	}
+	if f.UI.SuggestCommands != nil && !*f.UI.SuggestCommands {
+		off := false
+		s.UI.SuggestCommands = &off // on (the default) stays nil
 	}
 	if f.Sessions.Restore != nil {
 		s.Sessions.Restore = normRestore(*f.Sessions.Restore)

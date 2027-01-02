@@ -8,6 +8,17 @@ within a major version; before it, minor releases could include breaking changes
 
 ## [Unreleased]
 
+### Added
+
+- **Commands to run** ([docs/attention-and-activity.md](docs/attention-and-activity.md#commands-to-run)):
+  the shell commands in a Claude Code or codex reply show above its terminal at the end of the
+  turn. **Paste in shell** types one at the prompt of a shell in the same folder (an idle one, or
+  a new one in the agent's worktree) without pressing Enter: you read it and run it. Risky ones
+  (`rm -rf`, `sudo`, `git push --force`…) are shown in amber. Text selected in any agent's
+  terminal goes the same way (the corner button, or ⌘⇧Enter). `ui.suggest_commands: false` turns
+  the strip off. `session.list` now tells whether a shell is running a command (`busy`) or has
+  unsent text at its prompt (`draft`).
+
 ## [1.17.0] - 2027-01-01
 
 ### Added

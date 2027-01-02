@@ -156,6 +156,7 @@ Every key is optional; missing ones take the default value.
 |---|---|---|
 | `ui.language` | `auto` | app language: `auto`, `en` or `es` (see [Language](#language)) |
 | `ui.appearance` | `system` | the app's colors (sidebar, title bars, Settings): `system` follows macOS light/dark, or `dark` / `light`. Terminals keep their own `terminal.theme` |
+| `ui.suggest_commands` | `true` | the shell commands of an agent's last reply, above its terminal, to paste into a shell session (see [attention-and-activity.md](attention-and-activity.md#commands-to-run)) |
 | `terminal.font_family` | `"SF Mono", Menlo, Monaco, monospace` | a CSS font-family list; the first installed font is used. Empty: the default |
 | `terminal.font_size` | `13` | points, clamped to 8–32. ⌘= / ⌘- / ⌘⌥0 change it (and save it) from anywhere in the app |
 | `terminal.line_height` | `1.15` | a multiple of the font size, 1.0–2.0 |
@@ -200,6 +201,7 @@ version: 1
 ui:
   language: auto
   appearance: system
+  suggest_commands: true
 notify:
   enabled: true
   sound: true

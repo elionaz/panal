@@ -137,10 +137,11 @@ func TestReviewFlow(t *testing.T) {
 		sub, _ := os.ReadFile(out + "/submit.txt")
 		t.Fatalf("verdict: %+v (cli: %s)", got, sub)
 	}
-	// The comment and the message follow the verdict.
+	// The comment and the message follow the verdict. Wait for the whole
+	// comment (its footer): the fake gh may still be appending it.
 	waitFor(t, "the comment", func() bool {
 		b, _ := os.ReadFile(ghLog)
-		return strings.Contains(string(b), "pr comment")
+		return strings.Contains(string(b), "pr comment") && strings.Contains(string(b), "fakereview · sonnet")
 	})
 	logged, _ := os.ReadFile(ghLog)
 	if !strings.Contains(string(logged), "pr comment 12 -R acme/app --body ### ✋ panal review (round 1): changes requested") ||

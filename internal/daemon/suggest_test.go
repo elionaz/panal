@@ -1,0 +1,128 @@
+package daemon_test
+
+import (
+	"bytes"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/elionaz/panal/internal/notifycmd"
+	"github.com/elionaz/panal/internal/paths"
+	"github.com/elionaz/panal/internal/protocol"
+)
+
+func TestSuggestedCommands(t *testing.T) {
+	c, p, _ := startDaemon(t)
+	ctx := ctxT(t)
+	proj, err := c.ProjectAdd(ctx, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	evc := eventStream(t, c, protocol.ClientUI)
+	sess, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(protocol.EnvSession, sess.ID)
+	t.Setenv(protocol.EnvSock, p.Socket())
+	t.Setenv(paths.EnvHome, "")
+	hook := func(payload string) {
+		t.Helper()
+		var out, errb bytes.Buffer
+		if err := notifycmd.Run([]string{"--from-hook", "claude"}, strings.NewReader(payload), &out, &errb); err != nil {
+			t.Fatalf("hook: err=%v stderr=%q", err, errb.String())
+		}
+	}
+	want := []string{"git pull --ff-only\nscripts/tag-release.sh 1.17.0"}
+	commandsEv := func(what string, want []string) {
+		t.Helper()
+		waitEvent(t, evc, what, func(e protocol.Event) bool {
+			return e.SessionID == sess.ID && e.Type == protocol.EventSessionCommands && slices.Equal(e.Commands, want)
+		})
+	}
+
+	// The end of a turn reports the shell blocks of its last message.
+	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"UserPromptSubmit","prompt":"release"}`)
+	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Merged. Tag it:\n\n` +
+		"```\\ngit pull --ff-only\\nscripts/tag-release.sh 1.17.0\\n```\\n\\n```yaml\\nports:\\n  web: 3000\\n```" + `"}`)
+	commandsEv("commands", want)
+	if info := findSession(t, c, sess.ID); !slices.Equal(info.Commands, want) {
+		t.Fatalf("session.list commands = %q", info.Commands)
+	}
+
+	// A new turn drops them.
+	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"UserPromptSubmit","prompt":"next"}`)
+	commandsEv("cleared", nil)
+	if info := findSession(t, c, sess.ID); info.Commands != nil {
+		t.Fatalf("after a new turn: %q", info.Commands)
+	}
+
+	// A turn whose message has none leaves none; the exit clears them too.
+	hook(`{"session_id":"abc","cwd":"/x","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"` + "```bash\\nnpm run dev\\n```" + `"}`)
+	commandsEv("commands again", []string{"npm run dev"})
+	if _, err := c.Kill(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	commandsEv("cleared on exit", nil)
+}
+
+// A shell running a command reports busy (its input would go to the
+// command, not the prompt); back at the prompt it doesn't.
+func TestShellBusy(t *testing.T) {
+	c, _, _ := startDaemon(t)
+	ctx := ctxT(t)
+	proj, err := c.ProjectAdd(ctx, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "shell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := c.Attach(ctx, sh.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	go func() {
+		for {
+			if _, err := st.Recv(); err != nil {
+				return
+			}
+		}
+	}()
+	busy := func() bool { return findSession(t, c, sh.ID).Busy }
+	if err := st.Input([]byte("echo ready-$((40+2))\n")); err != nil {
+		t.Fatal(err)
+	}
+	waitTail(t, c, sh.ID, "ready-42")
+	waitFor(t, "idle shell", func() bool { return !busy() })
+	if err := st.Input([]byte("sleep 30\n")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "busy shell", busy)
+	if err := st.Input([]byte{0x03}); err != nil { // Ctrl-C
+		t.Fatal(err)
+	}
+	waitFor(t, "idle again", func() bool { return !busy() })
+	// Text typed without Enter is a draft; Enter (or Ctrl-C) ends it.
+	if findSession(t, c, sh.ID).Draft {
+		t.Fatal("draft after Ctrl-C")
+	}
+	if err := st.Input([]byte("echo half")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "draft", func() bool { return findSession(t, c, sh.ID).Draft })
+	if err := st.Input([]byte("\r")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "no draft", func() bool { return !findSession(t, c, sh.ID).Draft })
+	// Agents never report busy.
+	a, err := c.Spawn(ctx, protocol.SpawnParams{ProjectID: proj.ID, ProfileID: "cat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findSession(t, c, a.ID).Busy {
+		t.Fatal("agent busy")
+	}
+}

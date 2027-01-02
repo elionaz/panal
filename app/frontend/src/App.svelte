@@ -2,7 +2,7 @@
   import { keyLabel } from './lib/platform'
   import { permHelp, permLabel } from './lib/permission'
   import { onDestroy, onMount, tick } from 'svelte'
-  import { EventsOn, WindowSetTitle } from '../wailsjs/runtime/runtime'
+  import { ClipboardSetText, EventsOn, WindowSetTitle } from '../wailsjs/runtime/runtime'
   import Changes from './lib/Changes.svelte'
   import Messages from './lib/Messages.svelte'
   import BrowserView from './lib/BrowserView.svelte'
@@ -90,6 +90,8 @@
   import { proposedMode } from './lib/spawnmode'
   import { prettyModel } from './lib/models'
   import { portLines, portsLabel, portsOf } from './lib/ports'
+  import Suggestions from './lib/Suggestions.svelte'
+  import { pasteText, pickShell, selectionCommands, shellSpawnOptions } from './lib/shellrun'
 
   let projects = $state<Project[]>([])
   let sessions = $state<Session[]>([])
@@ -321,7 +323,66 @@
     return shortcutOf(e) !== null
   }
 
-  const terms = new TerminalManager(isAppShortcut, showError, onTermFocus)
+  const terms = new TerminalManager(isAppShortcut, showError, onTermFocus, {
+    offered: (id) => {
+      const s = sessions.find((x) => x.id === id)
+      return !!s && !isShellSession(s)
+    },
+    run: (id, text) => {
+      const s = sessions.find((x) => x.id === id)
+      const cmd = selectionCommands(text)
+      if (s && cmd) void pasteToShell(s, cmd)
+    },
+  })
+
+  /** ui.suggestCommands: the strip of commands above an agent's terminal. */
+  let suggestOn = $state(true)
+  /** Per session, the commands the user hid (until the next turn's). */
+  let hiddenCommands = $state<Record<string, string>>({})
+  const shownCommands = $derived(
+    suggestOn && selected && view === 'terminal' && selected.state !== 'exited' && selected.commands?.length &&
+      hiddenCommands[selected.id] !== selected.commands.join('\0')
+      ? selected.commands
+      : [],
+  )
+
+  function sleep(ms: number) {
+    return new Promise((r) => setTimeout(r, ms))
+  }
+
+  /** Types cmd at the prompt of a shell in agent's folder (an idle one, or
+   * a new one there), without Enter, and gives that shell the keyboard.
+   * When it can't be typed safely it goes to the clipboard. */
+  async function pasteToShell(agent: Session, cmd: string) {
+    const text = pasteText(cmd)
+    if (!text) return
+    const fallback = async (key: 'suggest.noMultiline' | 'suggest.noShell') => {
+      await ClipboardSetText(text).catch(() => {})
+      showError(t(key))
+    }
+    const fresh = (await guard(api.listSessions())) ?? sessions
+    let shell = pickShell(fresh, agent)
+    const created = !shell
+    if (!shell) {
+      const { cols, rows } = paneSize()
+      shell = await spawnSession(agent.projectId, SHELL_PROFILE, cols, rows, shellSpawnOptions(agent))
+      if (!shell) return
+      const s = shell
+      if (!sessions.some((x) => x.id === s.id)) sessions = [...sessions, s]
+    }
+    select(shell.id)
+    // Its terminal attaches once shown; a new shell is ready at its prompt,
+    // which turns bracketed paste on (zsh, bash 5.1+). Some shells never do:
+    // one line is typed anyway after a while.
+    const multiline = text.includes('\n')
+    for (let waited = 0; waited < (created ? 5000 : 2000); waited += 100) {
+      if (terms.ready(shell.id) && (terms.bracketedPaste(shell.id) || (!created && !multiline))) break
+      await sleep(100)
+    }
+    if (!terms.ready(shell.id)) return fallback('suggest.noShell')
+    if (!terms.typeText(shell.id, text)) return fallback(multiline ? 'suggest.noMultiline' : 'suggest.noShell')
+    terms.focus(shell.id)
+  }
 
   function showError(msg: string) {
     error = msg
@@ -709,6 +770,7 @@
         defaultMode = st.git?.defaultMode === 'same' ? 'same' : 'worktree'
         defaultAutoMessages = st.messages?.autoDeliver ?? true
         usageOn = st.usage?.enabled ?? true
+        suggestOn = st.ui?.suggestCommands ?? true
         setLangSetting(st.ui?.language)
         setAppearance(st.ui?.appearance)
         setTermPrefs(st.terminal)
@@ -1059,6 +1121,9 @@
       case 'session.git':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, git: ev.git as Session['git'] } : s))
         break
+      case 'session.commands':
+        sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, commands: ev.commands } : s))
+        break
       case 'session.model':
         sessions = sessions.map((s) => (s.id === ev.sessionId ? { ...s, model: ev.model } : s))
         break
@@ -1088,7 +1153,9 @@
         // Also sent when usage.enabled changes.
         void api
           .getSettings()
-          .then((st) => (usageOn = st.usage?.enabled ?? true))
+          .then((st) => {
+            usageOn = st.usage?.enabled ?? true
+          })
           .catch(() => {})
         break
       case 'forge.project.changed':
@@ -1403,6 +1470,16 @@
       </nav>
     {/if}
 
+    {#if selected && shownCommands.length}
+      {@const agent = selected}
+      <Suggestions
+        commands={shownCommands}
+        onPaste={(cmd) => void pasteToShell(agent, cmd)}
+        onCopy={(cmd) => void ClipboardSetText(cmd)}
+        onDismiss={() => (hiddenCommands = { ...hiddenCommands, [agent.id]: shownCommands.join('\0') })}
+      />
+    {/if}
+
     <div class="term-area">
       <div class="panes" class:multi class:dragging={!!dragging} bind:this={panesEl}>
         {#each paneList as p (p.leaf.id)}
@@ -1663,6 +1740,7 @@
           defaultMode = st.git?.defaultMode === 'same' ? 'same' : 'worktree'
           defaultAutoMessages = st.messages?.autoDeliver ?? true
           usageOn = st.usage?.enabled ?? true
+          suggestOn = st.ui?.suggestCommands ?? true
         }}
         onInstall={(id) => void installAgent(id)}
         onClose={closeSettings}
@@ -1992,6 +2070,25 @@
   .parking :global(.term-instance) {
     position: absolute;
     inset: 0;
+  }
+  .term-slot :global(.term-run-sel) {
+    position: absolute;
+    right: 14px;
+    bottom: 8px;
+    z-index: 3;
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 6px;
+    color: var(--blue);
+    background: var(--menu-bg);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .term-slot :global(.term-run-sel:hover) {
+    background: var(--hover);
+  }
+  .term-slot :global(.term-run-sel[hidden]) {
+    display: none;
   }
   .parking {
     display: none;

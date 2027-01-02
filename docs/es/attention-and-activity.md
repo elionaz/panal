@@ -199,6 +199,28 @@ Una señal pone la sesión en `waiting_input` con atención `question`, que dura
 hooks ya informan esperas y finales de turno); si ya hay una atención sin leer, una señal solo
 completa su mensaje.
 
+## Comandos para correr
+
+Cuando termina un turno de Claude Code o codex, panal lee en la última respuesta del agente los
+comandos de shell que te deja (sus bloques marcados `bash`, `sh`, `zsh`, `shell` o `console`, y los
+bloques sin marca en los que cada línea parece un comando; YAML, JSON y código quedan fuera). Hasta
+cinco aparecen en una franja sobre la terminal del agente, **Para correr**:
+
+- **Pegar en shell** escribe el comando en el prompt de una sesión shell de la misma carpeta (el
+  worktree del agente, o la carpeta del proyecto): una en su prompt, sin nada corriendo ni escrito,
+  o una nueva ahí. Nunca presiona Enter: lo lees y lo corres tú. Varias líneas entran como un solo
+  pegado (*bracketed paste*: zsh, bash 5.1+); a una shell sin eso se copian al portapapeles.
+- **⧉** lo copia; **×** oculta la franja hasta la próxima respuesta.
+- Los comandos que conviene mirar dos veces (`rm -rf`, `sudo`, `git push --force`,
+  `git reset --hard`, un `DROP TABLE`, `curl … | sh`) se ven en ámbar. Es solo un aviso: panal no
+  ejecuta nada.
+
+La franja se va cuando empieza el siguiente turno o termina la sesión, y no se guarda si el daemon
+se reinicia. Con cualquier agente, selecciona texto en su terminal: **Pegar en shell** aparece en la
+esquina de la terminal, o usa ⌘⇧Enter (Ctrl+Shift+Enter en Linux); se quitan los prompts (`$ `,
+`❯ `) y la sangría de la pantalla del agente. Se apaga con `ui.suggest_commands: false` (Ajustes →
+General → *Comandos para correr*).
+
 ## Notificaciones
 
 ### Con la app abierta

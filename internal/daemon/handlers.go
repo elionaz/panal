@@ -443,6 +443,12 @@ func (s *Server) dispatch(req protocol.Request) (any, error) {
 			ActivityKind: p.ActivityKind, ActivityTarget: p.ActivityTarget, Turn: p.Turn}); err != nil {
 			return nil, err
 		}
+		switch {
+		case p.Turn:
+			s.setCommands(sess.ID, nil) // a new turn: the last one's suggestions are stale
+		case kind == status.KindDone:
+			s.setCommands(sess.ID, p.Commands)
+		}
 		return s.sessionInfo(sess), nil
 	case protocol.MethodSessionTail:
 		p, err := decode[protocol.TailParams](req.Params)
@@ -1050,6 +1056,7 @@ func (s *Server) kill(id string) (protocol.SessionInfo, error) {
 		info := s.sessionInfo(sess)
 		s.setName(id, "")
 		s.forgetModel(id)
+		s.forgetCommands(id)
 		s.forgetUsage(id)
 		s.forgetGuard(id)
 		s.forgetPort(id)

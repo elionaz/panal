@@ -68,7 +68,32 @@ export class TerminalManager {
     private onError: (msg: string) => void,
     /** A terminal got the keyboard (e.g. clicked): its pane takes the focus. */
     private onFocus: (id: string) => void = () => {},
+    /** "Paste in shell" for text selected in a terminal: which terminals
+     * offer it (agents, not shells), and what it does. */
+    private runSelection?: { offered: (id: string) => boolean; run: (id: string, text: string) => void },
   ) {}
+
+  /** The terminal is attached and takes input (its replay is done). */
+  ready(id: string): boolean {
+    const e = this.entries.get(id)
+    return !!e && !e.replaying && !e.exited && !e.disposed
+  }
+
+  /** The program asked for bracketed paste (a shell at its prompt does). */
+  bracketedPaste(id: string): boolean {
+    return !!this.entries.get(id)?.term.modes.bracketedPasteMode
+  }
+
+  /** Types text into id's terminal as a paste, without Enter. Several
+   * lines need bracketed paste (without it each newline would run a line):
+   * false when they can't be typed. */
+  typeText(id: string, text: string): boolean {
+    const e = this.entries.get(id)
+    if (!e || e.replaying || e.exited || e.disposed) return false
+    if (text.includes('\n') && !e.term.modes.bracketedPasteMode) return false
+    e.term.paste(text)
+    return true
+  }
 
   mount(parking: HTMLElement) {
     this.parking = parking
@@ -257,7 +282,32 @@ export class TerminalManager {
     this.resizeObs?.observe(el)
 
     const encoder = new TextEncoder()
+    const runSel = () => {
+      const sel = term.getSelection()
+      if (!sel.trim() || !this.runSelection?.offered(id)) return false
+      this.runSelection.run(id, sel)
+      term.clearSelection()
+      return true
+    }
+    // The selection's "Paste in shell" button, in the terminal's corner.
+    const selBtn = document.createElement('button')
+    selBtn.className = 'term-run-sel'
+    selBtn.textContent = t('suggest.pasteSelection')
+    selBtn.title = t('suggest.pasteSelectionHint', { keys: IS_MAC ? '⌘⇧↩' : 'Ctrl+Shift+Enter' })
+    selBtn.hidden = true
+    selBtn.addEventListener('mousedown', (ev) => ev.preventDefault()) // keep the selection
+    selBtn.addEventListener('click', () => runSel())
+    el.appendChild(selBtn)
+    const selOff = term.onSelectionChange(() => {
+      selBtn.hidden = !term.hasSelection() || !term.getSelection().trim() || !this.runSelection?.offered(id)
+    })
+    e.offs.push(() => selOff.dispose())
     term.attachCustomKeyEventHandler((ev) => {
+      // ⌘⇧Enter (Ctrl+Shift+Enter): the selection to a shell.
+      if (ev.key === 'Enter' && ev.shiftKey && primary(ev) && term.hasSelection()) {
+        if (ev.type === 'keydown' && runSel()) ev.preventDefault()
+        return false
+      }
       if (isShiftEnter(ev)) {
         // Handled on keydown; the keypress that follows must not send "\r".
         if (ev.type === 'keydown') {
